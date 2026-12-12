@@ -1,5 +1,5 @@
 'use strict';
-(()=>{
+function startEmail(queue,release){
   const byId=id=>document.getElementById(id);
   const accounts=new Set();
   const pending=new Set();
@@ -17,50 +17,80 @@
       note.textContent=names[provider]+' är inte konfigurerat. Ett registrerat klient-ID krävs. Se OAUTH.md.';
       return;
     }
-    if(!isSecureContext||location.protocol==='file:'||!window.BroadcastChannel||!window.Worker){
-      note.textContent='Öppna appen via HTTPS i en aktuell webbläsare.';return;
+    const diag=byId('diag-popup');
+    if(!navigator.onLine){
+      note.textContent='Anslut till internet för att logga in.';return;
     }
-    const state=random(),verifier=random();
-    const channel=new BroadcastChannel('sf-'+state);
+    let channel,slow,timer,received=false;
     function close(){
+      clearTimeout(slow);
       clearTimeout(timer);
-      channel.close();
+      channel?.close();
       pending.delete(close);
     }
-    const timer=setTimeout(()=>{close();note.textContent='Anslutningen tog för lång tid. Tillåt popupfönster och försök igen.'},300000);
-    pending.add(close);
-    channel.onmessage=async({data})=>{
-      if(!pending.has(close))return;
-      if(data.type==='ready'){
-        const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
-        const challenge=btoa(String.fromCharCode(...new Uint8Array(bytes)))
-          .replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-        if(pending.has(close))channel.postMessage({provider,clientId,challenge});
-        return;
-      }
+    function problem(text){
       close();
-      if(data.type!==provider||!(provider==='ms'?data.code:data.access_token)){
-        note.textContent='Anslutningen avbröts eller saknar läsbehörighet.';return;
-      }
-      const grant=provider==='ms'?{clientId,verifier,code:data.code}:
-        {access_token:data.access_token,expires_in:data.expires_in};
-      connect(provider,grant);
-    };
-    note.textContent='Slutför inloggningen i den nya fliken. Öppnas ingen flik, tillåt popupfönster.';
-    window.open('./oauth.html#state='+state,'_blank','noopener,noreferrer');
+      diag.textContent='Inloggningen startade inte eller avbröts';
+      note.textContent=text;
+    }
+    try{
+      const state=random(),verifier=random();
+      channel=new BroadcastChannel('sf-'+state);
+      pending.add(close);
+      slow=setTimeout(()=>{
+        diag.textContent='Inget svar från inloggningsfliken';
+        note.textContent='Inget svar från inloggningsfliken. Tillåt popupfönster för webbplatsen i Safari och försök igen i samma webbläsare.';
+      },7000);
+      timer=setTimeout(()=>problem('Inloggningen tog för lång tid. Försök igen.'),300000);
+      channel.onmessage=async({data})=>{
+        if(!pending.has(close))return;
+        if(data?.version!==release){
+          problem('Inloggningsfliken har en annan version. Stäng den och öppna appen på nytt.');return;
+        }
+        try{
+          if(data.type==='ready'){
+            if(received)return;
+            received=true;
+            clearTimeout(slow);
+            diag.textContent='Inloggningsflik '+release+' svarade';
+            let challenge='';
+            if(provider==='ms'){
+              const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
+              challenge=btoa(String.fromCharCode(...new Uint8Array(bytes)))
+                .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+            }
+            if(pending.has(close))channel.postMessage({provider,clientId,challenge,version:release});
+            return;
+          }
+          if(!received||data.type!==provider||!(provider==='ms'?data.code:data.access_token)){
+            problem(data.type==='sdk-error'?'Googles inloggning kunde inte laddas. Kontrollera nätet och innehållsblockerare.':
+              'Inloggningen avbröts eller saknar läsbehörighet. Tillåt popupfönster om Safari blockerade inloggningen.');
+            return;
+          }
+          close();
+          const grant=provider==='ms'?{clientId,verifier,code:data.code}:
+            {access_token:data.access_token,expires_in:data.expires_in};
+          connect(provider,grant);
+        }catch{problem('Kunde inte slutföra inloggningen. Öppna appen igen i Safari.')}
+      };
+      diag.textContent='Väntar på inloggningsfliken';
+      note.textContent='Slutför inloggningen i den nya fliken. Öppnas ingen flik, tillåt popupfönster.';
+      // Behåll användargesten i Safari. Med noopener kan null även betyda att öppningen lyckades.
+      window.open('./oauth.html?v='+release+'#state='+state,'_blank','noopener,noreferrer');
+    }catch{problem('Kunde inte öppna inloggningen. Kontrollera popupfönster och webbplatsbehörigheter i Safari.')}
   }
 
   function button(title,action){
     const b=el('button',title);
     b.type='button';b.onclick=action;return b;
   }
-  const queue=createMailQueue();
+
   let refresh;
   function refreshSoon(){
     if(!refresh)refresh=setTimeout(()=>{refresh=null;renderMail()},1000);
   }
   function remove(a){
-    a.worker.terminate();
+    clearTimeout(a.probe);a.worker.terminate();
     queue.remove(a);
     a.hits.clear();
     accounts.delete(a);
@@ -89,7 +119,7 @@
   }
   function connect(provider,grant){
     let worker;
-    try{worker=new Worker('./mail-worker.js')}
+    try{worker=new Worker('./mail-worker.js?v='+release)}
     catch{note.textContent='Det gick inte att starta e-postanalysen i webbläsaren.';return}
     const row=el('div',''),name=el('b',names[provider]),progress=el('p','Ansluter …');
     const meter=el('progress','');
@@ -180,9 +210,27 @@
       if(type==='done'&&!skipped)progress.textContent+=' · Komplett för valt läge';
       renderMail();
     }
-    worker.onmessage=update;
-    worker.onerror=()=>{worker.terminate();a.ready=false;update({data:{type:'error'}})};
-    worker.postMessage({type:'connect',provider,grant});
+    const diag=byId('diag-worker');
+    diag.textContent='Kontrollerar version …';
+    function failed(){
+      clearTimeout(a.probe);
+      if(!accounts.has(a))return;
+      worker.terminate();
+      a.ready=false;
+      update({data:{type:'error'}});
+      diag.textContent='Startfel eller versionsfel';
+      note.textContent='E-postanalysen kunde inte startas eller avbröts. Kontrollera appversionen i Diagnostik och öppna appen igen.';
+    }
+    worker.onerror=failed;
+    a.probe=setTimeout(failed,10000);
+    worker.onmessage=({data})=>{
+      if(data.type!=='version'||data.version!==release){failed();return}
+      clearTimeout(a.probe);
+      diag.textContent=release+' · startad';
+      worker.onmessage=update;
+      worker.postMessage({type:'connect',provider,grant});
+    };
+    worker.postMessage({type:'version'});
   }
 
   // Matchning sker här. Workern har aldrig tillgång till bankunderlaget.
@@ -282,10 +330,9 @@
   function clear(){
     for(const close of pending)close();
     clearTimeout(refresh);refresh=null;
-    for(const a of accounts){a.worker.terminate();queue.remove(a);a.hits.clear();a.row.remove()}
+    for(const a of accounts){clearTimeout(a.probe);a.worker.terminate();queue.remove(a);a.hits.clear();a.row.remove()}
     accounts.clear();
     note.textContent='';
-    const openCards=[...results.querySelectorAll('details[open]')].map(d=>d.parentNode.dataset.service);
     results.replaceChildren();
   }
   byId('mail-gmail').onclick=()=>authorize('gmail');
@@ -300,4 +347,5 @@
   byId('mail-clear').onclick=clear;
   byId('clear').addEventListener('click',clear);
   window.addEventListener('pagehide',clear);
-})();
+}
+startEmail.version='0.6.3';

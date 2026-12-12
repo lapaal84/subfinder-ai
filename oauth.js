@@ -1,4 +1,5 @@
 'use strict';
+const version='0.6.3';
 // Separat flik utan opener. Microsofts kod och OAuth-state kommer i fragmentet.
 const params=new URLSearchParams(location.hash.slice(1));
 history.replaceState(null,'',location.pathname);
@@ -7,7 +8,7 @@ if(/^[a-f0-9]{64}$/.test(state)){
   const channel=new BroadcastChannel('sf-'+state);
   const message=document.getElementById('message');
   function finish(data){
-    channel.postMessage(data);
+    channel.postMessage({...data,version});
     message.textContent='Gå tillbaka till SubFinder och kontrollera anslutningen.';
     channel.close();
     window.close();
@@ -17,6 +18,7 @@ if(/^[a-f0-9]{64}$/.test(state)){
   }else{
     channel.onmessage=({data})=>{
       channel.onmessage=null;
+      if(data?.version!==version){finish({type:'error'});return}
       if(data.provider==='ms'){
         const query=new URLSearchParams({
           client_id:data.clientId,response_type:'code',response_mode:'fragment',
@@ -28,8 +30,8 @@ if(/^[a-f0-9]{64}$/.test(state)){
       }else if(data.provider==='gmail'){
         const sdk=document.createElement('script');
         sdk.src='https://accounts.google.com/gsi/client';
-        sdk.onerror=()=>finish({type:'error'});
-        sdk.onload=()=>{
+        sdk.onerror=()=>finish({type:'sdk-error'});
+        sdk.onload=()=>{try{
           const scope='https://www.googleapis.com/auth/gmail.readonly';
           const client=google.accounts.oauth2.initTokenClient({
             client_id:data.clientId,scope,include_granted_scopes:false,state,
@@ -45,11 +47,12 @@ if(/^[a-f0-9]{64}$/.test(state)){
           message.textContent='Välj konto och godkänn läsning av Gmail. Inga ändringar görs.';
           const button=document.getElementById('login');
           button.hidden=false;
-          button.onclick=()=>client.requestAccessToken();
+          button.onclick=()=>{try{client.requestAccessToken()}catch{finish({type:'error'})}};
+        }catch{finish({type:'sdk-error'})}
         };
         document.head.append(sdk);
       }
     };
-    channel.postMessage({type:'ready'});
+    channel.postMessage({type:'ready',version});
   }
 }

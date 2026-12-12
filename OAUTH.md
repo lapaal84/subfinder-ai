@@ -1,11 +1,11 @@
-# Email Hunter 0.6.2 – konfiguration och behörigheter
+# Email Hunter 0.6.3 – konfiguration och behörigheter
 
-**0.6.2 har testats med simuleringar.** Projektets befintliga publika Gmail-klient-ID är bevarat. Kontrollera tillåtna ursprung för din installation. Bankanalysen fungerar utan dem. Exempeldata och tester loggar inte in någonstans. Aktivera bara leverantörer som du har registrerat och fått tillstånd för.
+**0.6.3 har testats med simuleringar.** Projektets befintliga publika Gmail-klient-ID är bevarat. Kontrollera tillåtna ursprung för din installation. Bankanalysen fungerar utan dem. Exempeldata och tester loggar inte in någonstans. Aktivera bara leverantörer som du har registrerat och fått tillstånd för.
 
 ## Förbered en separat testinstallation
 
-1. Använd en egen betrodd HTTPS-origin där ingen annan kan publicera skript. Undvik en delad origin med andra appar. För utveckling kan du använda localhost med en fast port. Filförhandsvisning fungerar inte för OAuth. Behåll index.html, email.js, mail-worker.js, oauth.html och oauth.js i samma katalog.
-2. Ange bara publika klient-ID:n i respektive tomt content-fält på meta-elementen gmail-id och ms-id i en **distributionskopia** av index.html. Lämna övriga tomma. Lägg aldrig in klienthemligheter, token, testanvändare, bankfiler eller riktiga meddelanden i projektet. Ett publikt klient-ID är synligt för besökare. Ändringar av dessa meta-fält påverkar inte skripthasharna. Uppdatera cacheversionen vid nya distributioner så att rätt konfiguration finns offline.
+1. Använd en egen betrodd HTTPS-origin där ingen annan kan publicera skript. Undvik en delad origin med andra appar. För utveckling kan du använda localhost med en fast port. Filförhandsvisning fungerar inte för OAuth. Behåll index.html, mail-queue.js, email.js, mail-worker.js, oauth.html och oauth.js i samma katalog.
+2. Ange bara publika klient-ID:n i respektive tomt content-fält på meta-elementen gmail-id och ms-id i en **distributionskopia** av index.html. Lämna övriga tomma. Lägg aldrig in klienthemligheter, token, testanvändare, bankfiler eller riktiga meddelanden i projektet. Ett publikt klient-ID är synligt för besökare. Ändringar av dessa meta-fält påverkar inte skripthasharna. Uppdatera alla versionsmarkörer och kör `python tools/seal.py` efter sista ändringen vid nya distributioner så att rätt konfiguration finns offline.
 3. Använd popupfönster i samma webbläsarprofil. Appen öppnar en separat flik utan opener. En slumpmässig 256-bitars kanal via BroadcastChannel används under högst fem minuter. Webbläsare som isolerar flikar, PWA och Safari från varandra kan blockera återgången. Prova först i en vanlig Safari-flik.
 4. Informera användare om läsomfattning, lokal behandling, återkallelse, datarensning och vad som händer vid avbrott. Publicera en korrekt integritetspolicy innan extern användning. Begär inte mer åtkomst för att kringgå ett nekande.
 
