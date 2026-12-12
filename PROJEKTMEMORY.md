@@ -14,3 +14,4 @@ Från lokal granskning av återkommande bankbetalningar till kombinerad sökning
 ## Kontrollpunkter 0.7.1
 
 - 0. Historik granskad mot Git och tidigare rapporter. Minnesdokumenten skapade före appändringar.
+- 1. Kampanjsignaler och separata meddelandedelar. Node-sviter godkända.

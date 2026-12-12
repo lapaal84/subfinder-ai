@@ -327,13 +327,14 @@ function analyse(m){
   if(!Number.isFinite(m.date)||m.date<0||m.date>Date.now()+86400000)return;
   const raw=m.subject.slice(0,512)+'\n'+m.body.slice(0,80000);
   if(sensitive.test(raw))return;
-  const text=raw.replace(/\s+/g,' ');
+  const context=contextOf(raw,m.folder);
+  const text=context.usable.join(' ').replace(/\s+/g,' ');
   const detected=events.filter(([,re])=>re.test(text)).map(([label])=>label);
   if(detected.includes('Avslut')&&/\b(?:not|never|unless|will be|if|inte|ej|om du)\b.{0,14}(?:cancel[l]?ed|expired|uppsagt|sagts upp|avslutats)/i.test(text)){
     detected.splice(detected.indexOf('Avslut'),1);
   }
-  const event=detected[0];
-  if(!event)return;
+  const event=detected[0]||(context.conditional?'Villkor':'');
+  if(!event&&!context.conditional)return;
   const domain=domainOf(m.sender);
   const contains=(s,name)=>(' '+s.toLowerCase().replace(/[^\p{L}\p{N}+]+/gu,' ')+' ').includes(' '+name.toLowerCase()+' ');
   const subject=m.subject.slice(0,512);
@@ -440,3 +441,19 @@ self.onmessage=async({data})=>{
       ...stats(),checkpoint:expired?job:undefined});
   }finally{controller=null}
 };
+
+// Bedöm delar av mejlet var för sig så att ett erbjudande i sidfoten
+// varken prissätter eller tar bort en riktig bekräftelse.
+const advert=/nyhetsbrev|newsletter|rabatt|kampanj|erbjudande|special offer|discount|sk[aä]ffa|uppgradera|upgrade (?:your|to)|sign up|subscribe now|prova gratis|testa gratis|få .{0,26}gratis|start (?:your |a )?free trial|try .{0,20}free|limited time|just nu|spara \d|% off|ordinarie pris/i;
+const conditional=/\b(?:om du|om ditt|om din|skulle|kan du|kan komma|inte|ej|inget|ingen|if you|if your|could|might|not|never|unless|would|no active)\b/i;
+const personal=/din[a]? (?:pågående )?(?:provperiod|prenumeration|årsavgift|månadsavgift)|ditt .{0,22}(?:abonnemang|medlemskap)|your .{0,20}(?:subscription|membership|trial)|subscription (?:is )?(?:active|confirmed|started|renewed)|(?:abonnemang|prenumeration).{0,20}(?:förnyats|bekräftat|startat)|trial (?:has )?started|provperiod.{0,12}startat|debiterat|charged|payment received|betalning mottagen|tack för din betalning|uppsägningsbekräftelse|cancellation confirm|har sagts upp|prenumerationsbekräftelse|abonnemangsbekräftelse/i;
+function contextOf(raw,folder){
+  const parts=raw.split(/[\n\r!?;]+|[.]\s+|\s+(?:men|but)\s+/i).map(s=>s.trim()).filter(Boolean);
+  const promo=parts.some(s=>advert.test(s));
+  const usable=parts.filter(s=>!conditional.test(s)&&!advert.test(s));
+  const proof=usable.some(s=>personal.test(s));
+  const category=folder.includes('Kampanjer');
+  const transactional=usable.some(s=>/kvitto|receipt|payment|faktura|invoice|bekräftelse|confirmation|förnyats|renewed/i.test(s));
+  const marketing=(promo&&!proof&&!transactional)||(category&&!proof&&!transactional&&/gratis|premium|free trial|prova|offer/i.test(raw));
+  return {marketing,proof,category,transactional,usable,promo,conditional:parts.some(s=>conditional.test(s))};
+}
