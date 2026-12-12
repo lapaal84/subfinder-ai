@@ -1,9 +1,9 @@
-<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102e49"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Fn6NoZVwCvphelTUmUPxoGLoudvISaWkO7/BXk7/KR0='; style-src 'sha256-DRBei64PALvZ8vs1y/0ivBuErIK1/m67dHwiTtRoXaA='; worker-src 'self'; manifest-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102e49"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jBeAVA7KV/iSmPndwDKRFeNz6ipfYavatEsnVMK3JNA='; style-src 'sha256-g1eZaAZInYcmYUKIyGQ8NCJFOa8AD6ObGBEzcnVNzJg='; worker-src 'self'; manifest-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./touch.png">
 <link rel="icon" href="./icon-192.png">
-<title>SubFinder AI 0.4</title><style>
+<title>SubFinder AI 0.5</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#182437;font:16px system-ui}main{max-width:950px;margin:auto;padding:24px}h1{margin:0;font-size:32px}small,.muted{color:#59677a}section{background:white;border:1px solid #dfe5ec;border-radius:16px;padding:20px;margin:16px 0}button,.pick{background:#173d70;color:white;border:0;border-radius:9px;padding:12px 16px;font:inherit;cursor:pointer;display:inline-block;margin:4px 4px 4px 0}button.secondary{background:#e8eef6;color:#173d70}input,select{font:inherit;padding:9px;border:1px solid #c5cfdb;border-radius:7px;max-width:100%}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.stat{background:#eef3f8;border-radius:12px;padding:14px}.stat strong{display:block;font-size:26px;margin-top:8px}article{border-top:1px solid #e1e6ec;padding:16px 0;display:flex;flex-wrap:wrap;gap:12px;align-items:center}article div{flex:1;min-width:180px}article b{display:block;font-size:18px}label{display:block;margin:8px 0} .warning{color:#92400e}details{margin-top:8px}table{width:100%;font-size:14px;text-align:left}td,th{padding:5px;overflow-wrap:anywhere}button:focus,input:focus,select:focus{outline:3px solid #76a8e8} 
 :root{color-scheme:light}body{-webkit-text-size-adjust:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}main{padding:clamp(14px,3vw,28px)}h1{font-size:clamp(28px,5vw,40px)}h2{font-size:21px;margin-top:0}button,.pick,select{min-height:48px;touch-action:manipulation}button{font-weight:600}input[type=checkbox]{width:24px;height:24px;accent-color:#173d70;vertical-align:middle}summary{padding:10px 0;cursor:pointer}input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}#file:focus+.pick{outline:3px solid #76a8e8}.pick{text-align:center;cursor:pointer;margin:0;display:block;font-weight:600;padding:16px} .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.actions button{margin:0}#mapping select{display:block;width:100%;margin-top:5px}#scan{width:100%;margin:12px 0 0}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.stat strong{font-size:clamp(19px,3vw,28px);overflow-wrap:anywhere}article label{display:flex;align-items:center;gap:8px;min-height:44px}article div{min-width:0}article>div:first-child{flex:2}article>div:nth-child(2){flex:1}article b{overflow-wrap:anywhere} @media(max-width:600px){section{padding:16px;margin:12px 0;border-radius:18px}.stats{grid-template-columns:1fr 1fr;gap:8px}.stat:last-child{grid-column:1/-1}.stat{padding:12px}article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}article>div:nth-child(2){text-align:right}article label{grid-column:1/-1;margin:0}.actions button{padding:10px 8px}body{font-size:16px} }@media(prefers-reduced-motion:no-preference){button:active,.pick:active{transform:scale(.98)}}
 body{overflow-wrap:anywhere}select{min-width:0}table{table-layout:fixed}td{padding:4px 1px}@media(max-width:480px){article,.stats,.actions{grid-template-columns:1fr}article>div:nth-child(2){text-align:left}article>div:nth-child(2) b{display:inline;margin-right:8px}}
@@ -22,10 +22,51 @@ summary{min-height:44px;color:#174e83;font-weight:600}
 #status:empty{margin:0}
 @media(min-width:700px){#mapping:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#scan{grid-column:1/-1}}
 @media(max-width:480px){header{padding:14px;gap:8px}header img{width:44px;height:44px}.actions{grid-template-columns:1fr 1fr}.stat{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}.stat strong{margin:0}article label{background:#eef3f8;border-radius:10px;padding:4px 8px}}
+
+.stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stat:last-child{grid-column:auto}
+.stat:nth-child(3){background:#fff0d4}
+article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);align-items:start}
+article>div:nth-child(2){text-align:right}
+article .controls{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.controls select{min-width:0;flex:1 1 190px;background:white;color:#173d70}
+.controls label,.controls button{margin:0;min-height:48px}
+.controls button[aria-pressed=true]{background:#145a50;color:white}
+.controls button:disabled{opacity:.55}
+article .tag{display:inline-block;background:#e8eef6;color:#173d70;border-radius:8px;padding:4px 8px;margin:6px 6px 0 0}
+article.ended{background:#f5f6f7}
+article a{display:block;min-height:46px;color:#174e83;padding:10px 0}
+article summary{font-weight:550}
+article details{margin:0}
+#hiddenList{background:#eef3f8;border-radius:12px;padding:0 12px}
+#hiddenList div{padding:10px 0}
+[hidden]{display:none!important}
+@media(max-width:600px){
+ .stats,article{grid-template-columns:1fr}
+ .stat{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
+ .stat strong{margin:0}
+ article>div:nth-child(2){text-align:left}
+ article .controls{display:grid;grid-template-columns:1fr}
+ .controls label{padding:0}
+}
 </style>
 <main>
-<header><img src="./icon-192.png" alt="" width="62" height="62"><div><h1>SubFinder AI</h1><small>0.4 · Lokal analys på din enhet</small></div></header>
-<section><h2>1. Importera kontoutdrag</h2><p>Välj ett kontoutdrag i SEK (XLSX, CSV eller ZIP med ett utdrag, högst 8 MB), helst 12–24 månader. Informationen bearbetas i webbläsaren och skickas inte till någon server.</p><input type="file" id="file" accept=".csv,.txt,.xlsx,.zip,text/csv,text/plain,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><label class="pick" for="file">＋ Välj kontoutdrag från Filer</label><div class="actions"><button id="demo" class="secondary">Testa med exempeldata</button><button id="clear" class="secondary">Rensa allt</button></div><p id="status" role="status"></p><div id="mapping" hidden><label>Datum <select id="date"></select></label><label>Transaktionstext <select id="name"></select></label><label>Belopp <select id="amount"></select></label><label>Utgifter <select id="sign"><option value="negative">Negativa belopp</option><option value="positive">Positiva belopp</option></select></label><button id="scan">Analysera</button></div></section><section><h2>2. Resultat</h2><div class="stats"><div class="stat">Möjlig månadskostnad<strong id="monthly">0 kr</strong></div><div class="stat">Möjlig årskostnad<strong id="yearly">0 kr</strong></div><div class="stat">Träffar<strong id="count">0</strong></div></div><p class="muted">Endast markerade betalningar ingår. Summorna utgår från senaste beloppet för varje serie. Återkommande betalningar är inte alltid abonnemang. Beloppen är uppskattningar och kan även avse avslutade tjänster.</p><div id="results">Importera ett kontoutdrag för att börja.</div></section><section>
+<header><img src="./icon-192.png" alt="" width="62" height="62"><div><h1>SubFinder AI</h1><small>0.5 · Lokal analys på din enhet</small></div></header>
+<section><h2>1. Importera kontoutdrag</h2><p>Välj ett kontoutdrag i SEK (XLSX, CSV eller ZIP med ett utdrag, högst 8 MB), helst 12–24 månader. Informationen bearbetas i webbläsaren och skickas inte till någon server.</p><input type="file" id="file" accept=".csv,.txt,.xlsx,.zip,text/csv,text/plain,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><label class="pick" for="file">＋ Välj kontoutdrag från Filer</label><div class="actions"><button id="demo" class="secondary">Testa med exempeldata</button><button id="clear" class="secondary">Rensa allt</button></div><p id="status" role="status"></p><div id="mapping" hidden><label>Datum <select id="date"></select></label><label>Transaktionstext <select id="name"></select></label><label>Belopp <select id="amount"></select></label><label>Utgifter <select id="sign"><option value="negative">Negativa belopp</option><option value="positive">Positiva belopp</option></select></label><button id="scan">Analysera</button></div></section>
+<section>
+<h2>2. Abonnemang och kostnader</h2>
+<div class="stats" aria-live="polite">
+ <div class="stat">Totalt per månad<strong id="monthly">0 kr</strong></div>
+ <div class="stat">Totalt per år<strong id="yearly">0 kr</strong></div>
+ <div class="stat">Möjlig besparing per år<strong id="saving">0 kr</strong></div>
+ <div class="stat">Medräknade<strong id="count">0</strong></div>
+</div>
+<p class="muted">Summan bygger på senaste beloppet för varje medräknad serie. Markera Möjlig besparing för att se vad du skulle spara på ett år om du säger upp tjänsten.</p>
+<p class="muted">Prognosen gäller nästa period efter senaste betalningen i utdraget. Dina val gäller bara den här analysen. Ny analys, rensning eller omladdning nollställer dem. Att välja Avslutat säger inte upp ett avtal.</p>
+<details id="hiddenList" tabindex="-1" hidden></details>
+<div id="results">Importera ett kontoutdrag för att börja.</div>
+</section>
+<section>
 <h2>På iPhone och iPad</h2>
 <p>Öppna appens HTTPS-adress i Safari. Välj Dela → Lägg till på hemskärmen. Aktivera Öppna som webbapp om valet visas. Öppna appen en gång med internetanslutning och välj sedan utdrag från Filer.</p>
 <small id="offline">Lokal HTML-förhandsvisning i Filer kan sakna stöd för JavaScript och installation.</small>
@@ -33,7 +74,7 @@ summary{min-height:44px;color:#174e83;font-weight:600}
 <section>
 <h2>Så fungerar analysen</h2>
 <p>Vi söker vecko-, månads-, kvartals- och årsbetalningar. En prisändring eller en saknad månad kan ingå i en serie. Vanliga butiksköp, sparande, egna överföringar och boende filtreras med hjälp av transaktionstexten.</p>
-<p>Bara troliga abonnemang som verkar aktuella vid utdragets slut markeras automatiskt. Granska betalningar via Apple, Google, PayPal och Klarna själv. Ett enstaka köp med tydlig årstext kan visas som möjligt årsabonnemang.</p>
+<p>Bara troliga abonnemang som verkar aktuella vid utdragets slut markeras automatiskt. Kontrollera förmedlade betalningar och tandvårdsavtal själv. Belopp i SEK kan variera med växelkursen. Inga kurser hämtas. Ett enstaka köp med tydlig årstext kan visas som möjligt årsabonnemang.</p>
 <p class="muted">Ingen bankinloggning, e-postkoppling, PDF-import, automatisk uppsägning eller extern AI ingår i denna version. Data sparas inte när sidan stängs.</p></section></main><script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -76,7 +117,7 @@ const fields=['date','name','amount'];
 function columns(r){
  const h=Array.from(r,x=>String(x??'').toLowerCase().replace(/[^a-zåäö]/g,''));
  function pick(names){for(let name of names.split(' ')){let i=h.indexOf(name);if(i>=0)return i}return -1}
- return [pick('transaktionsdatum transaktionsdag bokföringsdag bokföringsdatum bokfdag bokfdatum datum date valutadag'),pick('text transaktionstext beskrivning mottagare mottagarenamn namn meddelande förklaring merchant description transaktion referens'),pick('belopp beloppsek beloppikr beloppkr beloppisek transaktionsbelopp summa amount'),pick('valuta valutakod')];
+ return [pick('transaktionsdatum transaktionsdag bokföringsdag bokföringsdatum bokfdag bokfdatum datum date valutadag'),pick('text transaktionstext beskrivning mottagare mottagarenamn namn meddelande förklaring merchant description transaktion referens'),pick('beloppsek beloppisek beloppikr beloppkr belopp transaktionsbelopp summa amount'),pick('valuta valutakod')];
 }
 function read(list,excel=false,epoch=false){
  let i=list.findIndex(r=>r.length>=3&&columns(r).slice(0,3).every(n=>n>=0));
@@ -148,10 +189,88 @@ const services=[
  'openai','chatgpt','claude ai','github copilot','xbox game pass','playstation plus','nintendo switch online',
  'duolingo','strava','headspace','nordvpn','proton vpn','1password','patreon','linkedin premium'
 ];
-const intermediary=/(?:^| )(apple|itunes|google|paypal|klarna)(?: |$)/;
+const intermediary=/(?:^| )(apple|itunes|google|paypal|klarna|cc ?bill|stripe|paddle|fast ?spring|fstspring|fsprg|adyen)(?: |$)/;
+const dentistry=/frisktandv[åa]rd|tandv[åa]rd|tandabonnemang|tandl[äa]kar|dental plan/;
+const transfers=[
+ /(?:^| )st[åa]ende (?:konto)?(?:[öo]verf[öo]ring(?:ar)?|[öo]verf|[öo]vf|uppdrag|transaktion)(?: |$)/,
+ /(?:^| )(?:egen|egna|eget) (?:kontoöverföring|konto|konton|[öo]vf|[öo]verf[öo]ring)(?: |$)/,
+ /(?:^| )(?:[öo]vf|(?:konto)?[öo]verf[öo]ring)(?: till| mellan| fr[åa]n)? (?:egen|egna|eget|mig sj[äa]lv|konton)(?: |$)/,
+ /(?:^| )(?:m[åa]nadsspar\w*|investeringssparkonto|kapitalförsäkring)(?: |$)/
+];
+const currencyCodes='(?:USD|EUR|GBP|NOK|DKK|CHF|CAD|AUD|JPY)';
+const fx=new RegExp('(?:^|\\s)'+currencyCodes+'(?=\\s|\\d|$)','i');
+const foreignPrice=new RegExp('(?:^|\\s)(?:'+currencyCodes+'\\s*\\d+(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?\\s*'+currencyCodes+')(?=\\s|$)','gi');
+const topics=[
+ ['Tandvård',dentistry],
+ ['Försäkringar',/försäkring|forsakring|folksam|trygg hansa|hedvig|if skade/],
+ ['Telefoni',/\b(telia|tele2|telenor|hallon|vimla|fello|comviq|halebop|mobilabonnemang|tre mobil)\b/],
+ ['Streaming',/\b(spotify|netflix|viaplay|disney|hbo|youtube|storytel|tv4|tv4play|bookbeat|nextory|podme|audible|tidal|deezer|prime video|discovery|paramount|crunchyroll|telia play)\b/],
+ ['Medlemskap',/medlem|membership|fitness24seven|nordic wellness|friskis|\bsats\b/],
+ ['Digitala tjänster',/\b(apple|itunes|google|icloud|microsoft|dropbox|adobe|openai|chatgpt|github|nordvpn|xbox|playstation|notion|canva|office|proton|1password|duolingo|claude)\b/]
+];
+function topic(k){
+ if(k.startsWith('telia play'))return 'Streaming';
+ return topics.find(([,re])=>re.test(k))?.[0]||'Övrigt';
+}
+
+// Ta bara bort valutabelopp från namnet. Använd bankens bokförda belopp i SEK.
+function merchant(text){
+ return key(text.replace(foreignPrice,' '));
+}
+function iso(t){return new Date(t*86400000).toISOString().slice(0,10)}
+function nextDate(g,rate){
+ const last=g[g.length-1].t;
+ if(rate===52)return iso(last+7);
+ const d=new Date(last*86400000),year=d.getUTCFullYear(),month=d.getUTCMonth()+12/rate;
+ const end=new Date(Date.UTC(year,month+1,0)).getUTCDate();
+ const days=g.slice(-6).map(x=>new Date(x.t*86400000).getUTCDate());
+ const anchor=days.every(day=>day>=28)?Math.max(...days):d.getUTCDate();
+ return iso(Date.UTC(year,month,Math.min(anchor,end))/86400000);
+}
+
+// För identisk förmedlartext, separera bara serier med återkommande stöd.
+// Begränsa antalet samtidiga spår för att undvika kvadratisk sökning.
+function detect(k,g,latest){
+ if(exclude.test(k)||transfers.some(pattern=>pattern.test(k))||shop.test(k))return [];
+ const whole=classify(k,g,latest);
+ if(!intermediary.test(k)||g.length<4||whole)return whole?[whole]:[];
+ const tracks=[];
+ for(const x of g){
+  let best=null,score=Infinity;
+  for(const track of tracks){
+   const prev=track[track.length-1],gap=x.t-prev.t;
+   const distance=Math.min(Math.abs(gap-30.44),Math.abs(gap-60.88));
+   const drift=Math.abs(Math.log(x.a/prev.a));
+   if(distance>6||drift>Math.log(1.35))continue;
+   const cost=distance+drift*25+(gap>45?3:0);
+   if(cost<score){score=cost;best=track}
+  }
+  if(best)best.push(x);
+  else if(tracks.length<32)tracks.push([x]);
+  else return [];
+ }
+ const matches=tracks.filter(t=>t.length>=3).map(t=>classify(k,t,latest)).filter(Boolean);
+ if(matches.length<2)return [];
+ matches.forEach((c,i)=>{c.reason+=' · Möjlig delserie '+(i+1)});
+ return matches;
+}
+const guides=[
+ [/\b(apple|itunes|icloud)\b/,'Apple','https://support.apple.com/sv-se/118428'],
+ [/\b(google|youtube)\b/,'Google Play','https://support.google.com/googleplay/answer/7018481?hl=sv'],
+ [/\bpaypal\b/,'PayPal','https://www.paypal.com/se/'],
+ [/\bklarna\b/,'Klarna','https://www.klarna.com/se/hjalp/'],
+ [/\bcc ?bill\b/,'CCBill','https://support.ccbill.com/'],
+ [/\bstripe\b/,'Stripe','https://support.stripe.com/charge-lookup'],
+ [/\bpaddle\b/,'Paddle','https://paddle.net/'],
+ [/\b(fast ?spring|fstspring|fsprg)\b/,'FastSpring','https://fastspring.com/consumer-support/'],
+ [/\badyen\b/,'Adyen','https://www.adyen.com/why-do-i-see-adyen-on-my-bank-statement'],
+ [/\bspotify\b/,'Spotify','https://support.spotify.com/se/article/cancel-premium/'],
+ [/\bnetflix\b/,'Netflix','https://help.netflix.com/sv/node/407'],
+ [/tandvård|tandvard|tandabonnemang/,'1177','https://www.1177.se/']
+];
 const yearly=/(?:^| )(årsabonnemang|årsprenumeration|årsmedlemskap|årsavgift|årsvis|helår|annual|annually|yearly|12 månader)(?: |$)/;
 const subscription=/(?:^| )(abonnemang|prenumeration|medlemsavgift|subscription|membership|årsabonnemang|årsprenumeration|årsmedlemskap)(?: |$)/;
-const exclude=/(?:^| )(sparande|spar|månadsspar(?:ande)?|autospar|fondspar(?:ande)?|pensionsspar(?:ande)?|barnspar(?:ande)?|sparkonto|sparöverföring|fondköp|avanza|nordnet|isk|egna konton|eget konto|egna överföringar|egen överföring|överföring(?: till)? (?:eget|egna|mellan egna)|hyra|hyran|hyresavgift|hyresvärd|brf|bostadsrätt(?:sförening|savgift)?|bostadslån|bolån|bolåneränta|amortering|boendekostnad|fastighetsavgift|hemförsäkring|elnät|elhandel|fjärrvärme)(?: |$)/;
+const exclude=/(?:^| )(sparande|spar|månadsspar(?:ande)?|autospar|fondspar(?:ande)?|pensionsspar(?:ande)?|barnspar(?:ande)?|sparkonto|sparöverföring|fondköp|avanza|nordnet|isk|egna konton|eget konto|egna överföringar|egen överföring|överföring(?: till)? (?:eget|egna|mellan egna)|hyra|hyran|hyresavgift|hyresvärd|brf|bostadsrätt(?:sförening|savgift)?|bostadslån|bolån|bolåneränta|amortering|boendekostnad|fastighetsavgift|elnät|elhandel|fjärrvärme)(?: |$)/;
 const models=[
  {period:'Veckovis',days:7,tolerance:1,rate:52,min:4},
  {period:'Månadsvis',days:30.44,tolerance:6,rate:12,min:3},
@@ -160,9 +279,9 @@ const models=[
 ];
 
 function classify(k,g,latest){
- if(exclude.test(k)||shop.test(k))return null;
+ const dental=dentistry.test(k);
  const mediated=intermediary.test(k);
- const known=subscription.test(k)||services.some(s=>k===s||k.startsWith(s+' '));
+ const known=dental||subscription.test(k)||services.some(s=>k===s||k.startsWith(s+' '));
  g.sort((a,b)=>a.t-b.t);
  const last=g[g.length-1];
  const gaps=g.slice(1).map((x,i)=>x.t-g[i].t);
@@ -193,53 +312,143 @@ function classify(k,g,latest){
  const raised=step>=2 && high<=low*1.6 &&
    prices.every((a,i)=>Math.abs(a/(i<step?prices[0]:last.a)-1)<=.05);
  const single=g.length===1;
- const strong=known&&!mediated&&g.length>=min&&(stable||raised);
+ const strong=known&&!dental&&!mediated&&g.length>=min&&(stable||raised);
  const category=strong?0:(known||mediated||yearly.test(k))?1:2;
  const reasons=[];
+ if(dental)reasons.push('Kontrollera om du har ett tandvårdsavtal');
+ if(g.some(x=>x.fx))reasons.push('Valutatext – kostnad i bokförda kronor');
  if(mediated)reasons.push('Förmedlad betalning – kontrollera mottagaren');
- else if(known)reasons.push('Känd tjänst eller abonnemangstext');
+ else if(known&&!dental)reasons.push('Känd tjänst eller abonnemangstext');
  if(single)reasons.push('Årstext i en enda betalning – osäker period');
  else if(g.length<min)reasons.push('Kort historik');
  if(missing)reasons.push('Möjlig lucka i månadsserien');
  if(raised)reasons.push('Möjlig prishöjning');
  else if(high!==low)reasons.push('Varierande belopp');
  if(old)reasons.push('Kan vara avslutad');
- return {g,last,period:single?'Möjligen årsvis':period,category,annual:last.a*rate,
+ return {g,last,k,old,topic:topic(k),next:nextDate(g,rate),
+         initial:strong&&!old,state:'auto',save:false,period:single?'Möjligen årsvis':period,category,annual:last.a*rate,
          include:strong&&!old,reason:reasons.join(' · ')};
 }
 function scan(){
  candidates=[];render();let ids=fields.map(x=>+$(x).value);
  if(ids.includes(-1)||new Set(ids).size!==3){$('status').textContent='Välj tre olika kolumner och analysera igen.';return}
+ const bookedSEK=/^belopp(i)?(sek|kr)$/.test(String(rows[0][ids[2]]).toLowerCase().replace(/[^a-z]/g,''));
  let currency=columns(rows[0])[3],groups=new Map(),bad=0,skip=0,duplicates=0,used=0,latest=-Infinity,seen=new Set();
  for(let r of rows.slice(1)){
  if(!excel&&r.length!==rows[0].length){bad++;continue}
  let d=date(r[ids[0]],excel,epoch),a=amount(r[ids[2]]),n=String(r[ids[1]]??'').trim();
- if(!d||a===null||!n||n.length>500||(r[currency]&&String(r[currency]).trim().toUpperCase()!=='SEK')){bad++;continue}
+ if(!d||a===null||!n||n.length>500||(!bookedSEK&&r[currency]&&String(r[currency]).trim().toUpperCase()!=='SEK')){bad++;continue}
  let t=d.getTime()/86400000;latest=Math.max(latest,t);
  if($('sign').value==='negative'?a>=0:a<=0){skip++;continue}
- let k=key(n);if(!k){bad++;continue}
+ let k=merchant(n);if(!k){bad++;continue}
  let sig=JSON.stringify([t,a,n]);if(seen.has(sig)){duplicates++;continue}seen.add(sig);used++;
- if(!groups.has(k))groups.set(k,[]);groups.get(k).push({t,a:Math.abs(a),n})
+ if(!groups.has(k))groups.set(k,[]);groups.get(k).push({t,a:Math.abs(a),n,fx:fx.test(n)||!!(bookedSEK&&r[currency]&&fx.test(String(r[currency])))})
  }
  for(const [k,g] of groups){
-  const c=classify(k,g,latest);
-  if(c)candidates.push(c);
+  candidates.push(...detect(k,g,latest));
  }
  candidates.sort((a,b)=>a.category-b.category||b.annual-a.annual);
  $('status').textContent=source+' · '+used+' utgifter · '+skip+' övriga belopp · '+bad+' ogiltiga rader · '+duplicates+' möjliga dubbletter. Kontrollera kolumner och tecken.';render()
 }
 function el(tag,txt){let e=document.createElement(tag);e.textContent=txt;return e}
-function totals(){let n=candidates.filter(c=>c.include).reduce((s,c)=>s+c.annual,0);$('monthly').textContent=money(n/12);$('yearly').textContent=money(n);$('count').textContent=candidates.length}
+function totals(){
+ let total=0,saving=0,count=0;
+ for(const c of candidates){
+  if(!c.include||c.state==='hidden'||c.state==='ended')continue;
+  count++;total+=c.annual;
+  if(c.save)saving+=c.annual;
+ }
+ $('monthly').textContent=money(total/12);
+ $('yearly').textContent=money(total);
+ $('count').textContent=count;
+ $('saving').textContent=money(saving);
+}
+function help(c){
+ const details=el('details','');
+ details.append(el('summary','Undersök eller säg upp'));
+ const guide=guides.find(([re])=>re.test(c.k));
+ const advice= c.topic==='Tandvård'
+  ?'Kontrollera avtalet hos din klinik och fråga om bindningstid och skydd efter uppsägning.'
+  :c.topic==='Försäkringar'
+  ?'Kontrollera huvudförfallodag och att du har rätt skydd innan du säger upp.'
+  :intermediary.test(c.k)
+  ?'Matcha belopp och datum mot kvittot. Kontrollera vem som hanterar avtalet. Att stoppa en betalning avslutar inte alltid avtalet.'
+  :'Kontrollera kvittot och uppsägningstiden. Logga in hos leverantören via dess officiella webbplats och spara bekräftelsen.';
+ details.append(el('p',advice));
+ if(guide){
+  const [,name,url]=guide;
+  const link=el('a',name+' ↗');
+  link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+  link.referrerPolicy='no-referrer';
+  details.append(link,el('small','Extern webbplats · '+new URL(url).hostname+' · kräver internet'));
+ }
+ return details;
+}
+function controls(c,art,next){
+ const panel=el('div','');
+ panel.className='controls';
+ const label=el('label',''),box=document.createElement('input');
+ box.type='checkbox';
+ box.setAttribute('aria-label','Räkna med '+c.last.n);
+ label.append(box,document.createTextNode(' Räkna med'));
+ const state=el('select','');
+ state.setAttribute('aria-label','Status för '+c.last.n);
+ for(const [value,title] of [['auto','Appens bedömning'],['confirmed','Bekräftat abonnemang'],['ended','Avslutat'],['hidden','Dölj betalningen']]){
+  state.add(new Option(title,value));
+ }
+ const save=el('button','Möjlig besparing');
+ save.type='button';save.className='secondary';
+ function sync(update=true){
+  const ended=c.state==='ended';
+  state.value=c.state;
+  box.checked=c.include;box.disabled=ended;
+  save.disabled=!c.include;
+  save.setAttribute('aria-pressed',String(c.save));
+  save.textContent=c.save?'✓ Möjlig besparing':'Möjlig besparing';
+  next.textContent=ended?'Avslutat – ingen prognos':c.old?'Nästa betalning osäker':'Beräknad nästa · '+c.next;
+  art.classList.toggle('ended',ended);
+  if(update)totals();
+ }
+ box.onchange=()=>{
+  c.include=box.checked;
+  if(!c.include)c.save=false;
+  sync();
+ };
+ state.onchange=()=>{
+  if(state.value==='hidden')c.beforeHide={state:c.state,include:c.include,save:c.save};
+  c.state=state.value;
+  c.include=c.state==='confirmed'||(c.state==='auto'&&c.initial);
+  if(!c.include)c.save=false;
+  if(c.state==='hidden'){render();$('hiddenList').focus();return}
+  sync();
+ };
+ save.onclick=()=>{c.save=!c.save;sync()};
+ panel.append(state,label,save);
+ sync(false);
+ return panel;
+}
 function render(){
  const root=$('results');
  root.replaceChildren();
+ const hidden=$('hiddenList');
+ const removed=candidates.filter(c=>c.state==='hidden');
+ hidden.hidden=!removed.length;
+ if(!removed.length)hidden.open=false;
+ hidden.replaceChildren(el('summary','Dolda betalningar · '+removed.length));
+ for(const c of removed){
+  const row=el('div',c.last.n+' · '+money(c.last.a)+' ');
+  const undo=el('button','Återställ');
+  undo.onclick=()=>{Object.assign(c,c.beforeHide);render()};
+  row.append(undo);
+  hidden.append(row);
+ }
  totals();
  if(!candidates.length){
   root.textContent='Inga träffar att visa.';
   return;
  }
  categories.forEach((title,i)=>{
-  const items=candidates.filter(c=>c.category===i);
+  const items=candidates.filter(c=>c.category===i&&c.state!=='hidden');
   const section=el('div','');
   section.className='group';
   section.append(el('h3',title+' · '+items.length));
@@ -247,6 +456,10 @@ function render(){
   for(const c of items){
    const art=el('article',''),info=el('div','');
    info.append(el('b',c.last.n),el('small',c.period+' · '+c.g.length+(c.g.length===1?' betalning':' betalningar')));
+   const tag=el('span',c.topic);
+   tag.className='tag';
+   const next=el('p','');
+   info.append(el('br',''),tag,el('p','Senast · '+iso(c.last.t)+' · '+money(c.last.a)),next);
    if(c.reason)info.append(el('p',c.reason));
    const dt=el('details','');
    dt.append(el('summary','Visa betalningar'));
@@ -260,16 +473,10 @@ function render(){
     }
     dt.append(table);
    };
-   info.append(dt);
+   info.append(dt,help(c));
    const cost=el('div','');
    cost.append(el('b',money(c.annual/12)+'/mån'),el('small',money(c.annual)+'/år'));
-   const label=el('label',''),box=document.createElement('input');
-   box.type='checkbox';
-   box.checked=c.include;
-   box.setAttribute('aria-label','Räkna med '+c.last.n);
-   box.onchange=()=>{c.include=box.checked;totals()};
-   label.append(box,document.createTextNode(' Räkna med'));
-   art.append(info,cost,label);
+   art.append(info,cost,controls(c,art,next));
    section.append(art);
   }
   root.append(section);

@@ -1,6 +1,6 @@
 // Bara appens statiska resurser får finnas i cachen.
 const prefix='subfinder:'+self.registration.scope+':';
-const cacheName=prefix+'0.4.0';
+const cacheName=prefix+'0.5.0';
 const assets=['index.html','manifest.webmanifest','icon-192.png','icon-512.png','touch.png']
   .map(path=>new URL(path,self.registration.scope).href);
 
