@@ -18,8 +18,12 @@ test('Avvisa externa nextLink och fel leverantör innan fetch',async()=>{
 });
 test('Avbryt cyklisk paginering',async()=>{
   const url='https://graph.microsoft.com/v1.0/me/mailFolders';
-  sandbox.fetch=async()=>({ok:true,json:async()=>({'@odata.nextLink':url})});
-  await assert.rejects(async()=>{for await(const page of sandbox.pages(account,url,signal))assert.ok(page)},/pagination/);
+  sandbox.postMessage=d=>{
+    if(d.type==='enqueue')queueMicrotask(()=>sandbox.self.onmessage({data:{...d,type:'permit'}}));
+  };
+  sandbox.fetch=async()=>({ok:true,json:async()=>({value:[],'@odata.nextLink':url})});
+  const job={tasks:[{kind:'folders',url}],urls:new Set()};
+  await assert.rejects(sandbox.graph(account,job,signal,()=>{},()=>{}),/pagination/);
 });
 test('Öppna inte bilagor eller bilder',()=>{
   const part={mimeType:'text/html',body:{data:btoa('<img src="https://example.invalid/">Receipt')}};

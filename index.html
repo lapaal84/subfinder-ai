@@ -1,11 +1,11 @@
-<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102e49"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-BwqJHKii/lnIw4IoHBasuZ1aDoc4nE22iPdo7tD/Bxs='; style-src 'sha256-+E7UwKG51/D0s9ypJDQQiL6l/9Hg6i+0l8GJS8LbueE='; worker-src 'self'; manifest-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102e49"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-w6Jp/1LtRDThT+s4LYA8i4pk8WMIWuZMickgSJIoFcs='; style-src 'sha256-IuxDkkPBjkSl8dsG6B+Yxzba0lsNK2OiwWVbnuia/D4='; worker-src 'self'; manifest-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./touch.png">
 <link rel="icon" href="./icon-192.png">
 <meta id="gmail-id" name="gmail-client-id" content="356049686454-rkidf04kfjs5httge9kss6f5m7ngtd6b.apps.googleusercontent.com">
 <meta id="ms-id" name="ms-client-id" content="">
-<title>SubFinder AI 0.6 · Email Hunter</title><style>
+<title>SubFinder AI 0.6.2 · Email Hunter</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#182437;font:16px system-ui}main{max-width:950px;margin:auto;padding:24px}h1{margin:0;font-size:32px}small,.muted{color:#59677a}section{background:white;border:1px solid #dfe5ec;border-radius:16px;padding:20px;margin:16px 0}button,.pick{background:#173d70;color:white;border:0;border-radius:9px;padding:12px 16px;font:inherit;cursor:pointer;display:inline-block;margin:4px 4px 4px 0}button.secondary{background:#e8eef6;color:#173d70}input,select{font:inherit;padding:9px;border:1px solid #c5cfdb;border-radius:7px;max-width:100%}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.stat{background:#eef3f8;border-radius:12px;padding:14px}.stat strong{display:block;font-size:26px;margin-top:8px}article{border-top:1px solid #e1e6ec;padding:16px 0;display:flex;flex-wrap:wrap;gap:12px;align-items:center}article div{flex:1;min-width:180px}article b{display:block;font-size:18px}label{display:block;margin:8px 0} .warning{color:#92400e}details{margin-top:8px}table{width:100%;font-size:14px;text-align:left}td,th{padding:5px;overflow-wrap:anywhere}button:focus,input:focus,select:focus{outline:3px solid #76a8e8} 
 :root{color-scheme:light}body{-webkit-text-size-adjust:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}main{padding:clamp(14px,3vw,28px)}h1{font-size:clamp(28px,5vw,40px)}h2{font-size:21px;margin-top:0}button,.pick,select{min-height:48px;touch-action:manipulation}button{font-weight:600}input[type=checkbox]{width:24px;height:24px;accent-color:#173d70;vertical-align:middle}summary{padding:10px 0;cursor:pointer}input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}#file:focus+.pick{outline:3px solid #76a8e8}.pick{text-align:center;cursor:pointer;margin:0;display:block;font-weight:600;padding:16px} .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.actions button{margin:0}#mapping select{display:block;width:100%;margin-top:5px}#scan{width:100%;margin:12px 0 0}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.stat strong{font-size:clamp(19px,3vw,28px);overflow-wrap:anywhere}article label{display:flex;align-items:center;gap:8px;min-height:44px}article div{min-width:0}article>div:first-child{flex:2}article>div:nth-child(2){flex:1}article b{overflow-wrap:anywhere} @media(max-width:600px){section{padding:16px;margin:12px 0;border-radius:18px}.stats{grid-template-columns:1fr 1fr;gap:8px}.stat:last-child{grid-column:1/-1}.stat{padding:12px}article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}article>div:nth-child(2){text-align:right}article label{grid-column:1/-1;margin:0}.actions button{padding:10px 8px}body{font-size:16px} }@media(prefers-reduced-motion:no-preference){button:active,.pick:active{transform:scale(.98)}}
 body{overflow-wrap:anywhere}select{min-width:0}table{table-layout:fixed}td{padding:4px 1px}@media(max-width:480px){article,.stats,.actions{grid-template-columns:1fr}article>div:nth-child(2){text-align:left}article>div:nth-child(2) b{display:inline;margin-right:8px}}
@@ -62,9 +62,19 @@ article details{margin:0}
 #email button:disabled{opacity:.55}
 #email button[hidden]{display:none}
 @media(max-width:480px){#email button{width:100%;margin-right:0}}
+
+.mail-account progress{display:block;width:100%;height:12px;accent-color:#147065;margin:0 0 12px}
+.mail-account progress[hidden]{display:none}
+.mail-account p{font-variant-numeric:tabular-nums;margin:8px 0}
+#mail-results h4{margin:18px 0 8px}
+.mail-card{margin:10px 0;padding:14px;border:1px solid #dfe5ec;border-left:5px solid #cb8528;border-radius:12px}
+.mail-card[data-status="Aktivt"]{border-left-color:#148469}
+.mail-card[data-status="Avslutat"]{border-left-color:#7890a6}
+.mail-card details{margin:6px 0 0}
+.mail-card details p{border-top:1px solid #dfe5ec;padding-top:8px}
 </style>
 <main>
-<header><img src="./icon-192.png" alt="" width="62" height="62"><div><h1>SubFinder AI</h1><small>0.6 · Lokal analys på din enhet</small></div></header>
+<header><img src="./icon-192.png" alt="" width="62" height="62"><div><h1>SubFinder AI</h1><small>0.6.2 · Lokal analys på din enhet</small></div></header>
 <section><h2>1. Importera kontoutdrag</h2><p>Välj ett kontoutdrag i SEK (XLSX, CSV eller ZIP med ett utdrag, högst 8 MB), helst 12–24 månader. Informationen bearbetas i webbläsaren och skickas inte till någon server.</p><input type="file" id="file" accept=".csv,.txt,.xlsx,.zip,text/csv,text/plain,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><label class="pick" for="file">＋ Välj kontoutdrag från Filer</label><div class="actions"><button id="demo" class="secondary">Testa med exempeldata</button><button id="clear" class="secondary">Rensa allt</button></div><p id="status" role="status"></p><div id="mapping" hidden><label>Datum <select id="date"></select></label><label>Transaktionstext <select id="name"></select></label><label>Belopp <select id="amount"></select></label><label>Utgifter <select id="sign"><option value="negative">Negativa belopp</option><option value="positive">Positiva belopp</option></select></label><button id="scan">Analysera</button></div></section>
 <section>
 <h2>2. Abonnemang och kostnader</h2>
@@ -87,12 +97,18 @@ article details{margin:0}
 <p>Konton, träffar och åtkomst finns bara i minnet. Koppla från för att rensa ett konto. Återkalla behörigheter hos leverantören för att ta bort själva samtycket.</p></details>
 <div class="actions"><button id="mail-gmail">+ Gmail</button><button id="mail-ms">+ Microsoft</button></div>
 <p role="status" id="mail-note"></p>
+<label>Sökläge <select id="mail-mode">
+<option value="fast">Snabb · riktad sökning</option>
+<option value="full">Grundlig · alla mejl i perioden</option>
+</select></label>
+<small>Snabb söker med nyckelord i Gmail och läser förhandsvisningar i Microsoft. Grundlig läser hela mejl och tar längre tid. Båda inkluderar arkiv, skräppost och papperskorg.</small>
 <label>Sökperiod <select id="mail-period">
 <option value="30">30 dagar</option><option value="90" selected>90 dagar</option>
 <option value="365">365 dagar</option><option value="0">All tillgänglig historik</option>
 </select></label>
+<small>Återuppta fortsätter med ursprungligt läge och period. Ny sökning ersätter kontots resultat. Håll fliken öppen – position och delresultat sparas bara i minnet.</small>
 <div id="mail-accounts"></div>
-<button class="secondary" id="mail-all">Sök i alla konton</button>
+<button class="secondary" id="mail-all">Sök eller fortsätt i alla konton</button>
 <button class="secondary" id="mail-clear">Rensa e-post</button>
 <p class="muted">Träffar grupperas per tjänst eller domän och läggs aldrig till i banksummorna. Status är en uppskattning. Kontrollera avsändare och avtal själv.</p>
 <div id="mail-results"></div>
@@ -220,7 +236,7 @@ const services=[
  'openai','chatgpt','claude ai','github copilot','xbox game pass','playstation plus','nintendo switch online',
  'duolingo','strava','headspace','nordvpn','proton vpn','1password','patreon','linkedin premium'
 ];
-const intermediary=/(?:^| )(apple|itunes|google|paypal|klarna|cc ?bill|stripe|paddle|fast ?spring|fstspring|fsprg|adyen)(?: |$)/;
+const intermediary=/(?:^| )(apple|itunes|google|paypal|klarna|cc ?bill|segpay|stripe|paddle|fast ?spring|fstspring|fsprg|adyen)(?: |$)/;
 const dentistry=/frisktandv[åa]rd|tandv[åa]rd|tandabonnemang|tandl[äa]kar|dental plan/;
 const transfers=[
  /(?:^| )st[åa]ende (?:konto)?(?:[öo]verf[öo]ring(?:ar)?|[öo]verf|[öo]vf|uppdrag|transaktion)(?: |$)/,
@@ -536,5 +552,6 @@ if('serviceWorker' in navigator && isSecureContext && location.protocol!=='file:
   .catch(()=>{status.textContent='Det gick inte att aktivera offlineläget.'});
 }
 </script>
-<script src="./email.js" integrity="sha256-4NwvsOmXYUGH/ZIfFCbvFGA3eb2kQKe1PD+y1Nj0L2o="></script>
+<script src="./mail-queue.js" integrity="sha256-rUIy6ffw8uGBLPbx9cyEj3xYtvrCxnOGg+ymg0fTh3U="></script>
+<script src="./email.js" integrity="sha256-KNvhqirSk7rfNj01ni87oLGroVAF/ELXn6hOCO3MPEE="></script>
 </html>

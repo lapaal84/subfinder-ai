@@ -1,6 +1,6 @@
-# Email Hunter 0.6 – konfiguration och behörigheter
+# Email Hunter 0.6.2 – konfiguration och behörigheter
 
-**Ej verifierat mot riktiga leverantörer.** De två publika klient-ID:na är tomma i källkoden. Bankanalysen fungerar utan dem. Exempeldata och tester loggar inte in någonstans. Aktivera bara leverantörer som du har registrerat och fått tillstånd för.
+**0.6.2 har testats med simuleringar.** Projektets befintliga publika Gmail-klient-ID är bevarat. Kontrollera tillåtna ursprung för din installation. Bankanalysen fungerar utan dem. Exempeldata och tester loggar inte in någonstans. Aktivera bara leverantörer som du har registrerat och fått tillstånd för.
 
 ## Förbered en separat testinstallation
 

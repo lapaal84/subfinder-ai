@@ -1,5 +1,5 @@
 // Endast testservern lägger denna transport före worker-koden.
-let throttled=false;
+let throttled=false,blocked=false,listed=false;
 const now=Date.now();
 const answer=data=>new Response(JSON.stringify(data));
 const fakeGmail=[
@@ -21,10 +21,16 @@ self.fetch=async (input,opts)=>{
   }
   const token=opts.headers.Authorization.slice(7);
   if(u.host==='gmail.googleapis.com'){
-    if(path.endsWith('/profile'))return answer({emailAddress:token+'@example.invalid'});
+    if(path.endsWith('/profile'))return answer({emailAddress:(token==='reauth'?'renew':token)+'@example.invalid'});
     if(path.endsWith('/labels'))return answer({labels:[{id:'Label_1',name:'Mina kvitton'}]});
     if(path.endsWith('/messages')){
       if(u.searchParams.get('includeSpamTrash')!=='true')throw Error('spam');
+      if(token==='reauth')throw Error('Omläsning av sidan efter ny inloggning');
+      if(['resume','renew'].includes(token)){
+        if(listed||u.searchParams.get('q').includes('subscription'))throw Error('Fel position eller läge');
+        listed=true;
+        return answer({messages:[{id:0},{id:1}],resultSizeEstimate:2});
+      }
       if(token==='range'&&!u.searchParams.get('q')?.startsWith('after:'))throw Error('range');
       if(token==='quota')return new Response('{}',{status:429,headers:{'Retry-After':'600'}});
       if(token==='slow')return new Promise((_,reject)=>opts.signal.addEventListener('abort',()=>reject(opts.signal.reason)));
@@ -33,6 +39,12 @@ self.fetch=async (input,opts)=>{
       return answer(u.searchParams.has('pageToken')?{messages:[3,4,5,6,7].map(id=>({id}))}:
         {messages:[{id:0},{id:1},{id:2}],nextPageToken:'two'});
     }
+    if(path.endsWith('/1')&&token==='resume'&&!blocked){
+      blocked=true;
+      return new Promise((_,reject)=>opts.signal.addEventListener('abort',()=>reject(opts.signal.reason)));
+    }
+    if(path.endsWith('/1')&&token==='renew')return new Response('{}',{status:401});
+    if(path.endsWith('/0')&&token==='reauth')throw Error('Omläsning av första mejlet');
     const [label,subject,text,sender]=fakeGmail[Number(path.split('/').pop())];
     const part=(value,mimeType)=>({mimeType,body:{data:btoa(unescape(encodeURIComponent(value)))}});
     return answer({internalDate:token==='range'?now-100*86400000:now,labelIds:[label],payload:{mimeType:'multipart/mixed',

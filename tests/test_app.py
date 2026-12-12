@@ -9,17 +9,21 @@ root=Path(__file__).resolve().parents[1]
 tmp=tempfile.TemporaryDirectory()
 os.chdir(tmp.name)
 import fixtures
-assets=['index.html','email.js','mail-worker.js','manifest.webmanifest','sw.js','icon-192.png','icon-512.png','touch.png']
+assets=['index.html','email.js','mail-queue.js','mail-worker.js','manifest.webmanifest','sw.js','icon-192.png','icon-512.png','touch.png']
 site=Path('subfinder-ai')
 site.mkdir()
 for name in assets:shutil.copy(root/name,site/name)
 html=(site/'index.html').read_text()
+# Testa okonfigurerat läge utan att nå riktiga OAuth-leverantörer.
+html=re.sub(r'(client-id" content=")[^"]*',r'\g<1>',html)
+(site/'index.html').write_text(html)
 for tag in ['script','style']:
  data=html.split('<'+tag+'>')[1].split('</'+tag+'>')[0].encode()
  digest=base64.b64encode(hashlib.sha256(data).digest()).decode()
  assert "'sha256-"+digest+"'" in re.search(tag+r"-src [^;]+",html)[0]
-sri=base64.b64encode(hashlib.sha256((site/'email.js').read_bytes()).digest()).decode()
-assert 'integrity="sha256-'+sri+'"' in html
+for asset in ['email.js','mail-queue.js']:
+ sri=base64.b64encode(hashlib.sha256((site/asset).read_bytes()).digest()).decode()
+ assert 'integrity="sha256-'+sri+'"' in html
 assert "connect-src 'none'" in html
 class Handler(SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
@@ -38,7 +42,7 @@ with sync_playwright() as pw:
    errors=[]
    if engine==pw.chromium:
     p.goto(url+'sw.js')
-    p.evaluate('name=>caches.open(name).then(()=>true)','subfinder:'+url+':0.5.0')
+    p.evaluate('name=>caches.open(name).then(()=>true)','subfinder:'+url+':0.6.1')
     p.evaluate("caches.open('another-app').then(()=>true)")
    p.on('pageerror',lambda e: errors.append(str(e)))
    p.on('console',lambda m:errors.append(m.text) if 'Content Security Policy' in m.text else None)
@@ -100,7 +104,7 @@ with sync_playwright() as pw:
    def checkgroup(i,checked):
     assert p.locator('.group').nth(i).locator('article').count()==1,p.inner_text('#results')
     assert p.locator('article input').is_checked()==checked
-   for name in ['Apple.com/bill','Google *YouTube','PAYPAL *SPOTIFY','Klarna']:
+   for name in ['Segpay','Apple.com/bill','Google *YouTube','PAYPAL *SPOTIFY','Klarna']:
     series(name,[99]*3)
     checkgroup(1,False)
     series(name,[99])
@@ -194,7 +198,7 @@ with sync_playwright() as pw:
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
    series('Nextory',[99,100,101])
    if engine==pw.chromium:
-    assert sorted(p.evaluate('caches.keys()'))==['another-app','subfinder:'+url+':0.6.0']
+    assert sorted(p.evaluate('caches.keys()'))==['another-app','subfinder:'+url+':0.6.2']
     paths=p.evaluate('async()=> (await (await caches.open((await caches.keys()).find(k=>k.startsWith("subfinder:")))).keys()).map(r=>r.url)')
     assert sorted(paths)==sorted(url+x for x in assets if x!='sw.js'),paths
     p.context.set_offline(True)
