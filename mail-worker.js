@@ -409,7 +409,7 @@ async function search(data,signal){
   }else if(!job)fail('missing');
   const progress=()=>postMessage({type:'progress',...stats()});
   const visit=m=>{
-    const hit=analyse(m);
+    const hit=reviewMessage(m);
     job.count++;
     if(hit)postMessage({type:'hit',hit});
     if(job.count===1||job.count%5===0)progress();
@@ -456,4 +456,62 @@ function contextOf(raw,folder){
   const transactional=usable.some(s=>/kvitto|receipt|payment|faktura|invoice|bekräftelse|confirmation|förnyats|renewed/i.test(s));
   const marketing=(promo&&!proof&&!transactional)||(category&&!proof&&!transactional&&/gratis|premium|free trial|prova|offer/i.test(raw));
   return {marketing,proof,category,transactional,usable,promo,conditional:parts.some(s=>conditional.test(s))};
+}
+
+const instalment=/delbetal|avbetal|pay in \d|instal+ment|köp nu.{0,12}betala sen/i;
+const credit=/kredit(?:gräns|belopp|utrymme|kort|erbjudande|limit)?\b|kreditavtal|låne|(?:^|\s)lån\b|total skuld|credit (?:limit|offer|balance)|\bloan\b|ränta|skuldsaldo/i;
+const once=/engångsköp|engångsbetalning|one[- ]time (?:purchase|payment)|non[- ]recurring|ej återkommande/i;
+const excluded=['Reklam','Engångsköp','Avbetalning','Kredit','Faktura','Okänd betalning','Otillräckligt'];
+function reviewMessage(m){
+  if(!Number.isFinite(m.date)||m.date<0||m.date>Date.now()+86400000)return;
+  const raw=m.subject.slice(0,512)+'\n'+m.body.slice(0,80000);
+  if(sensitive.test(raw))return;
+  const ctx=contextOf(raw,m.folder);
+  const domain=domainOf(m.sender);
+  const host=domain.match(/(?:^|\.)(paypal|klarna|stripe|paddle|ccbill|segpay|adyen|fastspring|apple|google)\.(?:com|net|eu|se)$/)?.[1];
+  const clean=ctx.usable.join('\n');
+  const base=analyse(m);
+  if(!base&&!ctx.marketing&&!once.test(raw)&&!credit.test(raw)&&!instalment.test(raw)&&
+     !/subscription|abonnemang|prenumeration|medlemskap|receipt|kvitto|invoice|faktura|debiterat|charged|betalning|bekräftelse|order confirmation|förnyat|avtal|trial|provperiod/i.test(raw))return;
+  const h=base||{domain,service:domain||'Okänd avsändare',time:m.date,day:Math.floor(m.date/86400000),
+    folder:m.folder.slice(0,350),risk:!!(m.risk||!domain||/verify your|bankid|urgent action/i.test(raw)),
+    detected:[],fields:{},event:'Övrigt',next:'',period:0,cents:0,links:m.links||/https?:/i.test(raw)};
+  h.provider=host||h.provider;
+  h.processor=!!host;
+  const merchant=clean.match(/(?:^|[\n|;])\s*(?:merchant|seller|säljare|leverantör|service name|produkt(?:namn)?|product(?: name)?|företag|butik|tjänst(?:eleverantör)?)\s*:\s*([\p{L}\d][\p{L}\d +&-]{1,39})(?=\s*(?:[|;,\n]|$))/imu)?.[1]?.trim();
+  const own=host&&new RegExp('\\b'+host+' (?:plus|premium|one|music|tv\\+|membership|abonnemang)\\b','i').exec(clean);
+  if(host){
+    const named=brands.find(([name])=>(merchant||m.subject).toLowerCase().includes(name.toLowerCase()));
+    h.service=merchant||own?.[0]||named?.[0]||('Okänd betalning via '+host);
+    h.unresolved=!merchant&&!own&&!named;
+  }else if(merchant&&!h.aligned)h.service=merchant;
+  const recurring=/abonnemang|prenumeration|medlemskap|subscription|membership|recurring|förnyats|betalningsplan för premium/i.test(clean);
+  const fields=h.risk?{}:detailsFrom(clean);
+  const contract=fields.Prenumerationsnummer||fields.Avtalsnummer;
+  const paid=/debiterat|dragits|charged|payment received|betalning mottagen|du har betalat|paid\b|förnyats|renewed|kvitto|receipt/i.test(clean);
+  const upcoming=/förnyas|nästa debitering|renews|next billing|next renewal/i.test(clean);
+  const trial=/din provperiod|provperiod(?:en)? (?:har )?(?:startat|avslutas|slutar)|your (?:free )?trial|trial (?:has )?(?:started|ends)/i.test(clean);
+  const ended=h.event==='Avslut'&&!ctx.conditional;
+  const confirmed=h.detected.includes('Bekräftelse')||/avtalsbekräftelse|subscription confirmation|membership confirmed/i.test(clean);
+  const proof=!!(ctx.proof||contract||confirmed||paid&&recurring);
+  let kind,reason;
+  if(instalment.test(raw)) [kind,reason]=['Avbetalning','Delbetalning eller avbetalningsplan'];
+  else if(credit.test(raw)) [kind,reason]=['Kredit','Kredit, lån eller skuld'];
+  else if(once.test(raw)) [kind,reason]=['Engångsköp','Uttryckligen ett enstaka köp'];
+  else if(ctx.marketing) [kind,reason]=['Reklam','Erbjudande utan personlig bekräftelse'];
+  else if(h.unresolved) [kind,reason]=['Okänd betalning','Förmedlare utan identifierad säljare'];
+  else if(ended) [kind,reason]=['Avslutat','Uppsägningsbesked'];
+  else if(trial) [kind,reason]=['Provperiod','Personlig provperiod med start eller slut'];
+  else if(upcoming&&proof&&!paid) [kind,reason]=['Förnyelse','Personligt förnyelsebesked'];
+  else if((recurring||contract)&&proof) [kind,reason]=['Abonnemang',paid?'Betalning med abonnemangssignal':'Personlig abonnemangssignal'];
+  else if(!recurring&&/faktura|invoice/i.test(clean)) [kind,reason]=['Faktura','Faktura utan återkommande avtal'];
+  else if(!recurring&&paid) [kind,reason]=['Okänd betalning','Kvitto utan abonnemangsstöd'];
+  else if(!ctx.conditional&&(h.event==='Prishöjning'||h.registration||recurring&&h.period)) [kind,reason]=['Möjligt','Indikation utan styrkt avtal'];
+  else [kind,reason]=['Otillräckligt','Villkor, nekande eller för få signaler'];
+  if(h.risk)[kind,reason]=['Otillräckligt','Osäker källa'];
+  const blocked=excluded.includes(kind);
+  Object.assign(h,{kind,reason:reason+(ctx.category?' · Gmail Kampanjer':''),blocked,proof,paid,recurring,
+    fields:blocked?{}:fields,detected:h.detected.length?h.detected:[kind]});
+  if(blocked)Object.assign(h,{cents:0,period:0,next:''});
+  return h;
 }

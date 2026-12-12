@@ -15,3 +15,4 @@ Från lokal granskning av återkommande bankbetalningar till kombinerad sökning
 
 - 0. Historik granskad mot Git och tidigare rapporter. Minnesdokumenten skapade före appändringar.
 - 1. Kampanjsignaler och separata meddelandedelar. Node-sviter godkända.
+- 2. Klasser för avtal, erbjudanden och förmedlade betalningar. Node-sviter godkända.
