@@ -58,8 +58,8 @@ with sync_playwright() as pw:
    global user
    user=name
    with ctx.expect_page(timeout=8000) as popup:
-    p.locator('#mail-'+provider).click()
-   if provider=='gmail':popup.value.locator('#login').click(timeout=5000)
+    p.locator('#mail-'+provider).tap()
+   if provider=='gmail':popup.value.locator('#login').tap(timeout=5000)
    row=p.locator('.mail-account').filter(has_text=(address or name)+'@example.invalid')
    expect(row).to_have_count(1)
    return row

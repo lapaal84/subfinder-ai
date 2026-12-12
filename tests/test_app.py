@@ -14,9 +14,6 @@ site=Path('subfinder-ai')
 site.mkdir()
 for name in assets:shutil.copy(root/name,site/name)
 html=(site/'index.html').read_text()
-# Testa okonfigurerat läge utan att nå riktiga OAuth-leverantörer.
-html=re.sub(r'(client-id" content=")[^"]*',r'\g<1>',html)
-(site/'index.html').write_text(html)
 for tag in ['script','style']:
  data=html.split('<'+tag+'>')[1].split('</'+tag+'>')[0].encode()
  digest=base64.b64encode(hashlib.sha256(data).digest()).decode()
@@ -42,14 +39,15 @@ with sync_playwright() as pw:
    errors=[]
    if engine==pw.chromium:
     p.goto(url+'sw.js')
-    p.evaluate('name=>caches.open(name).then(()=>true)','subfinder:'+url+':0.6.1')
+    p.evaluate('name=>caches.open(name).then(()=>true)','subfinder:'+url+':0.6.2')
     p.evaluate("caches.open('another-app').then(()=>true)")
    p.on('pageerror',lambda e: errors.append(str(e)))
    p.on('console',lambda m:errors.append(m.text) if 'Content Security Policy' in m.text else None)
-   p.on('request',lambda r: errors.append(r.url) if r.url not in [url]+[url+x for x in assets] or r.method!='GET' else None)
+   p.on('request',lambda r: errors.append(r.url) if r.url.split('?')[0] not in [url]+[url+x for x in assets] or r.method!='GET' else None)
    p.route('**/*',lambda route:route.continue_() if route.request.url.startswith(url) else route.abort())
    p.goto(url)
    if engine==pw.chromium:p.get_by_text('Appen är redo',exact=False).wait_for()
+   p.evaluate("document.getElementById('gmail-id').content=document.getElementById('ms-id').content=''" )
    for provider in ['gmail','ms']:
     p.locator('#mail-'+provider).tap()
     assert 'inte konfigurerat' in p.inner_text('#mail-note')
@@ -198,8 +196,8 @@ with sync_playwright() as pw:
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
    series('Nextory',[99,100,101])
    if engine==pw.chromium:
-    assert sorted(p.evaluate('caches.keys()'))==['another-app','subfinder:'+url+':0.6.2']
-    paths=p.evaluate('async()=> (await (await caches.open((await caches.keys()).find(k=>k.startsWith("subfinder:")))).keys()).map(r=>r.url)')
+    assert sorted(p.evaluate('caches.keys()'))==['another-app','subfinder:'+url+':0.6.3']
+    paths=p.evaluate('async()=> (await (await caches.open((await caches.keys()).find(k=>k.startsWith("subfinder:")))).keys()).map(r=>r.url.split("?")[0])')
     assert sorted(paths)==sorted(url+x for x in assets if x!='sw.js'),paths
     p.context.set_offline(True)
     p.reload()

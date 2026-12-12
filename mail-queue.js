@@ -56,3 +56,4 @@ function createMailQueue(now=Date.now, schedule=setTimeout, cancel=clearTimeout)
     }
   };
 }
+createMailQueue.version='0.6.3';
