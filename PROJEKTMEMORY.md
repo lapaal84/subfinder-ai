@@ -19,3 +19,4 @@ Från lokal granskning av återkommande bankbetalningar till kombinerad sökning
 - 3. Priser per meddelande och konservativ bankmatchning. Node-sviter godkända.
 - 4. HTML-fält, konfliktkontroll, utkast och fasta hjälplänkar. Node-sviter godkända.
 - 5. Översikt, granskning, filter och sortering med simulerad kopiering i Chromium och WebKit. Node-sviter godkända.
+- 6. Säkerhetskontroller och regression i Chromium samt WebKit, även cachebyte från 0.7. Node-sviter godkända.

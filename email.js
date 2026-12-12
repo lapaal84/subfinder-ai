@@ -104,6 +104,7 @@ function startEmail(queue,release){
     const from=days?Date.now()-days*86400000:0;
     const mode=byId('mail-mode').value;
     if(!resume){
+      choices.clear();expanded.clear();resetFilters();
       drafts.clear();
       a.hits.clear();
       a.count=0;a.estimate=0;a.skipped=0;
@@ -423,6 +424,7 @@ function startEmail(queue,release){
     for(const a of accounts){
       for(const h of a.hits.values())items.push({h,account:a.name});
     }
+    suggestMerchants(items);
     matchAll(items,bank,key);
     if([...accounts].some(a=>a.period&&a.partial))results.append(el('p','Delresultat · Minst ett konto är inte färdigsökt.'));
     const rows=[],hidden=[],today=Math.floor(Date.now()/86400000);
@@ -490,6 +492,12 @@ function startEmail(queue,release){
       card.dataset.status=status;
       card.append(el('b',latest.service+' · '+status),el('small',choice?'Status vald av dig':row.trust+' · '+latest.reason));
       card.append(el('small',latest.detected.join(' · ')+' · '+iso(latest.day)+(latest.provider?' · via '+latest.provider:'')));
+      if(entries[0].hint)card.append(el('small','Möjlig säljare enligt gemensam referens · '+entries[0].hint));
+      if(filtered&&latest.fields&&Object.keys(latest.fields).length){
+        const info=panel(id+'info','Obekräftade uppgifter · '+source(entries[0]));
+        for(const [k,v] of Object.entries(latest.fields))info.append(el('p',k+' · '+v),copyButton(v));
+        card.append(info);
+      }
       if(identity.length){
         const owner=entries.find(e=>identity[0]==='avtal'?e.contract:e.address);
         card.append(el('small',identity.join(' · ')+' · '+source(owner)));
@@ -519,6 +527,7 @@ function startEmail(queue,release){
       for(const type of ['Reklam','Engångsköp','Avbetalning'])classify.append(button(type,()=>set(type)));
       card.append(classify);
       if(!filtered&&!latest.blocked)assistant(card,id,entries);
+      if(latest.links&&latest.blocked)card.append(el('small','Osäkra mejllänkar blockerade.'));
       const why=panel(id+'sources','Visa källor och skäl');
       const more=panel(id+'more','Visa samtliga källor ('+entries.length+')');
       entries.forEach((entry,i)=>{
@@ -535,7 +544,15 @@ function startEmail(queue,release){
       if(!subset.length)continue;
       const box=panel('review'+status,label+' ('+subset.length+')');
       if(filters.status===status)box.open=true;
-      for(const row of subset)box.append(draw(row));
+      let shown=0;
+      const more=button('Visa fler',show);
+      function show(){
+        more.remove();
+        for(const row of subset.slice(shown,shown+25))box.append(draw(row));
+        shown+=25;
+        if(shown<subset.length)box.append(more);
+      }
+      show();
       results.append(box);
     }
   }
@@ -663,7 +680,7 @@ function groupSubscriptions(items){
     const fields=entry.h.fields;
     entry.service=entry.h.service.toLowerCase();
     entry.mailbox=JSON.stringify([entry.service,entry.account]);
-    entry.contract=fields.Prenumerationsnummer||fields.Avtalsnummer;
+    entry.contract=fields.Prenumerationsnummer||fields.Avtalsnummer||fields.Medlemsnummer;
     entry.address=fields['Registrerad e-post']?.toLowerCase();
     add(contracts,entry.mailbox,entry.contract);
     add(registrations,entry.mailbox,entry.address);
@@ -733,12 +750,13 @@ function mayDraft(h){
   return !h.blocked&&!h.risk&&!h.unresolved&&h.proof&&['Abonnemang','Provperiod','Förnyelse'].includes(h.kind);
 }
 function draftFields(entries,account){
-  const values={},conflicts=new Set();
+  const values={},known={},conflicts=new Set();
   for(const e of entries){
     if(e.account!==account||e.h.risk||e.h.blocked)continue;
     for(const key of e.h.conflicts||[])conflicts.add(key);
     for(const [key,value] of Object.entries(e.h.fields)){
-      if(values[key]&&values[key]!==value)conflicts.add(key);
+      if(known[key]&&known[key]!==value)conflicts.add(key);
+      known[key]=value;
       if(mayDraft(e.h))values[key]=value;
     }
   }
@@ -752,4 +770,27 @@ function currencyTotals(rows){
     if(row.annual>0&&!row.filtered)sums.set(row.currency,(sums.get(row.currency)||0)+row.annual);
   }
   return sums;
+}
+
+// En referens får bara peka ut en möjlig säljare i samma brevlåda.
+// Den ändrar inte status eller kostnad för den okända betalningen.
+function suggestMerchants(items){
+  const sellers=new Map();
+  function refs({h,account}){
+    return ['Transaktionsnummer','Betalningsreferens','Ordernummer','Avtalsnummer','Prenumerationsnummer']
+      .filter(k=>h.fields[k]?.length>=5).map(k=>JSON.stringify([account,k,h.fields[k]]));
+  }
+  for(const entry of items){
+    const h=entry.h;
+    if(h.risk||h.unresolved||(!h.aligned&&!h.processor)||(!h.proof&&!h.registration))continue;
+    for(const ref of refs(entry)){
+      if(!sellers.has(ref))sellers.set(ref,new Set());
+      sellers.get(ref).add(h.service);
+    }
+  }
+  for(const entry of items){
+    if(!entry.h.unresolved||entry.h.risk)continue;
+    const names=new Set(refs(entry).flatMap(ref=>[...(sellers.get(ref)||[])]));
+    if(names.size===1)entry.hint=[...names][0];
+  }
 }

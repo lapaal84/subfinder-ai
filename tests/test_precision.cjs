@@ -129,3 +129,23 @@ test('38 filtrerade erbjudanden har egna granskningsnycklar',()=>{
   assert.equal(ui.groupSubscriptions(items).size,2);
   assert.ok(items.every(e=>e.h.blocked&&!e.h.fee));
 });
+test('Fristående kampanjpris efter avtalsbekräftelse får ingen kostnad',()=>{
+  const h=read('Subscription confirmed\nUppgradera ditt konto\nMonthly 379 SEK');
+  assert.equal(assess(h).annual,0);
+  assert.equal(assess(read('Din prenumeration. Månadsavgift 475 kr')).annual,0);
+  const mixed=read('Din prenumeration förnyats för 120 kr per månad. Uppgradera ditt konto. Monthly 399 SEK');
+  assert.equal(assess(mixed).annual,144000);
+});
+test('En enda referens ger bara en ledtråd inom samma konto',()=>{
+  const a=read('Subscription confirmed\nOrder ID: TEST-REF','@spotify.com');
+  const b=read('Receipt\nOrder ID: TEST-REF','@paypal.com');
+  const items=[{account:'a',h:a},{account:'a',h:b},{account:'b',h:b}];
+  ui.suggestMerchants(items);
+  assert.equal(items[1].hint,'Spotify');
+  assert.ok(!items[2].hint);
+  assert.ok(b.blocked&&!ui.mayDraft(b));
+});
+test('Skrivet provdatum och skenbart förmedlarnamn',()=>{
+  assert.equal(w.writtenDate('Din provperiod avslutas den 15 januari',Date.UTC(2026,11,1)),'2027-01-15');
+  assert.equal(read('Subscription confirmed monthly 99 EUR','@paypal.net').risk,true);
+});
