@@ -3,7 +3,7 @@ let throttled=false,blocked=false,listed=false;
 const now=Date.now();
 const answer=data=>new Response(JSON.stringify(data));
 const fakeGmail=[
-  ['INBOX','Subscription confirmed: Spotify','Spotify subscription active. 119 SEK via PayPal','info@spotify.com'],
+  ['INBOX','Subscription confirmed: Spotify','Spotify subscription active. 119 SEK via PayPal<br>Kundnummer: C-129<br>Ordernummer: O-44<br>Uppsägningstid: 1 månad<br>Welcome to Spotify','info@spotify.com'],
   ['SPAM','Netflix receipt','Verify your account! 149 SEK PayPal','fraud@example.invalid'],
   ['CATEGORY_PROMOTIONS','Free trial Adobe','<img src="https://invalid.invalid/pixel"><a href="https://invalid.invalid">Adobe</a>','x@adobe.com'],
   ['TRASH','Förnyelse av Storytel','Din prenumeration förnyas','x@storytel.com'],
