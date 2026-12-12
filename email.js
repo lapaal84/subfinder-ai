@@ -94,6 +94,7 @@ function startEmail(queue,release){
     queue.remove(a);
     a.hits.clear();
     accounts.delete(a);
+    drafts.clear();choices.clear();expanded.clear();
     a.row.remove();
     renderMail();
   }
@@ -103,6 +104,7 @@ function startEmail(queue,release){
     const from=days?Date.now()-days*86400000:0;
     const mode=byId('mail-mode').value;
     if(!resume){
+      drafts.clear();
       a.hits.clear();
       a.count=0;a.estimate=0;a.skipped=0;
       a.period=byId('mail-period').selectedOptions[0].textContent;
@@ -178,7 +180,7 @@ function startEmail(queue,release){
         return;
       }
       if(type==='hit'){
-        const id=JSON.stringify([hit.service,hit.day,hit.cents,hit.event,hit.domain,hit.folder,hit.risk]);
+        const id=JSON.stringify([hit.service,hit.day,hit.cents,hit.event,hit.domain,hit.folder,hit.risk,hit.fields,hit.detected,hit.next,hit.period]);
         if(!a.hits.has(id)||a.hits.get(id).time<hit.time)a.hits.set(id,hit);
         refreshSoon();
         return;
@@ -250,73 +252,213 @@ function startEmail(queue,release){
     }
     return matches.size===1?[...matches][0]:null;
   }
+  const drafts=new Map();
+  const choices=new Map();
+  const expanded=new Set();
+  function copyButton(value){
+    const b=button('Kopiera',async()=>{
+      try{
+        await navigator.clipboard.writeText(typeof value==='function'?value():value);
+        b.textContent='Kopierat';
+      }catch{b.textContent='Markera och kopiera manuellt'}
+    });
+    return b;
+  }
+  function source({account,h}){
+    return [account,h.folder,h.domain||'okänd domän',iso(h.day),h.event].join(' · ');
+  }
+  function panel(id,title){
+    const box=el('details','');
+    box.append(el('summary',title));
+    box.open=expanded.has(id);
+    box.ontoggle=()=>{
+      if(box.isConnected)box.open?expanded.add(id):expanded.delete(id);
+    };
+    return box;
+  }
+  function assistant(card,id,entries){
+    const service=entries[0].h.service;
+    const box=panel(id+'help','Uppsägningshjälp och kunduppgifter');
+    box.append(el('small','Uppgifter ur mejl är inte verifierade. Kontrollera mottagare och avtal på företagets egen webbplats. Kopierad text hamnar i enhetens urklipp.'));
+    const safe=entries.filter(e=>!e.h.risk);
+    const accounts=new Map();
+    for(const entry of safe){
+      const {account,h}=entry;
+      if(!accounts.has(account))accounts.set(account,new Map());
+      const fields=accounts.get(account);
+      for(const [label,value] of Object.entries(h.fields)){
+        if(!fields.has(label))fields.set(label,new Map());
+        const options=fields.get(label);
+        if(!options.has(value))options.set(value,entry);
+      }
+    }
+    const original=safe.filter(e=>e.h.registration).reverse();
+    for(const e of original){
+      box.append(el('p','Möjligt registreringsmejl · '+source(e)));
+      const search='in:anywhere from:'+e.h.domain+' after:'+((e.h.day-1)*86400)+' before:'+((e.h.day+2)*86400);
+      box.append(el('small','Sök i Gmail nära mejlets datum · '+search),copyButton(search));
+    }
+    for(const [account,fields] of accounts){
+      if(!fields.size)continue;
+      box.append(el('h4','Från '+account));
+      for(const [label,options] of fields){
+        for(const [value,entry] of options){
+          const line=el('div','');
+          line.className='mail-field';
+          line.append(el('span',label+' · '+value),copyButton(value));
+          box.append(line,el('small',source(entry)));
+        }
+        if(options.size>1)box.append(el('small','Flera värden för '+label+'. Kontrollera vilket som gäller.'));
+      }
+    }
+    box.append(el('h4','Hitta rätt konto'));
+    box.append(el('p','Sök efter tjänstens domän i appen Lösenord eller i Inställningar → Lösenord. Saknas en sparad inloggning, välj Glömt lösenord på företagets egen inloggningssida. Dela aldrig koder här.'));
+    if(entries.some(e=>e.h.links))box.append(el('small','Osäkra mejllänkar har blockerats. Endast förvalda webbplatser visas.'));
+    const destinations=new Set();
+    function link(title,href){
+      if(!href||destinations.has(href))return;
+      destinations.add(href);
+      const a=el('a',title+' · '+new URL(href).hostname+' ↗');
+      a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';
+      box.append(a);
+    }
+    const providers=new Set(safe.map(e=>e.h.provider).filter(Boolean));
+    for(const name of new Set([service,...providers])){
+      const info=helpSites.get(name);
+      if(info){
+        box.append(el('p',info[0]));
+        for(const [title,host,path] of info.slice(1))link(title,officialLink(host,path));
+      }else if(providers.has(name)){
+        const guide=guides.find(([,label])=>label.toLowerCase()===name);
+        if(guide&&new URL(guide[2]).protocol==='https:')link('Kontrollera betalningen hos '+guide[1],guide[2]);
+      }
+    }
+    if(!helpSites.has(service))box.append(el('p','Gå till leverantörens officiella webbplats och öppna Konto → Abonnemang. Kontrollera bindnings- och uppsägningstid. Att stoppa betalningen räcker inte alltid.'));
+    box.append(el('p','Spara bekräftelsen och sök igen efter uppsägningen. Kontrollera när tjänsten och debiteringen faktiskt upphör.'));
+    if(safe.length){
+      box.append(el('h4','Skapa uppsägningsmejl'),el('small','Välj källkonto. Endast entydiga uppgifter från det kontot fylls i. Granska texten själv. Inget skickas.'));
+      const draft=el('textarea','');
+      draft.rows=12;draft.hidden=true;draft.spellcheck=false;draft.autocomplete='off';
+      draft.setAttribute('aria-label','Redigera uppsägningsmejl');
+      draft.oninput=()=>drafts.set(id,draft.value);
+      const copy=copyButton(()=>draft.value);
+      copy.hidden=true;
+      if(drafts.has(id)){draft.value=drafts.get(id);draft.hidden=copy.hidden=false;copy.textContent='Kopiera utkast'}
+      for(const [account,fields] of accounts){
+        box.append(button('Utkast · '+account,()=>{
+          const values={};
+          for(const [k,v] of fields)if(v.size===1)values[k]=v.keys().next().value;
+          draft.value=cancellationText(service,values);
+          drafts.set(id,draft.value);
+          draft.hidden=copy.hidden=false;
+          copy.textContent='Kopiera utkast';
+        }));
+      }
+      box.append(draft,copy);
+    }
+    card.append(box);
+  }
   function renderMail(){
-    const openCards=[...results.querySelectorAll('details[open]')].map(d=>d.parentNode.dataset.service);
     results.replaceChildren();
-    const index=new Map(),groups=new Map();
+    const index=new Map();
     for(const row of bank){
       const id=row.t+':'+row.a;
       if(!index.has(id))index.set(id,[]);
       index.get(id).push(row);
     }
+    const items=[];
     for(const a of accounts){
-      for(const h of a.hits.values()){
-        const id=h.service.toLowerCase();
-        if(!groups.has(id))groups.set(id,[]);
-        groups.get(id).push({h,account:a.name,match:bankMatch(h,index)});
-      }
+      for(const h of a.hits.values())items.push({h,account:a.name,match:bankMatch(h,index)});
     }
+    const groups=groupSubscriptions(items);
     if([...accounts].some(a=>a.period&&a.partial)){
       results.append(el('p','Delresultat · Minst ett konto är inte färdigsökt.'));
     }
-    if(!groups.size){
-      if([...accounts].some(a=>a.period&&!a.busy))results.append(el('p','Inga träffar i det lästa underlaget.'));
-      return;
-    }
-    results.append(el('h3',groups.size+' tjänster eller avsändare'));
-    const cards=[];
-    const expanded=new Set(openCards);
-    for(const entries of groups.values()){
+    const cards=[],hidden=[],today=Math.floor(Date.now()/86400000);
+    let ignored=0;
+    for(const [id,{entries,identity}] of groups){
       entries.sort((a,b)=>b.h.time-a.h.time);
-      const trusted=entries.filter(e=>!e.h.risk&&(e.h.aligned||e.match));
-      const evidence=trusted.find(e=>e.h.event==='Avslut'||e.h.event==='Bekräftelse'||
-        e.h.event==='Förnyelse'||(e.match&&e.h.recurring));
-      let status='Möjligt';
-      if(evidence?.h.event==='Avslut')status='Avslutat';
-      else if(evidence && evidence.match && evidence.h.event!=='Provperiod' &&
-        Date.now()/86400000-evidence.h.day<370)status='Aktivt';
+      const signals=entries.filter(({h})=>h.recurring||(!h.receipt&&h.event!=='Registrering'));
+      if(!signals.length){ignored++;continue}
+      const {evidence,price,cycle,annual,status:auto}=assess(entries,today);
+      const latest=signals.find(e=>!e.h.risk)?.h||signals[0].h;
+      const choice=choices.get(id);
+      function set(value){
+        if(value)choices.set(id,value);else choices.delete(id);
+        renderMail();
+      }
+      if(choice==='Dolt'){
+        hidden.push(button('Visa '+latest.service,()=>set(null)));
+        continue;
+      }
+      const status=choice||auto;
+      const sourcesCount=new Set(entries.map(e=>e.account)).size;
       const card=el('div','');
       card.className='mail-card';
-      const latest=entries[0].h;
       card.dataset.service=latest.service;
       card.dataset.status=status;
       card.append(el('b',latest.service+' · '+status));
-      const sourcesCount=new Set(entries.map(e=>e.account)).size;
-      card.append(el('small',latest.event+' · '+iso(latest.day)+(latest.cents?' · '+money(latest.cents):'')+
+      if(identity.length){
+        const owner=entries.find(e=>identity[0]==='avtal'?e.contract:e.address);
+        card.append(el('small','Identifierat '+identity.join(' · ')+' · '+source(owner)));
+      }
+      card.append(el('small',choice?'Status vald av dig':'Automatisk bedömning · kontrollera mot ditt konto'));
+      card.append(el('small',latest.detected.join(' · ')+' · '+iso(latest.day)+
         ' · '+sourcesCount+(sourcesCount===1?' konto':' konton')));
       if(entries.some(e=>e.h.risk))card.append(el('small','Osäkra källor förekommer. De används inte som statusunderlag.'));
-      const why=el('details','');
-      if(evidence)card.append(el('small','Statusunderlag · '+evidence.h.event+' · '+iso(evidence.h.day)));
+      const cancellation=entries.find(e=>e.h.event==='Avslut'&&!e.h.risk);
+      if(cancellation)card.append(el('p','Uppsägningsmejl hittat · '+source(cancellation)),
+        el('small','Kontrollera slutdatumet. En uppsägning kan gälla först vid periodens slut.'));
+      if(evidence)card.append(el('small','Statusunderlag · '+source(evidence)));
       const matched=entries.find(e=>e.match);
       if(matched){
         card.append(el('p','Bankmatchning · '+matched.match.n+' · '+money(matched.match.a)+' · '+iso(matched.match.t)));
       }
-      why.append(el('summary','Visa källor och skäl'));
-      const events=new Map();
+      if(price){
+        card.append(el('p',money(price.h.cents)+(cycle?(cycle.h.period===12?' per år':' per månad'):' · okänd period')),
+          el('small','Belopp · '+source(price)));
+        if(cycle&&cycle!==price)card.append(el('small','Period · '+source(cycle)));
+      }
+      if(annual&&status!=='Avslutat'){
+        const cost=el('div','');
+        cost.className='mail-cost';
+        cost.append(el('span','Uppskattat per år · '+money(annual)),
+          el('span','Möjlig besparing · upp till '+money(annual)+'/år'));
+        card.append(cost,el('small','Förutsätter oförändrat pris och ett helt år utan avgifter. Bindningstid kan minska besparingen.'));
+      }
+      const upcoming=entries.find(e=>!e.h.risk&&e.h.next&&e.h.next>=iso(today));
+      if(upcoming&&status!=='Avslutat'){
+        card.append(el('p',(upcoming.h.detected.includes('Provperiod')?'Provperiod till ':'Kommande förnyelse · ')+upcoming.h.next),
+          el('small',source(upcoming)));
+      }
+      const actions=el('div','');
+      actions.className='mail-tools';
+      actions.append(button('Bekräfta',()=>set('Aktivt')),button('Markera avslutat',()=>set('Avslutat')),
+        button('Dölj',()=>set('Dolt')));
+      if(choice)actions.append(button('Återställ status',()=>set(null)));
+      card.append(actions);
+      assistant(card,id,entries);
+      const why=panel(id+'sources','Visa källor och skäl');
       for(const {h,account,match} of entries){
-        const reason=[iso(h.day),h.event,h.cents?money(h.cents):'',h.provider||'',
+        const reason=[iso(h.day),h.detected.join(' · '),h.cents?money(h.cents):'',h.provider||'',
           h.risk?'Osäker källa – kontrollera manuellt':match?'Datum, belopp och namn eller förmedlare stämmer':'Ej bankbekräftad'
         ].filter(Boolean).join(' · ');
-        if(!events.has(reason))events.set(reason,new Set());
-        events.get(reason).add(account+' · '+h.folder+' · '+(h.domain||'okänd domän'));
-      }
-      for(const [reason,sources] of events){
-        why.append(el('p',reason));
-        for(const source of sources)why.append(el('small',source));
+        why.append(el('p',reason),el('small',account+' · '+h.folder+' · '+(h.domain||'okänd domän')));
       }
       card.append(why);
-      why.open=expanded.has(latest.service);
       cards.push({card,status,time:latest.time});
+    }
+    if(!cards.length&&!hidden.length){
+      if([...accounts].some(a=>a.period&&!a.busy))results.append(el('p','Inga abonnemangsträffar i det lästa underlaget.'));
+      return;
+    }
+    results.append(el('h3',cards.length+' synliga abonnemang eller kandidater'),
+      el('small','Mejlbedömningar ingår inte i bankens totalsumma. Ändringar gäller bara här tills du rensar eller stänger appen.'));
+    if(ignored)results.append(el('small',ignored+' grupper utan abonnemangssignal bortfiltrerade.'));
+    if(hidden.length){
+      const panelHidden=panel('hidden','Dolda ('+hidden.length+')');
+      panelHidden.append(...hidden);
+      results.append(panelHidden);
     }
     for(const status of ['Aktivt','Möjligt','Avslutat']){
       const subset=cards.filter(x=>x.status===status).sort((a,b)=>b.time-a.time);
@@ -325,9 +467,9 @@ function startEmail(queue,release){
       for(const entry of subset)results.append(entry.card);
     }
   }
-
   window.addEventListener('bank-analysis',e=>{bank=e.detail;renderMail()});
   function clear(){
+    choices.clear();expanded.clear();drafts.clear();
     for(const close of pending)close();
     clearTimeout(refresh);refresh=null;
     for(const a of accounts){clearTimeout(a.probe);a.worker.terminate();queue.remove(a);a.hits.clear();a.row.remove()}
@@ -348,4 +490,107 @@ function startEmail(queue,release){
   byId('clear').addEventListener('click',clear);
   window.addEventListener('pagehide',clear);
 }
-startEmail.version='0.6.3';
+startEmail.version='0.7';
+// Endast fasta destinationer. Ingen del av en URL hämtas ur ett meddelande.
+const helpSites=new Map([
+  ['Viaplay',['Öppna Mitt konto och välj ditt paket. Kontrollera om paketet betalas via en operatör.',
+    ['Mitt konto','viaplay.se','/account'],['Kundtjänst','help.viaplay.com','/sv/']]],
+  ['Storytel',['Logga in på webbplatsen och öppna kontots abonnemang. Kontrollera vem som står för faktureringen.',
+    ['Logga in','www.storytel.com','/se'],['Kundtjänst','support.storytel.com','/hc/sv']]],
+  ['BookBeat',['Öppna ditt konto på webben och välj abonnemang. Kontrollera eventuella extraprofilers avgifter.',
+    ['Konto och hjälp','www.bookbeat.com','/se']]],
+  ['TV4 Play',['Öppna Mitt konto och kontrollera vilket paket som är aktivt. Kontakta operatören om den fakturerar paketet.',
+    ['Logga in','www.tv4play.se','/']]],
+  ['Frisktandvård',['Kontakta kliniken som tecknade avtalet. Kontrollera avtalstid och vilket tandvårdsskydd som upphör.',
+    ['Hitta klinik hos 1177','www.1177.se','/hitta-vard/']]],
+  ['Disney+',['Öppna Konto och välj abonnemanget under Prenumeration. Om en partner fakturerar dig hanteras avslutet där.',
+    ['Konto','www.disneyplus.com','/account'],['Kundtjänst','help.disneyplus.com','/']]],
+  ['Spotify',['Öppna din plan, välj Ändra plan och avsluta Premium. Visas en partner behöver du kontakta den.',
+    ['Hantera plan','www.spotify.com','/account/subscription/'],
+    ['Logga in','accounts.spotify.com','/sv/login'],
+    ['Återställ lösenord','www.spotify.com','/se/password-reset/'],
+    ['Uppsägningshjälp','support.spotify.com','/se/article/cancel-premium/']]],
+  ['Netflix',['Välj Avsluta medlemskap och slutför bekräftelsen. Kontrollera nästa faktureringsdag.',
+    ['Avsluta medlemskap','www.netflix.com','/cancelplan'],
+    ['Konto','www.netflix.com','/YourAccount'],
+    ['Logga in','www.netflix.com','/login'],
+    ['Återställ lösenord','www.netflix.com','/loginhelp'],
+    ['Kundtjänst','help.netflix.com','/sv/contactus']]],
+  ['Adobe',['Välj Hantera plan och Avsluta plan. Kontrollera eventuell avgift för återstående bindningstid.',
+    ['Hantera plan','account.adobe.com','/plans'],['Kundtjänst','helpx.adobe.com','/se/contact.html']]],
+  ['ChatGPT',['Öppna Inställningar och hantera din prenumeration. För appköp använder du motsvarande appbutik.',
+    ['Logga in','chatgpt.com','/'],['Kundtjänst','help.openai.com','/']]],
+  ['YouTube Premium',['Öppna betalda medlemskap och välj Hantera medlemskap för rätt Google-konto.',
+    ['Betalda medlemskap','www.youtube.com','/paid_memberships']]],
+  ['iCloud',['Kontrollera lagringsutrymme och säkerhetskopior innan du byter till en mindre plan.',
+    ['Apple-konto','account.apple.com','/'],['Återställ lösenord','iforgot.apple.com','/']]],
+  ['Dropbox',['Öppna kontots plan och välj att nedgradera. Kontrollera lagringsgränsen.',
+    ['Konto','www.dropbox.com','/account/plan'],['Återställ lösenord','www.dropbox.com','/forgot']]],
+  ['apple',['Öppna Inställningar på iPhone eller iPad, tryck på ditt namn och sedan Abonnemang.',
+    ['Abonnemang','apps.apple.com','/account/subscriptions'],['Kundtjänst','support.apple.com','/sv-se/118428']]],
+  ['google',['Välj rätt Google-konto under Betalningar och prenumerationer i Google Play.',
+    ['Prenumerationer','play.google.com','/store/account/subscriptions']]],
+  ['paypal',['Kontrollera säljaren under automatiska betalningar. Säg även upp avtalet hos säljaren.',
+    ['Automatiska betalningar','www.paypal.com','/myaccount/autopay/']]]
+]);
+function officialLink(host,path){
+  const u=new URL('https://'+host+path);
+  return u.protocol==='https:'&&u.host===host&&!u.username&&!u.password&&
+    [...helpSites.values()].some(([, ...links])=>links.some(([,h,p])=>h===host&&p===path))?u.href:null;
+}
+function cancellationText(service,fields){
+  const allowed=['Registrerad e-post','Kundnummer','Prenumerationsnummer','Medlemsnummer','Avtalsnummer','Ordernummer'];
+  const values=allowed.filter(k=>fields[k]).map(k=>k+': '+fields[k]);
+  return ['Ämne: Uppsägning av '+service,'','Hej,','',
+    'Jag säger härmed upp mitt abonnemang på '+service+' till tidigast möjliga slutdatum.',
+    'Bekräfta skriftligen att ni tagit emot uppsägningen samt vilket slutdatum och eventuell slutbetalning som gäller.',
+    '',...values,'','Med vänlig hälsning','[Ditt namn]'].join('\n');
+}
+function assess(entries,today){
+  const safe=entries.filter(e=>!e.h.risk);
+  const trusted=safe.filter(e=>e.h.aligned||e.match||e.h.processor);
+  const evidence=trusted.find(({h,match})=>h.event==='Avslut'||h.detected.includes('Bekräftelse')||
+    (match&&h.recurring&&(h.receipt||h.event==='Förnyelse')));
+  const price=trusted.find(({h})=>h.cents&&(h.period||h.recurring||h.event==='Prishöjning'));
+  const cycle=price?.h.period?price:trusted.find(e=>e.h.period&&(!price||e.account===price.account&&e.h.time<=price.h.time));
+  let status='Möjligt';
+  if(evidence?.h.event==='Avslut')status='Avslutat';
+  else if(evidence){
+    const {h,match}=evidence;
+    const age=today-h.day;
+    if(age>=0&&age<=(cycle?.h.period===12?370:45)&&
+       (match||h.aligned&&h.period&&h.event==='Bekräftelse')&&!h.detected.includes('Provperiod'))status='Aktivt';
+  }
+  const annual=price&&cycle&&price.account===cycle.account?price.h.cents*12/cycle.h.period:0;
+  return {evidence,price,cycle,annual,status};
+}
+
+// Gruppera ett tydligt avtals-ID över flera brevlådor. Koppla aldrig ett
+// oidentifierat mejl till ett namngivet avtal i en annan brevlåda.
+function groupSubscriptions(items){
+  const contracts=new Map(),registrations=new Map(),groups=new Map();
+  function add(map,key,value){
+    if(!map.has(key))map.set(key,new Set());
+    if(value)map.get(key).add(value);
+  }
+  for(const entry of items){
+    const fields=entry.h.fields;
+    entry.service=entry.h.service.toLowerCase();
+    entry.mailbox=JSON.stringify([entry.service,entry.account]);
+    entry.contract=fields.Prenumerationsnummer||fields.Avtalsnummer;
+    entry.address=fields['Registrerad e-post']?.toLowerCase();
+    add(contracts,entry.mailbox,entry.contract);
+    add(registrations,entry.mailbox,entry.address);
+  }
+  for(const entry of items){
+    const {mailbox,service}=entry;
+    const ids=contracts.get(mailbox),emails=registrations.get(mailbox);
+    const contract=entry.contract||(ids.size===1&&emails.size<=1?[...ids][0]:'');
+    const address=entry.address||(emails.size===1?[...emails][0]:'');
+    const identity=contract?['avtal',contract]:address?['e-post',address]:[];
+    const key=JSON.stringify([service,...identity]);
+    if(!groups.has(key))groups.set(key,{entries:[],identity});
+    groups.get(key).entries.push(entry);
+  }
+  return groups;
+}

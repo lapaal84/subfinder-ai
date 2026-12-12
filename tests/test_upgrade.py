@@ -51,7 +51,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         options = {'executable_path':os.getenv('CHROMIUM')} if engine==pw.chromium else {}
         b = engine.launch(**options)
         if engine==pw.chromium:
-            for ref,version in [('79a3ea1','0.6.1'),('125bd42','0.6.2')]:
+            for ref,version in [('79a3ea1','0.6.1'),('125bd42','0.6.2'),('e7f13d8','0.6.3')]:
                 deploy(ref)
                 p=b.new_page(is_mobile=True,has_touch=True,viewport=dict(width=820,height=1024))
                 p.goto(url)
@@ -65,15 +65,15 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
                 assert p.evaluate('caches.keys()')==old
                 deploy()
                 assert p.evaluate(update)=='activated'
-                assert p.evaluate('caches.keys()')==['subfinder:'+url+':0.6.3']
+                assert p.evaluate('caches.keys()')==['subfinder:'+url+':0.7']
                 p.context.set_offline(True)
                 p.reload()
-                expect(p.locator('#diag-cache')).to_have_text('0.6.3')
+                expect(p.locator('#diag-cache')).to_have_text('0.7')
                 expect(p.locator('#mail-start')).to_have_text('E-postmodulen är redo.')
                 p.locator('#mail-gmail').tap()
                 expect(p.locator('#mail-note')).to_contain_text('internet')
                 p.context.close()
-                print(version,'→ 0.6.3 OK',flush=True)
+                print(version,'→ 0.7 OK',flush=True)
         deploy()
         for width in [390,820]:
             for bad in ['mail-queue.js','email.js','popup','channel']:

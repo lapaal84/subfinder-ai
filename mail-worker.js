@@ -89,26 +89,28 @@ async function request(account,url,signal,options={}){
 function plain(html){
   return html.slice(0,200000).split(/<\/?(?:script|style)\b[^<>]{0,2048}>/i)
     .filter((_,i)=>i%2===0).join(' ')
+    .replace(/<(?:br\b[^<>]{0,80}|\/(?:div|p|tr|li))>/gi,'\n')
     .replace(/<[^<>]{0,2048}>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&');
 }
-function gmailBody(part,depth=0){
+function gmailBody(part,depth=0,flags={}){
   if(depth>12||part.filename||part.body?.attachmentId||part.headers?.some(h=>
       h.name.toLowerCase()==='content-disposition'&&/attachment/i.test(h.value)))return '';
   if(part.mimeType?.startsWith('multipart/')){
     const parts=part.parts||[];
     const text=parts.find(p=>p.mimeType==='text/plain'&&!p.filename);
     return (part.mimeType==='multipart/alternative'&&text?[text]:parts)
-      .map(p=>gmailBody(p,depth+1)).join(' ').slice(0,100000);
+      .map(p=>gmailBody(p,depth+1,flags)).join(' ').slice(0,100000);
   }
   if(!['text/plain','text/html'].includes(part.mimeType)||!part.body?.data)return '';
   const data=part.body.data.slice(0,240000).replace(/-/g,'+').replace(/_/g,'/');
   const raw=new TextDecoder().decode(Uint8Array.from(atob(data),c=>c.charCodeAt(0)));
+  if(part.mimeType==='text/html'&&/<a\b/i.test(raw))flags.links=true;
   return part.mimeType==='text/html'?plain(raw):raw;
 }
 
 const labels={INBOX:'Inkorg',SPAM:'Skräppost',TRASH:'Papperskorg',SENT:'Skickat',
   CATEGORY_PROMOTIONS:'Kampanjer'};
-const targeted='{subscription subscriptions subscribe membership recurring renewal renewed receipt invoice trial cancellation cancelled "price increase" abonnemang prenumeration medlemskap förnyelse förnyas kvitto faktura provperiod uppsägning prishöjning månadsavgift årsavgift segpay}';
+const targeted='{subscription subscriptions subscribe membership recurring renewal renewed receipt invoice trial cancellation cancelled "price increase" abonnemang prenumeration medlemskap förnyelse förnyas kvitto faktura provperiod uppsägning prishöjning månadsavgift årsavgift segpay "welcome to" "välkommen till" "next billing" "price change" "nytt pris" "cancellation confirmation"}';
 function checkCursor(job,url){
   if(job.urls.has(url))fail('pagination');
 }
@@ -149,8 +151,9 @@ async function gmail(a,job,signal,visit,progress){
             const folders=ids.filter(id=>labels[id]||id.startsWith('Label_')).map(id=>labels[id]||a.labels.get(id)||id);
             if(!ids.some(id=>['INBOX','SPAM','TRASH','SENT'].includes(id)))folders.unshift('Arkiv');
             let body='';
-            try{body=gmailBody(m.payload)}catch{job.skipped++}
-            visit({date:+m.internalDate,subject:header('subject'),sender:header('from'),body:body||m.snippet||'',
+            const flags={};
+            try{body=gmailBody(m.payload,0,flags)}catch{job.skipped++}
+            visit({links:flags.links,date:+m.internalDate,subject:header('subject'),sender:header('from'),body:body||m.snippet||'',
               folder:folders.join(' / '),risk:ids.some(id=>['SPAM','TRASH','SENT'].includes(id))||
               /(?:dmarc|spf|dkim)=(?:fail|softfail)/i.test(header('authentication-results'))});
           }
@@ -241,14 +244,31 @@ const adapters={
   }}
 };
 
+function signals(text){
+  const monthly=/månads(?:vis|avgift|betalning|abonnemang)|per månad|\/mån|monthly|per month|\/month/i.test(text);
+  const annual=/års(?:vis|avgift|betalning|abonnemang|prenumeration)|per år|\/år|annually|annual\b|yearly|per year|\/year/i.test(text);
+  const period=annual===monthly?0:annual?12:1;
+  const upcoming=text.match(/(?:förnyas|nästa (?:debitering|betalning|förnyelse)|renews?|next (?:billing|payment|renewal)|trial ends|provperioden (?:slutar|upphör|löper ut))[^0-9]{0,24}(\d{4}-\d\d-\d\d|\d\d[/.]\d\d[/.]\d{4})/i);
+  const raw=upcoming?.[1].split(/[/.]/).reverse().join('-');
+  const next=raw&&Number.isFinite(Date.parse(raw))&&new Date(raw).toISOString().startsWith(raw)?raw:'';
+  return {period,next};
+}
+function amount(text){
+  const cleaned=text.replace(/(\d) (?=\d{3}(?:[.,]\d{1,2})? (?:kr|sek)\b)/gi,'$1');
+  const match=cleaned.match(/(?:\b(?:SEK|kr)\s*(\d{1,7}(?:[.,]\d{1,2})?)|(\d{1,7}(?:[.,]\d{1,2})?)\s*(?:kr|SEK)\b)/i);
+  return match?Math.round(Number((match[1]||match[2]).replace(',','.'))*100):0;
+}
+
 const events=[
- ['Avslut',/uppsägningsbekräftelse|bekräftelse på (?:din )?uppsägning|uppsägning bekräftad|uppsägningen är bekräftad|har sagts upp|(?:abonnemang|prenumeration|medlemskap).{0,32}(?:avsluta[ts]|uppsagt|upphör)|(?:subscription|membership|plan).{0,32}(?:cancel[l]?ed|ended|expired)|cancellation confirmation|you.{0,8}ve cancel[l]?ed/i],
+ ['Avslut',/cancellation confirmed|uppsägning mottagen|uppsägningsbekräftelse|bekräftelse på (?:din )?uppsägning|uppsägning bekräftad|uppsägningen är bekräftad|har sagts upp|(?:abonnemang|prenumeration|medlemskap).{0,32}(?:avslutats|avslutat|uppsagt|har upphört)|(?:subscription|membership|plan).{0,32}(?:cancel[l]?ed|ended|expired)|cancellation confirmation|you.{0,8}ve cancel[l]?ed/i],
  ['Prishöjning',/prishöjning|priset höjs|nytt pris|prisändring|price is increasing|price (?:change|increase|update)|new price/i],
  ['Provperiod',/provperiod|prova gratis|gratisperiod|free trial|trial (?:ends|started)/i],
  ['Förnyelse',/förnyelse|förnyas|förnyat|renewal|renewed|renews|next billing|nästa debitering/i],
  ['Bekräftelse',/välkommen till din prenumeration|prenumerationsbekräftelse|abonnemangsbekräftelse|bekräftelse på (?:din |ditt )?(?:prenumeration|abonnemang)|(?:abonnemang|prenumeration|medlemskap).{0,32}(?:aktiv|bekräft|starta)|(?:subscription|membership).{0,32}(?:active|confirm|started)|thank you for subscribing|tack för (?:att du prenumererar|din prenumeration)/i],
+ ['Registrering',/välkommen till|welcome to|account (?:created|registration)|konto (?:har skapats|skapat)/i],
  ['Faktura',/faktura|invoice/i],
- ['Kvitto',/kvitto|receipt|payment received|betalning mottagen/i]
+ ['Kvitto',/kvitto|receipt|payment received|betalning mottagen/i],
+ ['Betalningsplan',/månadsavgift|årsavgift|månadsabonnemang|årsabonnemang|(?:monthly|annual|yearly) (?:membership|subscription|plan)/i]
 ];
 const brands=[
  ['Spotify','spotify.com'],['Netflix','netflix.com'],['Disney+','disneyplus.com'],
@@ -265,16 +285,60 @@ const brands=[
 ];
 const providers=/\b(paypal|klarna|stripe|paddle|ccbill|adyen|segpay|fastspring|apple|google)\b/i;
 const domainOf=sender=>(sender.match(/@([a-z0-9.-]+)>?\s*$/i)?.[1]||'').toLowerCase();
+// Positiv lista över fältnamn och värdeformat. Inget fritt textutdrag till huvudfliken.
+const identifiers=[
+  ['Användarnamn',/^(?:användarnamn|username|user name|login name)$/i],
+  ['Registrerad e-post',/^(?:registrerad e-post(?:adress)?|e-post(?:adress)?|registered (?:email|e-mail)(?: address)?|account email|email address|email)$/i],
+  ['Kundnummer',/^(?:kund|customer|client)$/i],
+  ['Ordernummer',/^(?:order|beställnings)$/i],
+  ['Prenumerationsnummer',/^(?:prenumerations?|abonnemangs?|subscription)$/i],
+  ['Medlemsnummer',/^(?:medlems?|member|membership)$/i],
+  ['Transaktionsnummer',/^(?:transaktions?|transaction|payment)$/i],
+  ['Avtalsnummer',/^(?:avtals?|contract|agreement)$/i],
+  ['Bindningstid',/^(?:bindningstid|commitment period|minimum term)$/i],
+  ['Uppsägningstid',/^(?:uppsägningstid|notice period)$/i],
+  ['Kundtjänst',/^(?:kundtjänst|support|customer service|kontakt|contact)(?: email| e-post)?$/i],
+  ['Telefon',/^(?:telefon(?:nummer)?|tel|phone|support phone)$/i]
+];
+const sensitive=/\bpassword|lösenord|passcode|engångs(?:kod|lösen)|one.time (?:code|pin|pass)|\b(?:otp|pin|2fa|mfa|token|reset)\b|säkerhetskod|verifieringskod|verification code|security code|återställ|inloggningskod|sign.in code/i;
+function detailsFrom(body){
+  const values={};
+  for(const line of body.slice(0,32000).split(/[\r\n|;]+/).slice(0,500)){
+    if(line.length>160||sensitive.test(line))continue;
+    const pair=line.match(/^\s*([\p{L} -]{2,44}?)\s*([:#])\s*(.{2,90}?)\s*$/u);
+    if(!pair)continue;
+    const label=pair[1].trim();
+    const stem=label.replace(/\s*(?:nummer|nr|number|id|no)$/i,'');
+    const field=identifiers.find(([,re])=>re.test(label)||re.test(stem))?.[0];
+    if(!field||values[field])continue;
+    const value=pair[3];
+    if(field.endsWith('nummer')&&label===stem&&pair[2]!=='#')continue;
+    const email=/^[a-z0-9._+-]{1,60}@[a-z0-9.-]{1,60}\.[a-z]{2,20}$/i.test(value);
+    const valid=field.endsWith('tid')?/^(?:ingen|none|\d{1,3}\s*(?:dag(?:ar)?|mån(?:ad(?:er)?)?|veck(?:a|or)|år|days?|weeks?|months?|years?))$/i.test(value):
+      field==='Telefon'?/^\+?[\d ()-]{7,24}$/.test(value):
+      field==='Kundtjänst'||field==='Registrerad e-post'?email:
+      field==='Användarnamn'&&email||/^[\p{L}\d][\p{L}\d._-]{1,39}$/u.test(value);
+    if(valid)values[field]=value;
+  }
+  return values;
+}
+
 function analyse(m){
   if(!Number.isFinite(m.date)||m.date<0||m.date>Date.now()+86400000)return;
-  const text=(m.subject.slice(0,512)+' '+m.body.slice(0,80000)).replace(/\s+/g,' ');
-  const event=events.find(([,re])=>re.test(text))?.[0];
+  const raw=m.subject.slice(0,512)+'\n'+m.body.slice(0,80000);
+  if(sensitive.test(raw))return;
+  const text=raw.replace(/\s+/g,' ');
+  const detected=events.filter(([,re])=>re.test(text)).map(([label])=>label);
+  if(detected.includes('Avslut')&&/\b(?:not|never|unless|will be|if|inte|ej|om du)\b.{0,14}(?:cancel[l]?ed|expired|uppsagt|sagts upp|avslutats)/i.test(text)){
+    detected.splice(detected.indexOf('Avslut'),1);
+  }
+  const event=detected[0];
   if(!event)return;
   const domain=domainOf(m.sender);
   const contains=(s,name)=>(' '+s.toLowerCase().replace(/[^\p{L}\p{N}+]+/gu,' ')+' ').includes(' '+name.toLowerCase()+' ');
   const subject=m.subject.slice(0,512);
   const normalized=' '+text.toLowerCase().replace(/[^\p{L}\p{N}+]+/gu,' ')+' ';
-  const brand=brands.find(([name])=>contains(subject,name))||
+  let brand=brands.find(([name])=>contains(subject,name))||
     brands.find(([name])=>normalized.includes(' '+name.toLowerCase()+' '))||
     brands.find(([,host])=>domain===host||domain.endsWith('.'+host));
   const provider=(domain+' '+text).match(providers)?.[1].toLowerCase();
@@ -282,19 +346,26 @@ function analyse(m){
     'ccbill.com','segpay.com','segpay.eu','adyen.com','fastspring.com','apple.com','google.com']
     .some(host=>domain===host||domain.endsWith('.'+host));
   // Acceptera korta leverantörsnamn med tydlig fältetikett från en känd förmedlare.
-  const seller=processor&&text.match(/(?:merchant|säljare|leverantör|service name)\s*:\s*([\p{L}\p{N}][\p{L}\p{N} +&-]{1,39})(?=\s*(?:[|;,]|$))/iu)?.[1]?.trim();
+  const seller=processor&&raw.slice(0,6500).match(/(?:merchant|säljare|leverantör|service name)\s*:\s*([\p{L}\p{N}][\p{L}\p{N} +&-]{1,39})(?=\s*(?:[|;,\n]|$))/iu)?.[1]?.trim();
+  if(seller)brand=brands.find(([name])=>contains(seller,name));
   const service=brand?.[0]||seller||domain||'Okänd avsändare';
   const suspicious=/verify (your )?(account|identity)|verifiera (ditt )?konto|lösenord|password|bankid|bitcoin|gift card|presentkort|urgent action|omedelbar åtgärd/i.test(text);
-  const recurring=/abonnemang|prenumeration|medlemskap|månadsvis|årsvis|subscription|membership|monthly|annual|recurring/i.test(text);
-  if(['Kvitto','Faktura'].includes(event)&&!brand&&!recurring&&!provider)return;
-  const priceText=text.replace(/(\d) (?=\d{3}(?:[.,]\d{1,2})? (?:kr|sek)\b)/gi,'$1');
-  const match=priceText.match(/(?:\b(?:SEK|kr)\s*(\d{1,7}(?:[.,]\d{1,2})?)|(\d{1,7}(?:[.,]\d{1,2})?)\s*(?:kr|SEK)\b)/i);
-  const cents=match?Math.round(Number((match[1]||match[2]).replace(',','.'))*100):0;
+  const {period,next}=signals(text);
+  const recurring=!!period||/abonnemang|prenumeration|medlemskap|subscription|membership|recurring|autogiro/i.test(text);
+  const receipt=['Kvitto','Faktura'].includes(event);
+  const registration=detected.includes('Registrering');
+  if(/engångsköp|engångsbetalning|one[- ]time (?:purchase|payment)|non[- ]recurring|ej återkommande/i.test(text))return;
+  if(receipt&&!brand&&!recurring&&!provider)return;
+  if(event==='Registrering'&&!brand&&!recurring&&!seller)return;
+  const price=detected.includes('Prishöjning')&&text.match(/(?:\btill\b|\bto\b|nytt pris|new price)\s*:?\s*((?:SEK\s*)?\d[\d .,]{0,12}(?:kr|SEK)?)/i);
+  const cents=(price&&amount(price[1]))||amount(text);
   const aligned=brand&&(domain===brand[1]||domain.endsWith('.'+brand[1]));
   const risk=!!(m.risk||suspicious||!domain||(brand||provider)&&!aligned&&!processor);
   // Avsändarfält och mappar är ledtrådar, aldrig ett identitetsbevis.
   return {service,provider,domain,event,cents,time:m.date,day:Math.floor(m.date/86400000),
-    folder:m.folder.slice(0,350),risk,aligned:!!aligned,recurring};
+    folder:m.folder.slice(0,350),risk,aligned:!!aligned,recurring,period,next,
+    receipt,registration,detected,processor:!!processor,
+    fields:risk?{}:detailsFrom(raw),links:!!m.links||/https?:\/\/|www\./i.test(raw)};
 }
 
 let account,controller,expiry;
@@ -347,7 +418,7 @@ async function search(data,signal){
   job=null;
 }
 self.onmessage=async({data})=>{
-  if(data.type==='version'){postMessage({type:'version',version:'0.6.3'});return}
+  if(data.type==='version'){postMessage({type:'version',version:'0.7'});return}
   if(data.type==='permit'){
     if(waiting?.id===data.id)waiting.grant();
     return;

@@ -36,7 +36,7 @@ with sync_playwright() as pw:
       window.google={accounts:{oauth2:{
        initTokenClient(c){
          if(!c.scope.endsWith('/gmail.readonly')||c.include_granted_scopes)throw Error('scope');
-         return {requestAccessToken(){c.callback({access_token:'"""+user+"""',expires_in:3600})}}
+         return {requestAccessToken(){setTimeout(()=>c.callback({access_token:'"""+user+"""',expires_in:3600}),200)}}
        },hasGrantedAllScopes(){return true}
       }}};
     """)
@@ -69,6 +69,7 @@ with sync_playwright() as pw:
   p.select_option('#mail-period','0')
   p.locator('#mail-all').click()
   for a in [first,second,graph]:expect(a).to_contain_text('Klar · All tillgänglig historik',timeout=35000)
+  assert not errors,errors
   cards=p.locator('.mail-card')
   spotify=cards.filter(has_text='Spotify')
   expect(spotify).to_have_count(1)
@@ -85,7 +86,31 @@ with sync_playwright() as pw:
   expect(cards.filter(has_text='Netflix')).to_contain_text('Avslutat')
   assert 'Disney+' not in p.text_content('#mail-results')
   assert 'Bankmatchning' not in cards.filter(has_text='Netflix').text_content()
-  assert not p.locator('#mail-results img,#mail-results a,#mail-results script').count()
+  assert not p.locator('#mail-results img,#mail-results script').count()
+  links=p.locator('#mail-results a').evaluate_all("aa=>aa.map(a=>[a.href,a.rel,a.referrerPolicy])")
+  assert links
+  for href,rel,policy in links:
+   assert urlparse(href).scheme=='https' and '.invalid' not in href
+   assert rel=='noopener noreferrer' and policy=='no-referrer'
+  spotify.get_by_text('Uppsägningshjälp och kunduppgifter',exact=True).click()
+  expect(spotify).to_contain_text('Möjligt registreringsmejl')
+  expect(spotify).to_contain_text('Uppsägningstid · 1 månad')
+  spotify.get_by_text('Utkast · one@example.invalid',exact=True).click()
+  draft=spotify.locator('textarea')
+  assert 'Kundnummer: C-129' in draft.input_value()
+  assert 'Ordernummer: O-44' in draft.input_value()
+  assert 'two@' not in draft.input_value()
+  draft.fill('Ändrad text')
+  spotify.get_by_text('Markera avslutat',exact=True).click()
+  expect(spotify).to_contain_text('Spotify · Avslutat')
+  assert draft.input_value()=='Ändrad text'
+  spotify.get_by_text('Bekräfta',exact=True).click()
+  expect(spotify).to_contain_text('Status vald av dig')
+  spotify.get_by_text('Dölj',exact=True).click()
+  expect(spotify).to_have_count(0)
+  p.get_by_text('Dolda (1)',exact=True).click()
+  p.get_by_text('Visa Spotify',exact=True).click()
+  expect(spotify).to_have_count(1)
   content=p.text_content('#mail-results')
   for source in ['Inkorg','Kampanjer','Skräppost','Skickat','Papperskorg','Arkiv','Mina kvitton','Rot / Barn / Under','Osäker källa','Prishöjning','Provperiod','Faktura','Förnyelse','Kvitto']:
    assert source in content,source
