@@ -20,3 +20,8 @@ Från lokal granskning av återkommande bankbetalningar till kombinerad sökning
 - 4. HTML-fält, konfliktkontroll, utkast och fasta hjälplänkar. Node-sviter godkända.
 - 5. Översikt, granskning, filter och sortering med simulerad kopiering i Chromium och WebKit. Node-sviter godkända.
 - 6. Säkerhetskontroller och regression i Chromium samt WebKit, även cachebyte från 0.7. Node-sviter godkända.
+- 7. Versionsrapport och minnesdokument för 0.7.1 färdigställda för granskning. Se [ändringarna och begränsningarna](GRANSKNING-0.7.1.md).
+
+## Underhåll efter 0.7.1
+
+Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-worker.js. För summering och bankmatchning se assess, currencyTotals och matchAll i email.js. För sammanblandning se groupSubscriptions, suggestMerchants och draftFields. Testa först med [syntetiska precisionsfall](tests/test_precision.cjs). Vid uppdateringar kontrollera även [projektets integritet](tests/test_project.py). Senaste fysiska observationer gäller 0.7 och 0.6.3. Prioritera enhetskontroll innan större utbyggnad.

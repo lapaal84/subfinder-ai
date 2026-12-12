@@ -12,3 +12,4 @@ Underlag är Git och länkade tester i respektive granskning. Historiska datum f
 | [0.6.2](GRANSKNING-0.6.2.md) · [#4](https://github.com/lapaal84/subfinder-ai/pull/4) | Gemensam kö, kvotpaus, två lägen och återupptagning | Stor syntetisk brevlåda. Tyst startfel rapporterat |
 | [0.6.3](GRANSKNING-0.6.3.md) · [#5](https://github.com/lapaal84/subfinder-ai/pull/5) | Startkontroll, diagnostik och verifierat offlinepaket | Uppgradering, simulerad OAuth och fysisk iPad. Exakt tidigare enhetsfel okänt |
 | [0.7](GRANSKNING-0.7.md) · [#6](https://github.com/lapaal84/subfinder-ai/pull/6) | Avtalsuppgifter, fasta länkar och redigerbara lokala utkast | 26 Node-fall och webbläsare. Falsk kostnad på iPad |
+| [0.7.1](GRANSKNING-0.7.1.md) · under granskning | Projektminne, granskningsbara filter, belopp och period ihop, valutagrupper, säkrare utkast, bankreferenser och nya hashvärden | 69 Node-fall, simulerade webbläsare och fyra uppgraderingar godkända. Fysisk kontroll återstår |
