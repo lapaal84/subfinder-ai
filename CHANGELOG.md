@@ -1,0 +1,14 @@
+# Versionshistorik
+
+Underlag är Git och länkade tester i respektive granskning. Historiska datum för enhetstester är okända.
+
+| Version och underlag | Funktion, säkerhet och korrigering | Test och begränsning |
+|---|---|---|
+| 0.3.1 · aed77bd | Uppladdad bankapp i index.html | Ingen verifierad separat testrapport här |
+| [0.4](GRANSKNING-0.4.md) · [#1](https://github.com/lapaal84/subfinder-ai/pull/1) | Graderade bankträffar, lokal PWA och CSP | CSV, XLSX, ZIP och mobilbredd. Heuristisk bedömning |
+| [0.5](GRANSKNING-0.5.md) · [#2](https://github.com/lapaal84/subfinder-ai/pull/2) | Förmedlare, separata betalningar, lokal manuell granskning och sparpotential | Syntetiska bankserier och offline. Osäker handlaridentitet |
+| [0.6](GRANSKNING-0.6.md) · [#3](https://github.com/lapaal84/subfinder-ai/pull/3) | Email Hunter, läsbehörighet, kontoarbetare och begränsad nätåtkomst | Simulerade konton. Kvotproblem vid verklig användning rapporterades senare |
+| 0.6.1 · ee823e2 och 79a3ea1 | Publik Gmail-konfiguration och cacheversion | Ingen separat versionsrapport. Uppgraderingskälla i senare test |
+| [0.6.2](GRANSKNING-0.6.2.md) · [#4](https://github.com/lapaal84/subfinder-ai/pull/4) | Gemensam kö, kvotpaus, två lägen och återupptagning | Stor syntetisk brevlåda. Tyst startfel rapporterat |
+| [0.6.3](GRANSKNING-0.6.3.md) · [#5](https://github.com/lapaal84/subfinder-ai/pull/5) | Startkontroll, diagnostik och verifierat offlinepaket | Uppgradering, simulerad OAuth och fysisk iPad. Exakt tidigare enhetsfel okänt |
+| [0.7](GRANSKNING-0.7.md) · [#6](https://github.com/lapaal84/subfinder-ai/pull/6) | Avtalsuppgifter, fasta länkar och redigerbara lokala utkast | 26 Node-fall och webbläsare. Falsk kostnad på iPad |

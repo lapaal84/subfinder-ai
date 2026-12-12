@@ -1,0 +1,16 @@
+# SubFinder AI · projektminne
+
+## Ursprung och nuläge
+
+Från lokal granskning av återkommande bankbetalningar till kombinerad sökning efter glömda abonnemang och hjälp att säga upp dem. Verifierbar historik börjar med 0.3.1 i index.html. Se [versioner, rapporter och PR](CHANGELOG.md). Main 0.7 har fungerande Gmail-sökning på fysisk iPad enligt [anonymiserade resultat](TESTRESULTAT.md). Den överskattar vissa kostnader. 0.7.1 utvecklas på separat gren för högre precision. Följ [överlämningen](OVERLAMNING.md) och [planen](ROADMAP.md).
+
+## Karta för riktad läsning
+
+- [index.html](index.html) innehåller svenska gränssnittet, lokal bankimport, grupper, kostnader och diagnostik. [manifest](manifest.webmanifest) och [sw.js](sw.js) hanterar installation och offlinepaket.
+- [email.js](email.js) kopplar konton, jämför bankrader lokalt och bygger granskningskort och utkast. [mail-worker.js](mail-worker.js) läser meddelanden per konto och returnerar strukturerade signaler. [mail-queue.js](mail-queue.js) fördelar anrop.
+- [OAuth](OAUTH.md), [inloggningsflik](oauth.html) och [oauth.js](oauth.js) beskriver och genomför läsbehörighet. [tools/seal.py](tools/seal.py) räknar om integritetsskyddet.
+- [Tester](tests) täcker bank, e-post, kö, klassificering, säkerhet och uppgradering. [Incidenter och lösningar](KANDA-PROBLEM.md) anger skyddande test. [Beslut](BESLUT.md) motiverar lokalt arbetssätt. [Arbetsrutin](AGENTS.md) gäller varje ändring.
+
+## Kontrollpunkter 0.7.1
+
+- 0. Historik granskad mot Git och tidigare rapporter. Minnesdokumenten skapade före appändringar.
