@@ -38,3 +38,48 @@ test('15 märkta säljare hos tio förmedlare',()=>{
   }
 });
 test('16 okänd säljare',()=>assert.equal(read('Receipt monthly subscription 90 SEK','x@paypal.com').kind,'Okänd betalning'));
+const assess=(...hits)=>ui.assess(hits.map(h=>({h,account:'a'})),hits[0].day);
+test('06 månad och veckopris',()=>{
+  assert.equal(assess(read('Subscription confirmed. Monthly 129 SEK')).annual,154800);
+  assert.equal(assess(read('Subscription confirmed. Weekly 9 EUR')).annual,46800);
+});
+test('07 år och kvartal',()=>{
+  assert.equal(assess(read('Annual subscription confirmed 189 SEK')).annual,18900);
+  assert.equal(assess(read('Quarterly subscription confirmed 90 GBP')).annual,36000);
+});
+test('09 nytt pris är inte redan debiterat',()=>{
+  const h=read('Din prenumeration. Prishöjning från 90 kr till 120 kr per månad');
+  assert.equal(h.fee.cents,12000);
+  assert.equal(assess(h).annual,0);
+});
+test('20 endast reklampris',()=>assert.equal(assess(read('Skaffa Premium för 79 kr/månad')).annual,0));
+test('21 flera belopp, skilj avgift och total',()=>{
+  const h=read('Subscription confirmed. Charged 99 SEK monthly. Totalt 799 kr. Spara 40 kr');
+  assert.equal(h.cents,9900);
+  assert.equal(read('Subscription confirmed monthly 99 SEK 599 SEK').cents,0);
+});
+test('22 period får inte lånas',()=>{
+  assert.equal(assess(read('Subscription confirmed 99 SEK'),read('Annual subscription confirmed')).annual,0);
+});
+test('33 datum, referens, SEK och intervall',()=>{
+  const h=read('Subscription confirmed monthly 99 SEK\nTransaction ID: TESTX');
+  const items=[{h}];
+  const rows=[{a:9900,t:h.day-2,k:'testx'},{a:9400,t:h.day-33,k:'testx'}];
+  ui.matchAll(items,rows,s=>s.toLowerCase());
+  assert.equal(items[0].match,rows[0]);
+  assert.ok(items[0].repeated);
+});
+test('34 samma belopp, två handlare och en förmedlare',()=>{
+  const items=['Studio','Salon'].map(name=>({h:read('Merchant: '+name+'\nSubscription confirmed monthly 99 SEK','x@paypal.com')}));
+  ui.matchAll(items,[{a:9900,t:items[0].h.day,k:'paypal'}],s=>s.toLowerCase());
+  assert.ok(items.every(e=>!e.match));
+  ui.matchAll(items,[{a:9900,t:items[0].h.day,k:'annan'}],s=>s.toLowerCase());
+  assert.ok(items.every(e=>!e.match));
+});
+test('37 EUR matchar inte SEK',()=>{
+  const h=read('Subscription confirmed monthly 19 EUR');
+  assert.equal(h.fee.currency,'EUR');
+  const items=[{h}];
+  ui.matchAll(items,[{a:1900,t:h.day,k:'studio'}],s=>s);
+  assert.ok(!items[0].match);
+});

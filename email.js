@@ -236,22 +236,6 @@ function startEmail(queue,release){
   }
 
   // Matchning sker här. Workern har aldrig tillgång till bankunderlaget.
-  function bankMatch(h,index){
-    if(h.risk||!h.cents)return null;
-    const matches=new Set();
-    const service=key(h.service);
-    const vendor=h.domain.split('.').at(-2);
-    for(let d=h.day-4;d<=h.day+4;d++){
-      for(const row of index.get(d+':'+h.cents)||[]){
-        const words=' '+row.k+' ';
-        const direct=words.includes(' '+service+' ')||
-          (vendor?.length>=4&&words.includes(' '+vendor+' '));
-        const mediated=h.provider&&words.includes(' '+h.provider+' ');
-        if(mediated||direct)matches.add(row);
-      }
-    }
-    return matches.size===1?[...matches][0]:null;
-  }
   const drafts=new Map();
   const choices=new Map();
   const expanded=new Set();
@@ -360,16 +344,11 @@ function startEmail(queue,release){
   }
   function renderMail(){
     results.replaceChildren();
-    const index=new Map();
-    for(const row of bank){
-      const id=row.t+':'+row.a;
-      if(!index.has(id))index.set(id,[]);
-      index.get(id).push(row);
-    }
     const items=[];
     for(const a of accounts){
-      for(const h of a.hits.values())items.push({h,account:a.name,match:bankMatch(h,index)});
+      for(const h of a.hits.values())items.push({h,account:a.name});
     }
+    matchAll(items,bank,key);
     const groups=groupSubscriptions(items);
     if([...accounts].some(a=>a.period&&a.partial)){
       results.append(el('p','Delresultat · Minst ett konto är inte färdigsökt.'));
@@ -547,22 +526,26 @@ function cancellationText(service,fields){
     '',...values,'','Med vänlig hälsning','[Ditt namn]'].join('\n');
 }
 function assess(entries,today){
-  const safe=entries.filter(e=>!e.h.risk);
-  const trusted=safe.filter(e=>e.h.aligned||e.match||e.h.processor);
-  const evidence=trusted.find(({h,match})=>h.event==='Avslut'||h.detected.includes('Bekräftelse')||
-    (match&&h.recurring&&(h.receipt||h.event==='Förnyelse')));
-  const price=trusted.find(({h})=>h.cents&&(h.period||h.recurring||h.event==='Prishöjning'));
-  const cycle=price?.h.period?price:trusted.find(e=>e.h.period&&(!price||e.account===price.account&&e.h.time<=price.h.time));
-  let status='Möjligt';
-  if(evidence?.h.event==='Avslut')status='Avslutat';
-  else if(evidence){
+  const safe=entries.filter(e=>!e.h.risk&&!e.h.blocked);
+  const evidence=safe.find(({h})=>h.kind==='Avslutat'||h.event==='Avslut'||h.proof||h.detected.includes('Bekräftelse'));
+  let status='Möjligt',price,annual=0,level='Okänd kostnad – otillräckligt underlag.';
+  if(evidence){
     const {h,match}=evidence;
     const age=today-h.day;
-    if(age>=0&&age<=(cycle?.h.period===12?370:45)&&
-       (match||h.aligned&&h.period&&h.event==='Bekräftelse')&&!h.detected.includes('Provperiod'))status='Aktivt';
+    const fresh=age>=0&&age<=({1:370,4:100,52:12}[h.fee?.factor]||(h.period===12?370:45));
+    if(h.event==='Avslut')status='Avslutat';
+    else if(h.kind==='Provperiod')status=h.next&&h.next<new Date(today*86400000).toISOString().slice(0,10)?'Möjligt':'Provperiod';
+    else if(h.kind==='Förnyelse')status='Förnyelse';
+    else if(fresh&&(match||h.aligned&&h.period&&h.event==='Bekräftelse'||h.paid&&h.aligned&&h.fee?.factor))status='Aktivt';
+    else if(fresh&&h.proof&&(h.fee?.factor||h.fields.Prenumerationsnummer||h.fields.Avtalsnummer))status='Sannolikt';
+    const fee=h.fee;
+    if(fee?.factor&&fresh&&status!=='Avslutat'){
+      price=evidence;
+      level=match?'Bankbekräftad kostnad':fee.future?'Uppskattad framtida kostnad':'Personligt abonnemangsunderlag';
+      if(!fee.future&&['Aktivt','Sannolikt'].includes(status))annual=fee.cents*fee.factor;
+    }
   }
-  const annual=price&&cycle&&price.account===cycle.account?price.h.cents*12/cycle.h.period:0;
-  return {evidence,price,cycle,annual,status};
+  return {evidence,price,cycle:price,annual,status,level};
 }
 
 // Gruppera ett tydligt avtals-ID över flera brevlådor. Koppla aldrig ett
@@ -593,4 +576,48 @@ function groupSubscriptions(items){
     groups.get(key).entries.push(entry);
   }
   return groups;
+}
+function matchPayment(h,index,normalize){
+  if(h.risk||h.blocked||!h.cents||h.fee?.future||h.fee?.currency!=='SEK')return null;
+  const refs=['Transaktionsnummer','Betalningsreferens','Ordernummer'].map(k=>h.fields[k]).filter(x=>x?.length>=5);
+  const vendor=h.domain.split('.').at(-2);
+  const options=[];
+  for(let d=h.day-4;d<=h.day+4;d++){
+    for(const row of index.get(d+':'+h.cents)||[]){
+      const words=' '+row.k+' ';
+      const has=s=>s&&words.includes(' '+normalize(s)+' ');
+      const reference=refs.some(has);
+      const direct=has(h.service)||(!h.processor&&vendor?.length>=4&&has(vendor));
+      const via=has(h.provider);
+      if(reference||direct||via&&h.proof)options.push({row,score:reference?3:direct?2:1});
+    }
+  }
+  options.sort((a,b)=>b.score-a.score);
+  if(!options.length||options[0].score===options[1]?.score)return null;
+  return options[0].row;
+}
+function matchAll(items,bank,normalize){
+  const index=new Map(),claimed=new Map(),history=new Map();
+  for(const row of bank){
+    const id=row.t+':'+row.a;
+    if(!index.has(id))index.set(id,[]);
+    index.get(id).push(row);
+    if(!history.has(row.k))history.set(row.k,[]);
+    history.get(row.k).push(row);
+  }
+  for(const e of items){
+    const h=e.h;
+    e.match=matchPayment(h,index,normalize);
+    if(!e.match)continue;
+    if(!claimed.has(e.match))claimed.set(e.match,new Set());
+    claimed.get(e.match).add(JSON.stringify([h.service,h.fields.Prenumerationsnummer||h.fields.Avtalsnummer||h.fields['Registrerad e-post']]));
+  }
+  for(const e of items){
+    if(!e.match)continue;
+    if(claimed.get(e.match).size>1){e.match=null;continue}
+    const factor=e.h.fee.factor;
+    e.repeated=!!factor&&history.get(e.match.k).some(row=>row!==e.match&&
+      Math.abs(Math.abs(row.t-e.match.t)-365/factor)<= (factor===52?1:6)&&
+      Math.abs(row.a/e.match.a-1)<0.25);
+  }
 }

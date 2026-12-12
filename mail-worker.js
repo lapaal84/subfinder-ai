@@ -512,6 +512,48 @@ function reviewMessage(m){
   const blocked=excluded.includes(kind);
   Object.assign(h,{kind,reason:reason+(ctx.category?' · Gmail Kampanjer':''),blocked,proof,paid,recurring,
     fields:blocked?{}:fields,detected:h.detected.length?h.detected:[kind]});
-  if(blocked)Object.assign(h,{cents:0,period:0,next:''});
+  h.fee=pricing(ctx,h);
+  h.cents=h.fee?.cents||0;
+  if(blocked)Object.assign(h,{period:0,next:''});
   return h;
+}
+
+function billingPeriod(s){
+  const cycles=[
+    [52,'vecka',/veckovis|veckoavgift|per vecka|\/vecka|weekly|per week|\/week/i],
+    [4,'kvartal',/kvartalsvis|kvartalsavgift|per kvartal|\/kvartal|quarterly|every three months/i],
+    [12,'månad',/månads(?:vis|avgift|betalning|abonnemang)|per månad|varje månad|\/mån|monthly|per month|\/month/i],
+    [1,'år',/års(?:vis|avgift|betalning|abonnemang|prenumeration)|per år|varje år|\/år|annually|annual\b|yearly|per year|\/year/i]
+  ].filter(([, ,re])=>re.test(s));
+  if(cycles.length===1)return {factor:cycles[0][0],label:cycles[0][1]};
+}
+function figures(line){
+  const out=[];
+  const cleaned=line.replace(/(\d)[ \u00a0\u202f](?=\d{3}(?:[.,]\d\d)?\s*(?:kr|sek|eur|usd|gbp|nok|dkk)\b)/gi,'$1');
+  for(const m of cleaned.matchAll(/(?:\b(SEK|EUR|GBP|USD|DKK|NOK)|([€£]))\s*(\d{1,7}(?:[.,]\d{1,2})?)(?![\d.,]\d)|(?:^|[^\d.,])(\d{1,7}(?:[.,]\d{1,2})?)\s*(kr|SEK|EUR|GBP|USD|DKK|NOK|€|£)(?!\w)/gi)){
+    const unit=(m[1]||m[2]||m[5]).toUpperCase();
+    const currency=({KR:'SEK','€':'EUR','£':'GBP'})[unit]||unit;
+    out.push({currency,cents:Math.round(Number((m[3]||m[4]).replace(',','.'))*100)});
+  }
+  return out;
+}
+function pricing(ctx,h){
+  if(h.blocked||!h.proof||h.risk||['Avslutat','Provperiod'].includes(h.kind))return;
+  const offers=[],other=[];
+  for(const part of ctx.usable){
+    if(/faktura(?:belopp|total)|totalt|total due|balance|skuld|avgift för uppsägning|uppsägningsavgift|cancellation fee|ordinarie|regular price|sparar|discount|rabatt|från endast|up to|upp till|frakt|moms|tax\b/i.test(part))continue;
+    const change=/prishöjning|priset höjs|nytt pris|price (?:increase|change)|new price/i.test(part);
+    const line=change?part.split(/\s(?:till|to)\s/i).at(-1):part;
+    const nums=figures(line);
+    if(!nums.length)continue;
+    if(nums.length!==1)return;
+    const cycle=billingPeriod(line);
+    const charge=/debiterat|paid\b|charged|dragits|betalning mottagen|subscription fee|abonnemangsavgift|månadsavgift|årsavgift|förnyats/i.test(line);
+    if(!cycle&&!charge&&!h.paid&&!h.detected.includes('Bekräftelse'))continue;
+    const fee={...nums[0],...cycle,charge,future:change||h.kind==='Förnyelse'||/kommer att|will be|nästa pris/i.test(line)};
+    (charge?offers:other).push(fee);
+  }
+  const options=offers.length?offers:other;
+  if(options.length!==1||!options[0].cents)return;
+  return options[0];
 }
