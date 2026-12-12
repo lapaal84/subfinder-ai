@@ -1,0 +1,138 @@
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f3f5f8"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PzBawbUMiftnh9ygC7VMAQ00Rz3uk0QrIwXuhanyuu0='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'"><title>SubFinder AI 0.3.1</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#182437;font:16px system-ui}main{max-width:950px;margin:auto;padding:24px}h1{margin:0;font-size:32px}small,.muted{color:#59677a}section{background:white;border:1px solid #dfe5ec;border-radius:16px;padding:20px;margin:16px 0}button,.pick{background:#173d70;color:white;border:0;border-radius:9px;padding:12px 16px;font:inherit;cursor:pointer;display:inline-block;margin:4px 4px 4px 0}button.secondary{background:#e8eef6;color:#173d70}input,select{font:inherit;padding:9px;border:1px solid #c5cfdb;border-radius:7px;max-width:100%}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}.stat{background:#eef3f8;border-radius:12px;padding:14px}.stat strong{display:block;font-size:26px;margin-top:8px}article{border-top:1px solid #e1e6ec;padding:16px 0;display:flex;flex-wrap:wrap;gap:12px;align-items:center}article div{flex:1;min-width:180px}article b{display:block;font-size:18px}label{display:block;margin:8px 0} .warning{color:#92400e}details{margin-top:8px}table{width:100%;font-size:14px;text-align:left}td,th{padding:5px;overflow-wrap:anywhere}button:focus,input:focus,select:focus{outline:3px solid #76a8e8} 
+:root{color-scheme:light}body{-webkit-text-size-adjust:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}main{padding:clamp(14px,3vw,28px)}h1{font-size:clamp(28px,5vw,40px)}h2{font-size:21px;margin-top:0}button,.pick,select{min-height:48px;touch-action:manipulation}button{font-weight:600}input[type=checkbox]{width:24px;height:24px;accent-color:#173d70;vertical-align:middle}summary{padding:10px 0;cursor:pointer}input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}#file:focus+.pick{outline:3px solid #76a8e8}.pick{text-align:center;cursor:pointer;margin:0;display:block;font-weight:600;padding:16px} .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.actions button{margin:0}#mapping select{display:block;width:100%;margin-top:5px}#scan{width:100%;margin:12px 0 0}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.stat strong{font-size:clamp(19px,3vw,28px);overflow-wrap:anywhere}article label{display:flex;align-items:center;gap:8px;min-height:44px}article div{min-width:0}article>div:first-child{flex:2}article>div:nth-child(2){flex:1}article b{overflow-wrap:anywhere} @media(max-width:600px){section{padding:16px;margin:12px 0;border-radius:18px}.stats{grid-template-columns:1fr 1fr;gap:8px}.stat:last-child{grid-column:1/-1}.stat{padding:12px}article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}article>div:nth-child(2){text-align:right}article label{grid-column:1/-1;margin:0}.actions button{padding:10px 8px}body{font-size:16px} }@media(prefers-reduced-motion:no-preference){button:active,.pick:active{transform:scale(.98)}}
+body{overflow-wrap:anywhere}select{min-width:0}table{table-layout:fixed}td{padding:4px 1px}@media(max-width:480px){article,.stats,.actions{grid-template-columns:1fr}article>div:nth-child(2){text-align:left}article>div:nth-child(2) b{display:inline;margin-right:8px}}</style><main><h1>SubFinder AI</h1><p class="muted">Version 0.3.1 · Hitta återkommande betalningar</p><section><h2>1. Importera kontoutdrag</h2><p>Välj ett kontoutdrag i SEK (XLSX, CSV eller ZIP med ett utdrag, högst 8 MB), helst 12–24 månader. Informationen bearbetas i webbläsaren och skickas inte till någon server.</p><input type="file" id="file" accept=".csv,.txt,.xlsx,.zip,text/csv,text/plain,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><label class="pick" for="file">＋ Välj kontoutdrag från Filer</label><div class="actions"><button id="demo" class="secondary">Testa med exempeldata</button><button id="clear" class="secondary">Rensa allt</button></div><p id="status" role="status"></p><div id="mapping" hidden><label>Datum <select id="date"></select></label><label>Transaktionstext <select id="name"></select></label><label>Belopp <select id="amount"></select></label><label>Utgifter <select id="sign"><option value="negative">Negativa belopp</option><option value="positive">Positiva belopp</option></select></label><button id="scan">Analysera</button></div></section><section><h2>2. Resultat</h2><div class="stats"><div class="stat">Möjlig månadskostnad<strong id="monthly">0 kr</strong></div><div class="stat">Möjlig årskostnad<strong id="yearly">0 kr</strong></div><div class="stat">Kandidater<strong id="count">0</strong></div></div><p class="muted">Endast markerade rader ingår i summorna. Återkommande betalningar är inte alltid abonnemang. Beloppen är uppskattningar och kan även avse avslutade tjänster.</p><div id="results">Importera ett kontoutdrag för att börja.</div></section><section><h2>På iPhone och iPad</h2><p>Välj ett Excel- eller CSV-utdrag från appen Filer. Om appen öppnas på en webbserver i Safari kan du använda Dela → Lägg till på hemskärmen. En lokal HTML-förhandsvisning i Filer kör inte alltid JavaScript.</p></section><section><h2>Så fungerar analysen</h2><p>Verktyget grupperar liknande transaktionstexter och söker regelbundna intervall på ungefär en vecka, månad, kvartal eller ett år. Minst fyra veckobetalningar, tre månads- eller kvartalsbetalningar eller två årsbetalningar med liknande belopp krävs. Kända butiker filtreras bort. Bara kända tjänster eller tydliga abonnemangstexter som verkar aktuella vid utdragets slut markeras automatiskt. Kontrollera alltid kandidaterna själv.</p><p class="muted">Ingen bankinloggning, e-postkoppling, PDF-import, automatisk uppsägning eller extern AI ingår i denna version. Data sparas inte när sidan stängs.</p></section></main><script>
+'use strict';
+const $=id=>document.getElementById(id);
+function check(ok,msg='Filen är skadad eller har ett format som inte stöds.'){if(!ok)throw new Error(msg)}
+function date(value,excel=false,epoch=false){
+ let s=String(value).trim(),y,m,d,a;
+ if((a=/^(\d{4})([-/.]?)(\d{2})\2(\d{2})(?:[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?Z?)?)?$/.exec(s))) [,y,,m,d]=a;
+ else if((a=/^(\d{1,2})([-/.])(\d{1,2})\2(\d{4})$/.exec(s))) [,d,,m,y]=a;
+ else if(excel&&/^\d{4,5}(\.\d+)?$/.test(s)){
+ let t=new Date(Date.UTC(epoch?1904:1899,epoch?0:11,epoch?1:30)+Math.floor(+s)*86400000);
+ return date(t.toISOString().slice(0,10))}
+ else return null;
+ let t=new Date(Date.UTC(+y,m-1,+d));
+ return y>=1970&&y<=2100&&t.getUTCDate()==d&&t.getUTCMonth()==m-1?t:null
+}
+function amount(v){
+ if(String(v).length>80)return null;
+ let s=String(v).trim().replace(/−/g,'-').replace(/^(SEK|kr)\s*|\s*(SEK|kr)$/gi,'').trim();
+ if(/^\([\d.,\s]+\)$/.test(s))s='-'+s.slice(1,-1);
+ if(/^[\d.,\s]+-$/.test(s))s='-'+s.slice(0,-1);
+ if(/^[+-]?\d{1,3}(,\d{3})+\.\d{1,2}$/.test(s))s=s.replace(/,/g,'');
+ if(!/^[+-]?\s*(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d{1,3}(?:\.\d{3})+(?=,))(?:[.,]\d{1,2})?$/.test(s))return null;
+ s=s.replace(/\s/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');
+ let n=Math.round(Number(s)*100);return Number.isSafeInteger(n)&&Math.abs(n)<=1000000000000?n:null
+}
+function csv(s,sep){
+ let rows=[],r=[],v='',q=false;
+ for(let i=0;i<s.length;i++){
+ let c=s[i];
+ if(c==='"'&&(q||!v)){if(q&&s[i+1]==='"'){v+=c;i++}else q=!q}
+ else if(!q&&(c===sep||c==='\n'||c==='\r')){
+ r.push(v);v='';check(r.length<=512);
+ if(c!==sep){rows.push(r);r=[];if(c==='\r'&&s[i+1]==='\n')i++;check(rows.length<=60000)}
+ }else v+=c
+ }check(!q,'Oavslutat citattecken i CSV.');rows.push([...r,v]);return rows
+}
+let rows=[],candidates=[],source='',serial=0,excel=false,epoch=false;
+const money=n=>new Intl.NumberFormat('sv-SE',{style:'currency',currency:'SEK'}).format(n/100);
+const fields=['date','name','amount'];
+function columns(r){
+ const h=Array.from(r,x=>String(x??'').toLowerCase().replace(/[^a-zåäö]/g,''));
+ function pick(names){for(let name of names.split(' ')){let i=h.indexOf(name);if(i>=0)return i}return -1}
+ return [pick('transaktionsdatum transaktionsdag bokföringsdag bokföringsdatum bokfdag bokfdatum datum date valutadag'),pick('text transaktionstext beskrivning mottagare mottagarenamn namn meddelande förklaring merchant description transaktion referens'),pick('belopp beloppsek beloppikr beloppkr beloppisek transaktionsbelopp summa amount'),pick('valuta valutakod')];
+}
+function read(list,excel=false,epoch=false){
+ let i=list.findIndex(r=>r.length>=3&&columns(r).slice(0,3).every(n=>n>=0));
+ if(i<0)i=list.findIndex(r=>r.length>=3&&columns(r).slice(0,3).filter(n=>n>=0).length>=2);
+ if(i<0)return null;
+ return {rows:list.slice(i).filter(r=>r.some(x=>String(x??'').trim())),excel,epoch}
+}
+function setup(data){
+ ({rows,excel,epoch}=data);check(rows.length>1,'Inga transaktioner hittades.');
+ let h=rows[0],indices=columns(h);
+ for(let [j,id] of fields.entries()){
+ let sel=$(id);sel.replaceChildren(new Option('Välj kolumn','-1'));
+ Array.from(h,(x,i)=>sel.add(new Option(String(x||'Kolumn '+(i+1)).slice(0,100),i)));sel.value=indices[j]
+ }$('mapping').hidden=false;scan()
+}
+function parseText(b){
+ let s;try{s=new TextDecoder(b[0]===255?'utf-16le':b[0]===254?'utf-16be':'utf-8',{fatal:true}).decode(b)}catch{s=new TextDecoder('windows-1252').decode(b)}
+ check(!s.includes('\0'),'Välj CSV, XLSX eller ZIP. Spara om äldre XLS som XLSX.');
+ let fallback;for(let sep of [';', '\t',',']){try{let list=csv(s,sep);let data=read(list);if(data)return data;let r=list.filter(x=>x.some(y=>y.trim()));if(r.length>1&&r[0].length>=3&&r[0].length===r[1].length&&(!fallback||r[0].length>fallback.rows[0].length))fallback={rows:r,excel:false,epoch:false}}catch{}}
+ if(fallback)return fallback;throw Error('Hittade inte datum, text och belopp. Kontrollera rubriker och CSV-format.')
+}
+function archive(b,budget){
+ const v=new DataView(b.buffer,b.byteOffset,b.length),u=i=>v.getUint16(i,true),l=i=>v.getUint32(i,true);
+ let p=b.length-22;while(p>=0&&p>=b.length-65557&&l(p)!==0x06054b50)p--;
+ check(p>=0&&p>=b.length-65557&&l(p)===0x06054b50&&u(p+10)<=500&&!l(p+4));
+ let files=new Map(),i=l(p+16);
+ for(let j=0;j<u(p+10);j++){
+ check(l(i)===0x02014b50&&!(u(i+8)&1),'Krypterad eller skadad ZIP.');
+ let name=new TextDecoder().decode(b.subarray(i+46,i+46+u(i+28))),offset=l(i+42);
+ check(!files.has(name)&&l(offset)===0x04034b50);
+ let start=offset+30+u(offset+26)+u(offset+28),end=start+l(i+20);
+ check(end<=p);files.set(name,{bytes:b.subarray(start,end),size:l(i+24),method:u(i+10),crc:l(i+16)});i+=46+u(i+28)+u(i+30)+u(i+32)
+ }
+ async function get(name){
+ let {bytes,size,method,crc}=files.get(name);budget.left-=size;check(budget.left>=0&&size<=12000000,'För stor uppackad fil.');let out=bytes;
+ if(method===8){let ds;try{ds=new DecompressionStream('deflate-raw')}catch{throw Error('Uppdatera webbläsaren eller välj CSV utan ZIP.')}
+ let reader=new Blob([bytes]).stream().pipeThrough(ds).getReader(),pos=0;out=new Uint8Array(size);
+ while(true){let {done,value}=await reader.read();if(done)break;if(pos+value.length>size){await reader.cancel();check(false)}out.set(value,pos);pos+=value.length}check(pos===size)
+ }else check(method===0);
+ let c=-1;for(let x of out){c^=x;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0)}
+ check(out.length===size&&(~c>>>0)===crc,'Kontrollsumman stämmer inte.');return out
+ }return {files,get}
+}
+async function unpack(b,budget={left:24000000},nested=false){
+ let {files,get}=archive(b,budget),names=[...files.keys()];
+ if(!files.has('xl/workbook.xml')){
+ let list=names.filter(s=>!/(^|\/)__MACOSX\/|(^|\/)\./.test(s)&&/\.(csv|txt|xlsx)$/i.test(s));check(!nested&&list.length===1,'Välj ZIP med exakt en CSV- eller XLSX-fil.');
+ let bytes=await get(list[0]);return /xlsx$/i.test(list[0])?unpack(bytes,budget,true):parseText(bytes)
+ }
+ async function xml(path){let s=new TextDecoder('utf-8',{fatal:true}).decode(await get(path));check(!/<!DOCTYPE|<!ENTITY/i.test(s));let doc=new DOMParser().parseFromString(s,'application/xml');check(!doc.querySelector('parsererror'));return doc}
+ const all=(e,n)=>Array.from(e.getElementsByTagNameNS('*',n)),content=e=>all(e,'t').map(t=>t.textContent).join('');
+ let wb=await xml('xl/workbook.xml'),epoch=/^(1|true)$/.test(all(wb,'workbookPr')[0]?.getAttribute('date1904'));
+ let strings=files.has('xl/sharedStrings.xml')?all(await xml('xl/sharedStrings.xml'),'si').map(content):[];let data;
+ for(let path of names.filter(n=>/^xl\/worksheets\/sheet\d+\.xml$/.test(n))){let rows=all(await xml(path),'row');check(rows.length<=60000);
+ let sheet=read(rows.map(row=>{let r=[];for(let cell of all(row,'c')){let ref=cell.getAttribute('r')?.match(/^[A-Z]{1,3}/)?.[0];check(ref);let i=[...ref].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0)-1;check(i<512);let type=cell.getAttribute('t'),value=all(cell,'v')[0]?.textContent||'';r[i]=all(cell,'f').length?'':type==='s'?strings[+value]:type==='inlineStr'?content(cell):value}return r}),true,epoch);
+ if(sheet){check(!data,'Flera utdragsblad hittades. Exportera ett blad i taget.');data=sheet}}
+ check(data,'Hittade inget blad med datum, text och belopp.');return data
+}
+function key(s){return s.normalize('NFC').toLowerCase().replace(/^(kortköp|card purchase|autogiro|betalning|kort)[: *-]+/,'').replace(/\b\d{5,}\b/g,'').replace(/[^\p{L}\p{N}+]+/gu,' ').trim()}
+const shop=/(?:^| )(ica|coop|willys|hemköp|lidl|swish|kafé|café|restaurang|pressbyrån|apoteket|bensin|espresso house|matbutik|city gross|systembolaget|circle k|okq8|mcdonalds|max burgare|7 eleven)(?: |$)/;
+const service=/^(spotify|netflix|viaplay|disney\+|hbo max|youtube premium|storytel|icloud|adobe)(?:$| )|(?:^| )(abonnemang|prenumeration|medlemsavgift)(?: |$)/;
+function scan(){
+ candidates=[];render();let ids=fields.map(x=>+$(x).value);
+ if(ids.includes(-1)||new Set(ids).size!==3){$('status').textContent='Välj tre olika kolumner och analysera igen.';return}
+ let currency=columns(rows[0])[3],groups=new Map(),bad=0,skip=0,duplicates=0,used=0,latest=-Infinity,seen=new Set();
+ for(let r of rows.slice(1)){
+ if(!excel&&r.length!==rows[0].length){bad++;continue}
+ let d=date(r[ids[0]],excel,epoch),a=amount(r[ids[2]]),n=String(r[ids[1]]??'').trim();
+ if(!d||a===null||!n||n.length>500||(r[currency]&&String(r[currency]).trim().toUpperCase()!=='SEK')){bad++;continue}
+ let t=d.getTime()/86400000;latest=Math.max(latest,t);
+ if($('sign').value==='negative'?a>=0:a<=0){skip++;continue}
+ let k=key(n);if(!k){bad++;continue}
+ let sig=JSON.stringify([t,a,n]);if(seen.has(sig)){duplicates++;continue}seen.add(sig);used++;
+ if(!groups.has(k))groups.set(k,[]);groups.get(k).push({t,a:Math.abs(a),n})
+ }
+ const models=[['Veckovis',7,1,52,4],['Månadsvis',30.44,6,12,3],['Kvartalsvis',91.3,12,4,3],['Årsvis',365.25,25,1,2]];
+ for(let [k,g] of groups){if(g.length<2||shop.test(k))continue;g.sort((a,b)=>a.t-b.t);let gaps=g.slice(1).map((x,i)=>x.t-g[i].t);let model=models.find(([,days,delta,,min])=>g.length>=min&&gaps.every(x=>Math.abs(x-days)<=delta));if(!model)continue;
+ let [period,days,delta,rate]=model,last=g[g.length-1];let med=g.map(x=>x.a).sort((a,b)=>a-b)[Math.floor(g.length/2)];if(!g.every(x=>Math.abs(x.a-med)<=med*.1))continue;
+ let old=latest-last.t>days*1.6+delta,likely=service.test(k);candidates.push({g,last,period,annual:last.a*rate,confidence:likely?'Troligt abonnemang':'Övrig återkommande betalning',old,include:likely&&!old})}
+ candidates.sort((a,b)=>Number(b.include)-Number(a.include)||b.annual-a.annual);
+ $('status').textContent=source+' · '+used+' utgifter · '+skip+' övriga belopp · '+bad+' ogiltiga rader · '+duplicates+' möjliga dubbletter. Kontrollera kolumner och tecken.';render()
+}
+function el(tag,txt){let e=document.createElement(tag);e.textContent=txt;return e}
+function totals(){let n=candidates.filter(c=>c.include).reduce((s,c)=>s+c.annual,0);$('monthly').textContent=money(n/12);$('yearly').textContent=money(n);$('count').textContent=candidates.length}
+function render(){let root=$('results');root.replaceChildren();totals();if(!candidates.length){root.textContent='Inga kandidater att visa ännu.';return}
+ for(let c of candidates){let art=el('article',''),info=el('div','');info.append(el('b',c.last.n),el('small',c.period+' · '+c.g.length+' betalningar · '+c.confidence+(c.old?' · Kan vara avslutad':'')));let dt=el('details','');dt.append(el('summary','Visa betalningar'));let table=el('table','');for(let x of c.g){let tr=el('tr','');tr.append(el('td',new Date(x.t*86400000).toISOString().slice(0,10)),el('td',money(x.a)));table.append(tr)}dt.append(table);info.append(dt);let cost=el('div','');cost.append(el('b',money(c.annual/12)+'/mån'),el('small',money(c.annual)+'/år'));let label=el('label',''),box=document.createElement('input');box.type='checkbox';box.checked=c.include;box.onchange=()=>{c.include=box.checked;totals()};label.append(box,document.createTextNode(' Räkna med'));art.append(info,cost,label);root.append(art)}
+}
+function reset(){serial++;rows=[];candidates=[];source='';excel=epoch=false;$('file').value='';$('sign').value='negative';for(let id of fields)$(id).replaceChildren();$('mapping').hidden=true;$('status').textContent='Data rensad.';render()}
+$('file').onchange=async e=>{let f=e.target.files[0];if(!f)return;reset();let id=serial;source=f.name;$('status').textContent='Läser filen lokalt …';try{check(f.size<=8000000,'Välj en fil på högst 8 MB.');let b=new Uint8Array(await f.arrayBuffer());if(id!==serial)return;let data=b[0]===80&&b[1]===75?await unpack(b):parseText(b);if(id===serial)setup(data)}catch(err){if(id!==serial)return;reset();$('status').textContent=err.constructor===Error?err.message:'Kunde inte läsa filen. Kontrollera formatet eller prova CSV.'}};
+$('mapping').onchange=()=>{candidates=[];render();$('status').textContent='Tryck på Analysera för att använda ändringarna.'};$('scan').onclick=scan;$('clear').onclick=reset;window.addEventListener('pagehide',reset);
+$('demo').onclick=()=>{reset();source='Exempeldata (påhittad)';let a=['Datum;Text;Belopp'];for(let m=1;m<=12;m++){let x=String(m).padStart(2,'0');a.push(`2026-${x}-05;Netflix;-149,00`,`2026-${x}-12;Spotify;-129,00`,`2026-${x}-20;Matbutik ${m};-450,00`)}a.push('2025-11-01;Adobe;-1692,00','2026-11-01;Adobe;-1692,00');setup(parseText(new TextEncoder().encode(a.join('\n'))))};
+</script></html>
