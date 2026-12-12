@@ -1,6 +1,7 @@
 """Kör från projektroten med python tests/test_app.py."""
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+import base64,hashlib
 import os,shutil,tempfile,threading
 from playwright.sync_api import sync_playwright
 
@@ -12,6 +13,12 @@ assets=['index.html','manifest.webmanifest','sw.js','icon-192.png','icon-512.png
 site=Path('subfinder-ai')
 site.mkdir()
 for name in assets:shutil.copy(root/name,site/name)
+html=(site/'index.html').read_text()
+for tag in ['script','style']:
+ data=html.split('<'+tag+'>')[1].split('</'+tag+'>')[0].encode()
+ digest=base64.b64encode(hashlib.sha256(data).digest()).decode()
+ assert tag+"-src 'sha256-"+digest+"'" in html
+assert "connect-src 'none'" in html
 class Handler(SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
 server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
@@ -27,6 +34,10 @@ with sync_playwright() as pw:
    p=b.new_page(viewport=dict(width=width,height=850),is_mobile=True,has_touch=True)
    p.set_default_timeout(6000)
    errors=[]
+   if engine==pw.chromium:
+    p.goto(url+'sw.js')
+    p.evaluate('name=>caches.open(name).then(()=>true)','subfinder:'+url+':0.4.0')
+    p.evaluate("caches.open('another-app').then(()=>true)")
    p.on('pageerror',lambda e: errors.append(str(e)))
    p.on('console',lambda m:errors.append(m.text) if 'Content Security Policy' in m.text else None)
    p.on('request',lambda r: errors.append(r.url) if r.url not in [url]+[url+x for x in assets] or r.method!='GET' else None)
@@ -106,12 +117,80 @@ with sync_playwright() as pw:
     assert not p.locator('article').count()
    series('Nextory',[99,100,101])
    checkgroup(0,True)
-   p.locator('article summary').tap()
+   p.get_by_text('Visa betalningar',exact=True).tap()
    p.locator('table').wait_for()
    assert p.locator('tr').count()==3
    assert not errors,errors
+   # 0.5 – förmedlare, valutavariation och parallella serier.
+   for name in ['CCBill.com','Stripe','Paddle.net','FastSpring','Adyen','FSPRG']:
+    series(name,[103,95,111])
+    checkgroup(1,False)
+    assert 'Förmedlad' in p.inner_text('#results')
+    assert p.locator('article a').get_attribute('rel')=='noopener noreferrer'
+   testcsv('\n'.join(f'2025-{m:02}-{day:02};CCBill;'+str(-price)
+                      for m in range(1,5) for day,price in [(5,90+m),(19,210-m)]))
+   assert p.locator('article').count()==2
+   assert 'delserie' in p.inner_text('#results')
+   testcsv('\n'.join(f'2025-0{m}-04;Paddle *{service};-99'
+                      for m in range(1,4) for service in ['Alpha','Beta']))
+   assert p.locator('article').count()==2
+   foreign='Datum;Text;Belopp;Valuta;Belopp (SEK)\n'+'\n'.join(
+    f'2025-0{m}-20;Stripe USD {m+9}.00;-{m+9};USD;-{value}' for m,value in enumerate([99,117,131],1))
+   load(dict(name='fx.csv',mimeType='text/csv',buffer=foreign.encode()))
+   checkgroup(1,False)
+   assert 'Valutatext' in p.inner_text('#results') and '131,00' in p.inner_text('#results')
+   p.select_option('#amount','2')
+   p.locator('#scan').tap()
+   assert '3 ogiltiga' in p.inner_text('#status')
+   for name in ['Stående överföring','Stående kontoöverföring','ÖVF egna konton','Pensionssparande','Egen kontoöverföring','Investeringssparkonto']:
+    series(name,[200]*3)
+    assert not p.locator('article').count(),name
+   for name,tag in [('Spotify','Streaming'),('Hallon','Telefoni'),('Hemförsäkring','Försäkringar'),('SATS','Medlemskap'),('Microsoft 365','Digitala tjänster')]:
+    series(name,[100]*3)
+    assert p.inner_text('.tag')==tag
+   testcsv('2023-12-31;Netflix;-149\n2024-01-31;Netflix;-149\n2024-02-29;Netflix;-149')
+   assert '2024-03-31' in p.inner_text('#results')
+   assert p.locator('article a').get_attribute('href')=='https://help.netflix.com/sv/node/407'
+   for name in ['Folktandvården','Tandvårdsabonnemang','Frisktandvård']:
+    series(name,[125]*3)
+    checkgroup(1,False)
+    assert p.inner_text('.tag')=='Tandvård'
+   state=p.locator('article select')
+   save=p.locator('article button')
+   state.select_option('confirmed')
+   assert p.inner_text('#monthly').startswith('125,00') and p.inner_text('#saving').startswith('0,00')
+   save.tap()
+   assert p.inner_text('#yearly')==p.inner_text('#saving') and p.inner_text('#count')=='1'
+   state.select_option('hidden')
+   assert p.inner_text('#count')=='0' and not p.locator('article').count()
+   p.locator('#hiddenList summary').tap()
+   p.locator('#hiddenList button').tap()
+   assert state.input_value()=='confirmed' and p.inner_text('#count')=='1'
+   assert p.inner_text('#yearly')==p.inner_text('#saving')
+   state.select_option('ended')
+   assert save.is_disabled() and p.inner_text('#yearly').startswith('0,00') and p.inner_text('#saving').startswith('0,00')
+   assert 'ingen prognos' in p.inner_text('#results')
+   state.select_option('confirmed')
+   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+   assert p.evaluate('localStorage.length+sessionStorage.length')==0
+   p.locator('#clear').tap()
+   assert 'Frisktandvård' not in p.inner_text('body') and not p.locator('#hiddenList button').count()
+   testcsv('2024-01-01;Netflix;-149\n2024-02-01;Netflix;-149\n2024-03-01;Netflix;-149\n2024-01-05;Spotify;-99\n2024-02-05;Spotify;-99\n2024-03-05;Spotify;-99')
+   p.locator('article button').last.tap()
+   assert p.inner_text('#monthly').startswith('248,00')
+   assert p.inner_text('#saving').replace(' ','').replace(' ','').startswith('1188,00')
+   p.locator('article select').last.select_option('ended')
+   assert p.inner_text('#monthly').startswith('149,00') and p.inner_text('#saving').startswith('0,00')
+   testcsv('2024-02-29;Årsabonnemang;-1199')
+   assert '2025-02-28' in p.inner_text('#results')
+   testcsv('2024-01-05;Stripe *X;-88\n2024-02-05;Stripe *X;-90\n2024-03-05;Stripe *X;-87')
+   p.get_by_text('Undersök eller säg upp',exact=True).tap()
+   assert p.locator('article a').get_attribute('href')=='https://support.stripe.com/charge-lookup'
+   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+   series('Nextory',[99,100,101])
    if engine==pw.chromium:
-    paths=p.evaluate('async()=> (await (await caches.open((await caches.keys())[0])).keys()).map(r=>r.url)')
+    assert sorted(p.evaluate('caches.keys()'))==['another-app','subfinder:'+url+':0.5.0']
+    paths=p.evaluate('async()=> (await (await caches.open((await caches.keys()).find(k=>k.startsWith("subfinder:")))).keys()).map(r=>r.url)')
     assert sorted(paths)==sorted(url+x for x in assets if x!='sw.js'),paths
     p.context.set_offline(True)
     p.reload()
