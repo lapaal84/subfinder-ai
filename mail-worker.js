@@ -5,13 +5,39 @@ const GRAPH='https://graph.microsoft.com/v1.0/me';
 const TOKEN='https://login.microsoftonline.com/common/oauth2/v2.0/token';
 const scopes='https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/User.Read';
 const fail=message=>{throw new Error(message)};
-const pause=(ms,signal)=>new Promise((resolve,reject)=>{
+// Bara kostnad och löpnummer går till den gemensamma kön i huvudfliken.
+let ticket=0,waiting;
+function permit(cost,signal){
   signal.throwIfAborted();
-  const stop=()=>{clearTimeout(timer);reject(signal.reason)};
-  const timer=setTimeout(()=>{signal.removeEventListener('abort',stop);resolve()},ms);
-  signal.addEventListener('abort',stop,{once:true});
-});
-
+  const id=++ticket;
+  return new Promise((resolve,reject)=>{
+    const stop=()=>{
+      waiting=null;
+      postMessage({type:'release'});
+      reject(signal.reason);
+    };
+    signal.addEventListener('abort',stop,{once:true});
+    waiting={id,grant(){signal.removeEventListener('abort',stop);waiting=null;resolve()}};
+    postMessage({type:'enqueue',cost,id});
+  });
+}
+function quotaUnits(u){
+  if(u.origin!=='https://gmail.googleapis.com')return 0;
+  if(u.pathname.endsWith('/messages'))return 5;
+  if(u.pathname.includes('/messages/'))return 60;
+  return 1;
+}
+function retryPolicy(status,error,header,attempt){
+  const reasons=[error?.status,error?.message,...(error?.errors||[]).map(x=>x.reason)].join(' ');
+  const limited=status===429||status===403&&
+    /rate.?limit|quota|resource_exhausted|daily.?limit|too many requests/i.test(reasons);
+  if(!limited&&![500,502,503,504].includes(status))return null;
+  const retry=header?(Number.isFinite(+header)?Number(header)*1000:Date.parse(header)-Date.now()):0;
+  const backoff=Math.min(64000,1000*2**attempt)+Math.random()*800;
+  const delay=Math.max(retry||0,backoff);
+  return {delay:Math.ceil(delay),limited,project:limited&&
+    !/user.?rate|per user/i.test(reasons)&&/rateLimitExceeded|per project|dailyLimitExceeded/i.test(reasons)};
+}
 async function request(account,url,signal,options={}){
   const u=new URL(url);
   const base=account.provider==='gmail'?GMAIL:GRAPH;
@@ -19,44 +45,43 @@ async function request(account,url,signal,options={}){
      !(u.href===base||u.href.startsWith(base+'/')||u.href.startsWith(base+'?')) )
     fail('address');
   for(let attempt=0;;attempt++){
-    signal.throwIfAborted();
     if(!options.body && Date.now()>=account.expires)fail('expired');
-    // En sekventiell kö per konto. Respektera även Retry-After från leverantören.
-    if(account.next>Date.now())await pause(account.next-Date.now(),signal);
-    account.next=Date.now()+100;
-    const response=await fetch(u,{...options,signal,cache:'no-store',credentials:'omit',
-      redirect:'error',referrerPolicy:'no-referrer',headers:options.body?{}:{
-        Authorization:'Bearer '+account.token,
-        ...(account.provider==='ms'?{Prefer:'outlook.body-content-type="text"'}:{})
-      }});
-    if(response.ok)return response.json();
-    if(response.status===401)fail('expired');
-    if(response.status===404)fail('missing');
-    const error=await response.json().catch(()=>({}));
-    const limited=response.status===429||response.status===403&&
-      error?.error?.errors?.some(x=>/rateLimitExceeded|userRateLimitExceeded/i.test(x.reason));
-    if(options.body||attempt>=4||(!limited&&![500,502,503,504].includes(response.status)))
-      fail(limited?'quota':'api');
-    const retry=response.headers.get('Retry-After');
-    const wait=retry?(Number.isFinite(+retry)?Number(retry)*1000:Date.parse(retry)-Date.now()):0;
-    if(wait>120000)fail('quota');
-    await pause(Math.max(wait||0,1000*2**attempt)+Math.random()*250,signal);
-  }
-}
-
-async function* pages(account,url,signal){
-  const seen=new Set();
-  while(url){
-    if(seen.has(url))fail('pagination');
-    seen.add(url);
-    const page=await request(account,url,signal);
-    yield page;
-    if(account.provider==='gmail'){
-      if(!page.nextPageToken)return;
-      const next=new URL(url);
-      next.searchParams.set('pageToken',page.nextPageToken);
-      url=next.href;
-    }else url=page['@odata.nextLink'];
+    await permit(quotaUnits(u),signal);
+    const release={type:'release'};
+    // Även en hängande anslutning måste lämna tillbaka den gemensamma platsen.
+    const network=new AbortController();
+    const abort=()=>network.abort();
+    signal.addEventListener('abort',abort,{once:true});
+    const timeout=setTimeout(abort,45000);
+    try{
+      signal.throwIfAborted();
+      if(!options.body&&Date.now()>=account.expires)fail('expired');
+      const response=await fetch(u,{...options,signal:network.signal,cache:'no-store',credentials:'omit',
+        redirect:'error',referrerPolicy:'no-referrer',headers:options.body?{}:{
+          Authorization:'Bearer '+account.token,
+          ...(account.provider==='ms'?{Prefer:'outlook.body-content-type="text"'}:{})
+        }});
+      if(response.ok){
+        const result=await response.json();
+        release.success=true;
+        return result;
+      }
+      if(response.status===401)fail('expired');
+      if(response.status===404)fail('missing');
+      const error=await response.json().catch(()=>({}));
+      const policy=retryPolicy(response.status,error.error,response.headers.get('Retry-After'),attempt);
+      if(!policy||options.body)fail(response.status===403?'permission':'api');
+      release.delay=policy.delay;
+      release.project=account.provider==='gmail'&&policy.project;
+      const until=Date.now()+policy.delay;
+      postMessage({type:'backoff',until});
+      if(attempt>=5||policy.delay>120000)fail(policy.limited?'quota':'api');
+      // Nästa försök går sist i kön. Andra konton slipper vänta på detta konto.
+    }finally{
+      clearTimeout(timeout);
+      signal.removeEventListener('abort',abort);
+      postMessage(release);
+    }
   }
 }
 
@@ -83,72 +108,130 @@ function gmailBody(part,depth=0){
 
 const labels={INBOX:'Inkorg',SPAM:'Skräppost',TRASH:'Papperskorg',SENT:'Skickat',
   CATEGORY_PROMOTIONS:'Kampanjer'};
-async function gmail(a,from,signal,visit,progress){
-  const names=new Map((await request(a,GMAIL+'/labels',signal)).labels.map(l=>[l.id,l.name]));
-  const params=new URLSearchParams({includeSpamTrash:'true',maxResults:'100'});
-  if(from)params.set('q','after:'+Math.floor((from-1000)/1000));
-  for await(const page of pages(a,GMAIL+'/messages?'+params,signal)){
-    for(const item of page.messages||[]){
-      let m;
-      try{m=await request(a,GMAIL+'/messages/'+encodeURIComponent(item.id)+'?format=full',signal)}
-      catch(e){if(e.message==='missing'){progress(true);continue}throw e}
-      const ids=m.labelIds||[];
-      if(ids.includes('DRAFT')||+m.internalDate<from)continue;
-      const header=name=>m.payload.headers?.find(h=>h.name.toLowerCase()===name)?.value||'';
-      const folders=ids.filter(id=>labels[id]||id.startsWith('Label_')).map(id=>labels[id]||names.get(id)||id);
-      if(!ids.some(id=>['INBOX','SPAM','TRASH','SENT'].includes(id)))folders.unshift('Arkiv');
-      let body='';
-      try{body=gmailBody(m.payload)}catch{progress(true)}
-      visit({id:header('message-id'),date:+m.internalDate,subject:header('subject'),
-        sender:header('from'),body:body||m.snippet||'',folder:folders.join(' / '),
-        risk:ids.some(id=>['SPAM','TRASH','SENT'].includes(id))||
-          /(?:dmarc|spf|dkim)=(?:fail|softfail)/i.test(header('authentication-results'))});
+const targeted='{subscription subscriptions subscribe membership recurring renewal renewed receipt invoice trial cancellation cancelled "price increase" abonnemang prenumeration medlemskap förnyelse förnyas kvitto faktura provperiod uppsägning prishöjning månadsavgift årsavgift segpay}';
+function checkCursor(job,url){
+  if(job.urls.has(url))fail('pagination');
+}
+async function gmail(a,job,signal,visit,progress){
+  if(!a.labels)a.labels=new Map((await request(a,GMAIL+'/labels',signal)).labels.map(l=>[l.id,l.name]));
+  if(!job.url){
+    const query=[];
+    if(job.from)query.push('after:'+Math.floor((job.from-1000)/1000));
+    query.push('in:anywhere','-in:drafts');
+    if(job.mode==='fast')query.push(targeted);
+    const params=new URLSearchParams({includeSpamTrash:'true',maxResults:'500',q:query.join(' '),
+      fields:'messages/id,nextPageToken,resultSizeEstimate'});
+    job.url=GMAIL+'/messages?'+params;
+  }
+  while(job.url){
+    if(!job.page){
+      checkCursor(job,job.url);
+      const page=await request(a,job.url,signal);
+      job.urls.add(job.url);
+      job.page=(page.messages||[]).map(x=>x.id);
+      job.offset=0;
+      job.next=page.nextPageToken;
+      if(job.urls.size===1)job.estimate=page.resultSizeEstimate;
+      progress();
     }
+    while(job.offset<job.page.length){
+      signal.throwIfAborted();
+      const id=job.page[job.offset];
+      if(!job.seen.has(id)){
+        let m;
+        try{
+          m=await request(a,GMAIL+'/messages/'+encodeURIComponent(id)+'?format=full&fields=internalDate,labelIds,snippet,payload',signal);
+        }catch(e){if(e.message!=='missing')throw e;job.skipped++}
+        if(m){
+          const ids=m.labelIds||[];
+          if(!ids.includes('DRAFT')&&+m.internalDate>=job.from){
+            const header=name=>m.payload.headers?.find(h=>h.name.toLowerCase()===name)?.value||'';
+            const folders=ids.filter(id=>labels[id]||id.startsWith('Label_')).map(id=>labels[id]||a.labels.get(id)||id);
+            if(!ids.some(id=>['INBOX','SPAM','TRASH','SENT'].includes(id)))folders.unshift('Arkiv');
+            let body='';
+            try{body=gmailBody(m.payload)}catch{job.skipped++}
+            visit({date:+m.internalDate,subject:header('subject'),sender:header('from'),body:body||m.snippet||'',
+              folder:folders.join(' / '),risk:ids.some(id=>['SPAM','TRASH','SENT'].includes(id))||
+              /(?:dmarc|spf|dkim)=(?:fail|softfail)/i.test(header('authentication-results'))});
+          }
+        }
+        job.seen.add(id);
+      }
+      job.offset++;
+    }
+    if(!job.next)break;
+    const url=new URL(job.url);
+    url.searchParams.set('pageToken',job.next);
+    job.url=url.href;
+    job.page=null;
   }
 }
 
-async function graph(a,from,signal,visit,progress){
-  // Iterativ djuptraversering med mapp-ID som nyckel. Även lokaliserade systemmappar.
-  const queue=[],seen=new Set(),special=new Map();
-  for(const [key,name] of Object.entries({junkemail:'Skräppost',deleteditems:'Papperskorg',sentitems:'Skickat',drafts:'Utkast'})){
-    try{
-      const f=await request(a,GRAPH+'/mailFolders/'+key+'?$select=id,displayName,childFolderCount',signal);
-      special.set(f.id,{key,name});queue.push({f,path:'',risk:false});
-    }catch(e){if(e.message==='missing'){progress(true);continue}throw e}
+function graphTasks(){
+  const url=GRAPH+'/mailFolders';
+  return [{kind:'folders',url:url+'?includeHiddenFolders=true&$select=id,displayName,childFolderCount&$top=100',path:''},
+    ...['junkemail','deleteditems','sentitems','drafts'].map(key=>({kind:'system',key,
+      url:url+'/'+key+'?$select=id,displayName,childFolderCount'}))];
+}
+async function graph(a,job,signal,visit,progress){
+  // Spara bara nästa sidlänk och mappkön. En hel Graph-sida behandlas synkront.
+  const systemNames={junkemail:'Skräppost',deleteditems:'Papperskorg',sentitems:'Skickat',drafts:'Utkast'};
+  if(!job.tasks){
+    job.tasks=graphTasks();job.special=new Map();job.folders=new Set();
   }
-  async function children(url,path,risk){
-    for await(const page of pages(a,url+'?includeHiddenFolders=true&$select=id,displayName,childFolderCount&$top=50',signal)){
-      for(const f of page.value)queue.push({f,path,risk});
+  const tasks=job.tasks;
+  while(tasks.length){
+    const task=tasks[tasks.length-1];
+    if(task.kind==='folder'){
+      tasks.pop();
+      const {f,path,risk}=task;
+      if(job.folders.has(f.id))continue;
+      job.folders.add(f.id);
+      const system=job.special.get(f.id);
+      const folder=path+(systemNames[system]||f.displayName);
+      const unsafe=risk||!!system;
+      const url=GRAPH+'/mailFolders/'+encodeURIComponent(f.id);
+      if(f.childFolderCount)tasks.push({kind:'folders',path:folder+' / ',risk:unsafe,
+        url:url+'/childFolders?includeHiddenFolders=true&$select=id,displayName,childFolderCount&$top=100'});
+      if(system!=='drafts'){
+        const params=new URLSearchParams({'$select':'id,subject,from,receivedDateTime,isDraft,'+
+          (job.mode==='fast'?'bodyPreview':'body'),'$top':job.mode==='fast'?'100':'25'});
+        if(job.from)params.set('$filter','receivedDateTime ge '+new Date(job.from).toISOString());
+        tasks.push({kind:'messages',folder,risk:unsafe,url:url+'/messages?'+params});
+      }
+      continue;
     }
-  }
-  await children(GRAPH+'/mailFolders','',false);
-  while(queue.length){
-    const {f,path,risk}=queue.pop();
-    if(seen.has(f.id))continue;
-    seen.add(f.id);
-    const system=special.get(f.id);
-    const folder=path+(system?.name||f.displayName);
-    const unsafe=risk||!!system;
-    const url=GRAPH+'/mailFolders/'+encodeURIComponent(f.id);
-    try{
-      if(f.childFolderCount)await children(url+'/childFolders',folder+' / ',unsafe);
-      if(system?.key==='drafts')continue;
-      const params=new URLSearchParams({'$select':'internetMessageId,subject,from,receivedDateTime,body,isDraft',
-        '$top':'25'});
-      if(from)params.set('$filter','receivedDateTime ge '+new Date(from).toISOString());
-      for await(const page of pages(a,url+'/messages?'+params,signal)){
+    checkCursor(job,task.url);
+    let page;
+    try{page=await request(a,task.url,signal)}
+    catch(e){
+      if(e.message!=='missing')throw e;
+      job.skipped++;tasks.pop();continue;
+    }
+    tasks.pop();job.urls.add(task.url);
+    if(task.kind==='system'){
+      job.special.set(page.id,task.key);
+      // Lägg reservmappar underst så att alla system-ID:n blir kända först.
+      tasks.unshift({kind:'folder',f:page,path:''});
+    }else{
+      const next=page['@odata.nextLink'];
+      if(next)tasks.push({...task,url:next});
+      if(task.kind==='folders'){
+        for(const f of page.value)tasks.push({kind:'folder',f,path:task.path,risk:task.risk});
+      }else{
         for(const m of page.value){
-          if(m.isDraft||Date.parse(m.receivedDateTime)<from)continue;
+          if(m.isDraft||Date.parse(m.receivedDateTime)<job.from||m.id&&job.seen.has(m.id))continue;
           const body=m.body?.content||'';
-          visit({id:m.internetMessageId,date:Date.parse(m.receivedDateTime),subject:m.subject||'',
-            sender:m.from?.emailAddress?.address||'',folder,risk:unsafe,
-            body:m.body?.contentType?.toLowerCase()==='html'?plain(body):body});
+          visit({date:Date.parse(m.receivedDateTime),subject:m.subject||'',
+            sender:m.from?.emailAddress?.address||'',folder:task.folder,risk:task.risk,
+            body:job.mode==='fast'?m.bodyPreview||'':m.body?.contentType?.toLowerCase()==='html'?plain(body):body});
+          if(m.id)job.seen.add(m.id);
         }
       }
-    }catch(e){if(e.message==='missing'||e.message==='api'){progress(true);continue}throw e}
+    }
+    progress();
   }
 }
-
 // Endast leverantörer som har en officiell, implementerad adapter kan väljas.
 const adapters={
   gmail:{scan:gmail,identity:async(a,s)=>(await request(a,GMAIL+'/profile',s)).emailAddress},
@@ -180,7 +263,7 @@ const brands=[
   ['Amazon Prime','amazon.com'],['GitHub Copilot','github.com'],['Notion','notion.so'],
   ['Duolingo','duolingo.com'],['1Password','1password.com'],['Strava','strava.com']
 ];
-const providers=/\b(paypal|klarna|stripe|paddle|ccbill|adyen|fastspring|apple|google)\b/i;
+const providers=/\b(paypal|klarna|stripe|paddle|ccbill|adyen|segpay|fastspring|apple|google)\b/i;
 const domainOf=sender=>(sender.match(/@([a-z0-9.-]+)>?\s*$/i)?.[1]||'').toLowerCase();
 function analyse(m){
   if(!Number.isFinite(m.date)||m.date<0||m.date>Date.now()+86400000)return;
@@ -196,7 +279,7 @@ function analyse(m){
     brands.find(([,host])=>domain===host||domain.endsWith('.'+host));
   const provider=(domain+' '+text).match(providers)?.[1].toLowerCase();
   const processor=provider&&['paypal.com','klarna.com','stripe.com','paddle.com','paddle.net',
-    'ccbill.com','adyen.com','fastspring.com','apple.com','google.com']
+    'ccbill.com','segpay.com','segpay.eu','adyen.com','fastspring.com','apple.com','google.com']
     .some(host=>domain===host||domain.endsWith('.'+host));
   // Acceptera korta leverantörsnamn med tydlig fältetikett från en känd förmedlare.
   const seller=processor&&text.match(/(?:merchant|säljare|leverantör|service name)\s*:\s*([\p{L}\p{N}][\p{L}\p{N} +&-]{1,39})(?=\s*(?:[|;,]|$))/iu)?.[1]?.trim();
@@ -241,37 +324,47 @@ async function connect(data,signal){
   const name=await adapters[provider].identity(a,signal);
   if(!name)fail('identity');
   account=a;
-  expiry=setTimeout(()=>{forget();postMessage({type:'expired'})},Math.max(0,a.expires-Date.now()));
+  expiry=setTimeout(()=>{forget();if(!controller)postMessage({type:'expired',...stats(),checkpoint:job})},Math.max(0,a.expires-Date.now()));
   postMessage({type:'ready',name});
 }
-async function search(from,signal){
-  let count=0,skipped=0;
-  const progress=skip=>{
-    if(skip)skipped++;
-    postMessage({type:'progress',count,skipped});
-  };
+let job;
+function stats(){
+  return job?{count:job.count,estimate:job.estimate,skipped:job.skipped}:{};
+}
+async function search(data,signal){
+  if(data.type==='search'){
+    job={mode:data.mode,from:data.from,count:0,skipped:0,seen:new Set(),urls:new Set()};
+  }else if(!job)fail('missing');
+  const progress=()=>postMessage({type:'progress',...stats()});
   const visit=m=>{
-    count++;
     const hit=analyse(m);
+    job.count++;
     if(hit)postMessage({type:'hit',hit});
-    if(count===1||count%10===0)progress();
+    if(job.count===1||job.count%5===0)progress();
   };
-  await adapters[account.provider].scan(account,from,signal,visit,progress);
-  progress();
-  postMessage({type:'done',count,skipped});
+  await adapters[account.provider].scan(account,job,signal,visit,progress);
+  postMessage({type:'done',...stats()});
+  job=null;
 }
 self.onmessage=async({data})=>{
+  if(data.type==='permit'){
+    if(waiting?.id===data.id)waiting.grant();
+    return;
+  }
   if(data.type==='cancel'){controller?.abort();return}
   if(controller)return;
   controller=new AbortController();
   const {signal}=controller;
   try{
     if(data.type==='connect')await connect(data,signal);
-    else if(data.type==='search'&&account)await search(data.from,signal);
+    else if(data.type==='restore'&&account){job=data.job}
+    else if(['search','resume'].includes(data.type)&&account)await search(data,signal);
     else fail('expired');
   }catch(error){
-    if(error.message==='expired')forget();
-    postMessage({type:error.message==='expired'?'expired':signal.aborted?'cancelled':
-      error.message==='quota'?'quota':'error'});
+    const expired=error.message==='expired'||(!account&&!!job);
+    if(expired)forget();
+    postMessage({type:expired?'expired':signal.aborted?'cancelled':
+      ['quota','permission'].includes(error.message)?error.message:'error',
+      ...stats(),checkpoint:expired?job:undefined});
   }finally{controller=null}
 };

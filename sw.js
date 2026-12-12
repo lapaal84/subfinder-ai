@@ -1,7 +1,7 @@
 // Bara appens statiska resurser får finnas i cachen.
 const prefix='subfinder:'+self.registration.scope+':';
-const cacheName=prefix+'0.6.1';
-const assets=['index.html','email.js','mail-worker.js','manifest.webmanifest','icon-192.png','icon-512.png','touch.png']
+const cacheName=prefix+'0.6.2';
+const assets=['index.html','email.js','mail-queue.js','mail-worker.js','manifest.webmanifest','icon-192.png','icon-512.png','touch.png']
   .map(path=>new URL(path,self.registration.scope).href);
 
 self.addEventListener('install',event=>{

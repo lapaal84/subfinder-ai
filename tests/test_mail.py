@@ -9,10 +9,11 @@ from playwright.sync_api import sync_playwright,expect
 root=Path(__file__).resolve().parents[1]
 tmp=tempfile.TemporaryDirectory()
 os.chdir(tmp.name)
-for f in ['index.html','email.js','oauth.html','oauth.js','mail-worker.js','manifest.webmanifest','icon-192.png','icon-512.png','touch.png']:
+for f in ['index.html','email.js','mail-queue.js','oauth.html','oauth.js','mail-worker.js','manifest.webmanifest','icon-192.png','icon-512.png','touch.png']:
  shutil.copy(root/f,f)
 html=Path('index.html')
-html.write_text(html.read_text().replace('client-id" content=""','client-id" content="synthetic"'))
+import re
+html.write_text(re.sub(r'(client-id" content=")[^"]*',r'\g<1>synthetic',html.read_text()))
 worker=Path('mail-worker.js')
 worker.write_text((root/'tests/mock-mail.js').read_text()+'\n'+worker.read_text())
 class Handler(SimpleHTTPRequestHandler):
@@ -53,13 +54,13 @@ with sync_playwright() as pw:
   p=ctx.new_page()
   p.set_default_timeout(7000)
   p.goto(url)
-  def add(provider,name):
+  def add(provider,name,address=None):
    global user
    user=name
    with ctx.expect_page(timeout=8000) as popup:
     p.locator('#mail-'+provider).click()
    if provider=='gmail':popup.value.locator('#login').click(timeout=5000)
-   row=p.locator('.mail-account').filter(has_text=name+'@example.invalid')
+   row=p.locator('.mail-account').filter(has_text=(address or name)+'@example.invalid')
    expect(row).to_have_count(1)
    return row
   first=add('gmail','one')
@@ -67,7 +68,7 @@ with sync_playwright() as pw:
   graph=add('ms','graph')
   p.select_option('#mail-period','0')
   p.locator('#mail-all').click()
-  for a in [first,second,graph]:expect(a).to_contain_text('Klar · All tillgänglig historik')
+  for a in [first,second,graph]:expect(a).to_contain_text('Klar · All tillgänglig historik',timeout=35000)
   cards=p.locator('.mail-card')
   spotify=cards.filter(has_text='Spotify')
   expect(spotify).to_have_count(1)
@@ -94,7 +95,7 @@ with sync_playwright() as pw:
   p.select_option('#mail-period','30')
   ranged=add('gmail','range')
   ranged.get_by_text('Sök',exact=True).click()
-  expect(ranged).to_contain_text('Klar · 30 dagar · 0 mejl')
+  expect(ranged).to_contain_text('Klar · 30 dagar · 0 mejl',timeout=25000)
   assert 'range@' not in p.text_content('#mail-results')
   quota=add('gmail','quota')
   quota.get_by_text('Sök',exact=True).click()
@@ -106,6 +107,26 @@ with sync_playwright() as pw:
   expired=add('gmail','expired')
   expired.get_by_text('Sök',exact=True).click()
   expect(expired).to_contain_text('Åtkomsten har gått ut')
+  p.select_option('#mail-mode','full')
+  paused=add('gmail','resume')
+  paused.get_by_text('Sök',exact=True).click()
+  expect(paused).to_contain_text('1 mejl lästa av cirka 2')
+  p.wait_for_timeout(1000)  # Låt köintervallet på 750 ms löpa ut för att testa pågående hämtning.
+  paused.get_by_text('Avbryt').click()
+  expect(paused).to_contain_text('ofullständig')
+  assert 'resume@' in spotify.text_content()
+  p.select_option('#mail-mode','fast')
+  paused.get_by_role('button',name='Återuppta',exact=True).click()
+  expect(paused).to_contain_text('2 mejl lästa · Grundlig · Komplett')
+  p.select_option('#mail-mode','full')
+  old=add('gmail','renew')
+  old.get_by_text('Sök',exact=True).click()
+  expect(old).to_contain_text('Åtkomsten har gått ut')
+  new=add('gmail','reauth','renew')
+  expect(new.get_by_role('button',name='Återuppta',exact=True)).to_be_visible()
+  new.get_by_role('button',name='Återuppta',exact=True).click()
+  expect(new).to_contain_text('2 mejl lästa · Grundlig · Komplett')
+  assert 'renew@' in spotify.text_content()
   assert p.evaluate('localStorage.length+sessionStorage.length')==0
   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
   p.locator('#clear').click()

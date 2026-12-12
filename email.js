@@ -54,74 +54,130 @@
     const b=el('button',title);
     b.type='button';b.onclick=action;return b;
   }
+  const queue=createMailQueue();
+  let refresh;
+  function refreshSoon(){
+    if(!refresh)refresh=setTimeout(()=>{refresh=null;renderMail()},1000);
+  }
   function remove(a){
     a.worker.terminate();
+    queue.remove(a);
     a.hits.clear();
     accounts.delete(a);
     a.row.remove();
     renderMail();
   }
-  function start(a){
+  function start(a,resume=false){
     if(a.busy||!a.ready)return;
     const days=Number(byId('mail-period').value);
     const from=days?Date.now()-days*86400000:0;
-    a.hits.clear();
-    a.busy=true;
+    const mode=byId('mail-mode').value;
+    if(!resume){
+      a.hits.clear();
+      a.count=0;a.estimate=0;a.skipped=0;
+      a.period=byId('mail-period').selectedOptions[0].textContent;
+      a.mode=mode==='fast'?'Snabb':'Grundlig';
+    }
+    a.selection=resume?a.selection:days+':'+mode;
+    a.busy=true;a.partial=true;
     a.run.disabled=true;
+    a.resume.hidden=true;
     a.stop.hidden=false;
-    a.progress.textContent='Söker …';
-    a.period=byId('mail-period').selectedOptions[0].textContent;
+    a.show('Söker …');
     renderMail();
-    a.worker.postMessage({type:'search',from});
+    a.worker.postMessage(resume?{type:'resume'}:{type:'search',from,mode});
   }
   function connect(provider,grant){
     let worker;
     try{worker=new Worker('./mail-worker.js')}
     catch{note.textContent='Det gick inte att starta e-postanalysen i webbläsaren.';return}
     const row=el('div',''),name=el('b',names[provider]),progress=el('p','Ansluter …');
+    const meter=el('progress','');
+    meter.setAttribute('aria-label','Sökförlopp');
+    meter.hidden=true;
     row.className='mail-account';
     progress.setAttribute('role','status');
     const run=button('Sök',()=>start(a));
-    const stop=button('Avbryt',()=>{worker.postMessage({type:'cancel'});progress.textContent='Avbryter …'});
+    const resume=button('Återuppta',()=>start(a,true));
+    const stop=button('Avbryt',()=>{worker.postMessage({type:'cancel'});a.show('Avbryter …')});
     const disconnect=button('Koppla från',()=>remove(a));
-    run.disabled=true;stop.hidden=true;
+    run.disabled=true;stop.hidden=resume.hidden=true;
     disconnect.className=stop.className='secondary';
-    const a={worker,provider,run,stop,row,progress,hits:new Map()};
+    const a={worker,provider,run,stop,row,progress,resume,hits:new Map(),count:0};
+    a.show=message=>{
+      const estimated=a.estimate>a.count&&a.partial?' av cirka '+a.estimate:'';
+      const stats=a.period?a.period+' · '+a.count+' mejl lästa'+estimated+' · '+a.mode+
+        (a.skipped?' · '+a.skipped+' delar hoppades över':''):'';
+      progress.textContent=message+(stats?' · '+stats:'');
+      meter.hidden=!a.period;
+      if(!a.partial||a.estimate){
+        meter.max=Math.max(1,a.estimate||0,a.count+(a.partial?1:0));
+        meter.value=a.partial?a.count:meter.max;
+      }else meter.removeAttribute('value');
+    };
     accounts.add(a);
-    row.append(name,progress,run,stop,disconnect);
+    row.append(name,progress,meter,run,resume,stop,disconnect);
     byId('mail-accounts').append(row);
     note.textContent='';
     function update({data}){
-      if(!accounts.has(a))return;
+      if(!accounts.has(a)||queue.handle(a,data))return;
       const {type,count,skipped,hit}=data;
       if(type==='ready'){
         const previous=[...accounts].find(b=>b!==a&&b.provider===provider&&b.name===data.name);
-        if(previous)remove(previous);
         a.name=data.name;a.ready=true;
         name.textContent=names[provider]+' · '+a.name;
         run.disabled=false;
-        progress.textContent='Anslutet · välj period och tryck på Sök.';
+        if(previous){
+          if(previous.busy){
+            remove(a);note.textContent='Kontot söker redan.';return;
+          }
+          if(previous.ready){
+            remove(a);note.textContent='Kontot är redan anslutet.';return;
+          }
+          for(const key of ['count','estimate','mode','period','partial','skipped','selection'])a[key]=previous[key];
+          a.hits=new Map(previous.hits);
+          if(previous.checkpoint){
+            worker.postMessage({type:'restore',job:previous.checkpoint});
+            resume.hidden=false;
+          }
+          queue.transfer(previous,a);
+          remove(previous);
+        }
+        run.textContent=a.period?'Ny sökning':'Sök';
+        a.show(resume.hidden?'Anslutet':'Ofullständig – återuppta samma sökning');
         return;
       }
       if(type==='hit'){
         const id=JSON.stringify([hit.service,hit.day,hit.cents,hit.event,hit.domain,hit.folder,hit.risk]);
         if(!a.hits.has(id)||a.hits.get(id).time<hit.time)a.hits.set(id,hit);
+        refreshSoon();
         return;
       }
-      const stats=count===undefined?'':a.period+' · '+count+' mejl lästa'+(skipped?' · '+skipped+' överhoppade delar':'');
-      if(type==='progress'){progress.textContent=stats;return}
+      if(count!==undefined)Object.assign(a,{count,skipped,estimate:data.estimate});
+      if(type==='backoff'){
+        a.until=new Date(data.until).toLocaleTimeString('sv-SE');
+        a.show('Väntar på API · tidigast '+a.until);return;
+      }
+      if(type==='progress'){a.show('Söker …');return}
       if(type==='expired'||!a.ready){
         worker.terminate();a.ready=false;
+        queue.release(a);
+        a.checkpoint=data.checkpoint;
       }
       a.busy=false;run.disabled=!a.ready;stop.hidden=true;
+      if(type!=='expired'||a.checkpoint)a.partial=type!=='done'||!!skipped;
+      resume.hidden=!a.ready||type==='done';
+      run.textContent='Ny sökning';
       const messages={
-        done:(skipped?'Delvis sökt · ':'Klar · ')+stats,
-        cancelled:'Avbruten · ofullständigt resultat.',
-        quota:'API-gräns nådd · försök senare. Resultatet är ofullständigt.',
-        expired:'Åtkomsten har gått ut. Anslut igen.',
-        error:'Kunde inte slutföra. Kontrollera anslutning och behörigheter.'
+        done:skipped?'Ofullständig':'Klar',
+        cancelled:'Avbruten · ofullständig',
+        quota:'API-gräns nådd · ofullständig · återuppta tidigast '+a.until,
+        permission:'Ofullständig · kontrollera läsbehörigheten',
+        expired:'Åtkomsten har gått ut. Anslut samma konto igen.'+(a.partial?' Ofullständig.':''),
+        error:'Ofullständig · kontrollera anslutningen'
       };
-      progress.textContent=messages[type]||messages.error;
+      a.show(messages[type]||messages.error);
+      if(type==='done'&&!skipped)progress.textContent+=' · Komplett för valt läge';
       renderMail();
     }
     worker.onmessage=update;
@@ -147,6 +203,7 @@
     return matches.size===1?[...matches][0]:null;
   }
   function renderMail(){
+    const openCards=[...results.querySelectorAll('details[open]')].map(d=>d.parentNode.dataset.service);
     results.replaceChildren();
     const index=new Map(),groups=new Map();
     for(const row of bank){
@@ -161,11 +218,16 @@
         groups.get(id).push({h,account:a.name,match:bankMatch(h,index)});
       }
     }
+    if([...accounts].some(a=>a.period&&a.partial)){
+      results.append(el('p','Delresultat · Minst ett konto är inte färdigsökt.'));
+    }
     if(!groups.size){
       if([...accounts].some(a=>a.period&&!a.busy))results.append(el('p','Inga träffar i det lästa underlaget.'));
       return;
     }
     results.append(el('h3',groups.size+' tjänster eller avsändare'));
+    const cards=[];
+    const expanded=new Set(openCards);
     for(const entries of groups.values()){
       entries.sort((a,b)=>b.h.time-a.h.time);
       const trusted=entries.filter(e=>!e.h.risk&&(e.h.aligned||e.match));
@@ -178,7 +240,12 @@
       const card=el('div','');
       card.className='mail-card';
       const latest=entries[0].h;
+      card.dataset.service=latest.service;
+      card.dataset.status=status;
       card.append(el('b',latest.service+' · '+status));
+      const sourcesCount=new Set(entries.map(e=>e.account)).size;
+      card.append(el('small',latest.event+' · '+iso(latest.day)+(latest.cents?' · '+money(latest.cents):'')+
+        ' · '+sourcesCount+(sourcesCount===1?' konto':' konton')));
       if(entries.some(e=>e.h.risk))card.append(el('small','Osäkra källor förekommer. De används inte som statusunderlag.'));
       const why=el('details','');
       if(evidence)card.append(el('small','Statusunderlag · '+evidence.h.event+' · '+iso(evidence.h.day)));
@@ -200,21 +267,36 @@
         for(const source of sources)why.append(el('small',source));
       }
       card.append(why);
-      results.append(card);
+      why.open=expanded.has(latest.service);
+      cards.push({card,status,time:latest.time});
+    }
+    for(const status of ['Aktivt','Möjligt','Avslutat']){
+      const subset=cards.filter(x=>x.status===status).sort((a,b)=>b.time-a.time);
+      if(!subset.length)continue;
+      results.append(el('h4',status+' · '+subset.length));
+      for(const entry of subset)results.append(entry.card);
     }
   }
 
   window.addEventListener('bank-analysis',e=>{bank=e.detail;renderMail()});
   function clear(){
     for(const close of pending)close();
-    for(const a of accounts){a.worker.terminate();a.hits.clear();a.row.remove()}
+    clearTimeout(refresh);refresh=null;
+    for(const a of accounts){a.worker.terminate();queue.remove(a);a.hits.clear();a.row.remove()}
     accounts.clear();
     note.textContent='';
+    const openCards=[...results.querySelectorAll('details[open]')].map(d=>d.parentNode.dataset.service);
     results.replaceChildren();
   }
   byId('mail-gmail').onclick=()=>authorize('gmail');
   byId('mail-ms').onclick=()=>authorize('ms');
-  byId('mail-all').onclick=()=>{for(const a of accounts)start(a)};
+  byId('mail-all').onclick=()=>{
+    const selection=byId('mail-period').value+':'+byId('mail-mode').value;
+    for(const a of accounts){
+      if(!a.partial&&a.selection===selection)continue;
+      start(a,!a.resume.hidden);
+    }
+  };
   byId('mail-clear').onclick=clear;
   byId('clear').addEventListener('click',clear);
   window.addEventListener('pagehide',clear);
