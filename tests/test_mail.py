@@ -1,0 +1,116 @@
+"""Simulerade anslutningar. Inga riktiga klienter, konton eller nätanrop till leverantörer."""
+from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse,parse_qs
+from datetime import datetime,timezone
+import tempfile,threading,os,shutil,json
+from playwright.sync_api import sync_playwright,expect
+
+root=Path(__file__).resolve().parents[1]
+tmp=tempfile.TemporaryDirectory()
+os.chdir(tmp.name)
+for f in ['index.html','email.js','oauth.html','oauth.js','mail-worker.js','manifest.webmanifest','icon-192.png','icon-512.png','touch.png']:
+ shutil.copy(root/f,f)
+html=Path('index.html')
+html.write_text(html.read_text().replace('client-id" content=""','client-id" content="synthetic"'))
+worker=Path('mail-worker.js')
+worker.write_text((root/'tests/mock-mail.js').read_text()+'\n'+worker.read_text())
+class Handler(SimpleHTTPRequestHandler):
+ def log_message(self,*args):pass
+server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+threading.Thread(target=server.serve_forever,daemon=True).start()
+url=f'http://127.0.0.1:{server.server_port}/'
+today=datetime.now(timezone.utc).date().isoformat()
+with sync_playwright() as pw:
+ for engine in [pw.chromium,pw.webkit]:
+  opts={'executable_path':os.getenv('CHROMIUM')} if engine==pw.chromium and os.getenv('CHROMIUM') else {}
+  browser=engine.launch(**opts)
+  ctx=browser.new_context(service_workers='block',viewport={'width':390,'height':844},has_touch=True)
+  errors=[]
+  def route(r):
+   u=r.request.url
+   if u.startswith(url):return r.continue_()
+   if u=='https://accounts.google.com/gsi/client':
+    return r.fulfill(content_type='application/javascript',body="""
+      window.google={accounts:{oauth2:{
+       initTokenClient(c){
+         if(!c.scope.endsWith('/gmail.readonly')||c.include_granted_scopes)throw Error('scope');
+         return {requestAccessToken(){c.callback({access_token:'"""+user+"""',expires_in:3600})}}
+       },hasGrantedAllScopes(){return true}
+      }}};
+    """)
+   if u.startswith('https://login.microsoftonline.com/common/oauth2/v2.0/authorize?'):
+    q=parse_qs(urlparse(u).query)
+    assert q['code_challenge_method']==['S256'] and len(q['code_challenge'][0])==43
+    assert q['scope']==['https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/User.Read']
+    assert q['redirect_uri']==[url+'oauth.html']
+    dest=url+'oauth.html#code=mock-code&state='+q['state'][0]
+    return r.fulfill(content_type='text/html',body='<script>location.replace('+json.dumps(dest)+')</script>')
+   errors.append(u)
+   r.abort()
+  ctx.route('**/*',route)
+  ctx.on('weberror',lambda e:errors.append(str(e.error)))
+  p=ctx.new_page()
+  p.set_default_timeout(7000)
+  p.goto(url)
+  def add(provider,name):
+   global user
+   user=name
+   with ctx.expect_page(timeout=8000) as popup:
+    p.locator('#mail-'+provider).click()
+   if provider=='gmail':popup.value.locator('#login').click(timeout=5000)
+   row=p.locator('.mail-account').filter(has_text=name+'@example.invalid')
+   expect(row).to_have_count(1)
+   return row
+  first=add('gmail','one')
+  second=add('gmail','two')
+  graph=add('ms','graph')
+  p.select_option('#mail-period','0')
+  p.locator('#mail-all').click()
+  for a in [first,second,graph]:expect(a).to_contain_text('Klar · All tillgänglig historik')
+  cards=p.locator('.mail-card')
+  spotify=cards.filter(has_text='Spotify')
+  expect(spotify).to_have_count(1)
+  expect(spotify).to_contain_text('Möjligt')
+  def bank():
+   data=f'Datum;Text;Belopp\n{today};PayPal;-119\n{today};PayPal;-149'.encode()
+   p.locator('#file').set_input_files(dict(name='bank.csv',mimeType='text/csv',buffer=data))
+   expect(spotify).to_contain_text('Spotify · Aktivt')
+  bank()
+  bank()
+  expect(spotify).to_have_count(1)
+  expect(spotify).to_contain_text('Bankmatchning · PayPal')
+  assert p.inner_text('#monthly').startswith('0,00')
+  expect(cards.filter(has_text='Netflix')).to_contain_text('Avslutat')
+  assert 'Disney+' not in p.text_content('#mail-results')
+  assert 'Bankmatchning' not in cards.filter(has_text='Netflix').text_content()
+  assert not p.locator('#mail-results img,#mail-results a,#mail-results script').count()
+  content=p.text_content('#mail-results')
+  for source in ['Inkorg','Kampanjer','Skräppost','Skickat','Papperskorg','Arkiv','Mina kvitton','Rot / Barn / Under','Osäker källa','Prishöjning','Provperiod','Faktura','Förnyelse','Kvitto']:
+   assert source in content,source
+  for source in ['one@','two@','graph@']:assert source in spotify.text_content()
+  first.get_by_text('Koppla från').click()
+  assert 'one@' not in spotify.text_content()
+  p.select_option('#mail-period','30')
+  ranged=add('gmail','range')
+  ranged.get_by_text('Sök',exact=True).click()
+  expect(ranged).to_contain_text('Klar · 30 dagar · 0 mejl')
+  assert 'range@' not in p.text_content('#mail-results')
+  quota=add('gmail','quota')
+  quota.get_by_text('Sök',exact=True).click()
+  expect(quota).to_contain_text('API-gräns nådd')
+  slow=add('gmail','slow')
+  slow.get_by_text('Sök',exact=True).click()
+  slow.get_by_text('Avbryt').click()
+  expect(slow).to_contain_text('Avbruten')
+  expired=add('gmail','expired')
+  expired.get_by_text('Sök',exact=True).click()
+  expect(expired).to_contain_text('Åtkomsten har gått ut')
+  assert p.evaluate('localStorage.length+sessionStorage.length')==0
+  assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+  p.locator('#clear').click()
+  assert not cards.count() and not p.locator('.mail-account').count()
+  assert not errors,errors
+  print(engine.name,'simulerad OAuth och e-post OK',flush=True)
+  browser.close()
+server.shutdown()

@@ -1,7 +1,7 @@
 """Kör från projektroten med python tests/test_app.py."""
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
-import base64,hashlib
+import base64,hashlib,re
 import os,shutil,tempfile,threading
 from playwright.sync_api import sync_playwright
 
@@ -9,7 +9,7 @@ root=Path(__file__).resolve().parents[1]
 tmp=tempfile.TemporaryDirectory()
 os.chdir(tmp.name)
 import fixtures
-assets=['index.html','manifest.webmanifest','sw.js','icon-192.png','icon-512.png','touch.png']
+assets=['index.html','email.js','mail-worker.js','manifest.webmanifest','sw.js','icon-192.png','icon-512.png','touch.png']
 site=Path('subfinder-ai')
 site.mkdir()
 for name in assets:shutil.copy(root/name,site/name)
@@ -17,7 +17,9 @@ html=(site/'index.html').read_text()
 for tag in ['script','style']:
  data=html.split('<'+tag+'>')[1].split('</'+tag+'>')[0].encode()
  digest=base64.b64encode(hashlib.sha256(data).digest()).decode()
- assert tag+"-src 'sha256-"+digest+"'" in html
+ assert "'sha256-"+digest+"'" in re.search(tag+r"-src [^;]+",html)[0]
+sri=base64.b64encode(hashlib.sha256((site/'email.js').read_bytes()).digest()).decode()
+assert 'integrity="sha256-'+sri+'"' in html
 assert "connect-src 'none'" in html
 class Handler(SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
@@ -36,7 +38,7 @@ with sync_playwright() as pw:
    errors=[]
    if engine==pw.chromium:
     p.goto(url+'sw.js')
-    p.evaluate('name=>caches.open(name).then(()=>true)','subfinder:'+url+':0.4.0')
+    p.evaluate('name=>caches.open(name).then(()=>true)','subfinder:'+url+':0.5.0')
     p.evaluate("caches.open('another-app').then(()=>true)")
    p.on('pageerror',lambda e: errors.append(str(e)))
    p.on('console',lambda m:errors.append(m.text) if 'Content Security Policy' in m.text else None)
@@ -44,6 +46,9 @@ with sync_playwright() as pw:
    p.route('**/*',lambda route:route.continue_() if route.request.url.startswith(url) else route.abort())
    p.goto(url)
    if engine==pw.chromium:p.get_by_text('Appen är redo',exact=False).wait_for()
+   for provider in ['gmail','ms']:
+    p.locator('#mail-'+provider).tap()
+    assert 'inte konfigurerat' in p.inner_text('#mail-note')
    p.locator('#demo').tap()
    assert '419,00' in p.inner_text('#monthly')
    assert p.locator('article').count()==5
@@ -189,7 +194,7 @@ with sync_playwright() as pw:
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
    series('Nextory',[99,100,101])
    if engine==pw.chromium:
-    assert sorted(p.evaluate('caches.keys()'))==['another-app','subfinder:'+url+':0.5.0']
+    assert sorted(p.evaluate('caches.keys()'))==['another-app','subfinder:'+url+':0.6.0']
     paths=p.evaluate('async()=> (await (await caches.open((await caches.keys()).find(k=>k.startsWith("subfinder:")))).keys()).map(r=>r.url)')
     assert sorted(paths)==sorted(url+x for x in assets if x!='sw.js'),paths
     p.context.set_offline(True)
