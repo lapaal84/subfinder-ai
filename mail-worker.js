@@ -421,7 +421,7 @@ async function search(data,signal){
   const visit=m=>{
     const hit=reviewMessage(m);
     job.count++;
-    if(hit)postMessage({type:'hit',hit});
+    if(hit){hit.sequence=job.count;postMessage({type:'hit',hit})}
     if(job.count===1||job.count%5===0)progress();
   };
   await adapters[account.provider].scan(account,job,signal,visit,progress);
@@ -429,7 +429,7 @@ async function search(data,signal){
   job=null;
 }
 self.onmessage=async({data})=>{
-  if(data.type==='version'){postMessage({type:'version',version:'0.7'});return}
+  if(data.type==='version'){postMessage({type:'version',version:'0.7.1'});return}
   if(data.type==='permit'){
     if(waiting?.id===data.id)waiting.grant();
     return;

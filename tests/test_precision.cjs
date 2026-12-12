@@ -32,12 +32,12 @@ for(const [name,text,kind] of [
 ])test(name,()=>assert.equal(read(text).kind,kind));
 test('15 märkta säljare hos tio förmedlare',()=>{
   for(const name of 'paypal klarna stripe ccbill segpay apple google adyen fastspring paddle'.split(' ')){
-    const h=read('Subscription confirmed\nProduct: Studio Plus\nMonthly 59 SEK','test@'+name+'.com');
+    const h=read('Subscription confirmed\nProduct: Studio Plus\nMonthly 59 SEK','@'+name+'.com');
     assert.equal(h.service,'Studio Plus');
     assert.equal(h.kind,'Abonnemang');
   }
 });
-test('16 okänd säljare',()=>assert.equal(read('Receipt monthly subscription 90 SEK','x@paypal.com').kind,'Okänd betalning'));
+test('16 okänd säljare',()=>assert.equal(read('Receipt monthly subscription 90 SEK','@paypal.com').kind,'Okänd betalning'));
 const assess=(...hits)=>ui.assess(hits.map(h=>({h,account:'a'})),hits[0].day);
 test('06 månad och veckopris',()=>{
   assert.equal(assess(read('Subscription confirmed. Monthly 129 SEK')).annual,154800);
@@ -70,7 +70,7 @@ test('33 datum, referens, SEK och intervall',()=>{
   assert.ok(items[0].repeated);
 });
 test('34 samma belopp, två handlare och en förmedlare',()=>{
-  const items=['Studio','Salon'].map(name=>({h:read('Merchant: '+name+'\nSubscription confirmed monthly 99 SEK','x@paypal.com')}));
+  const items=['Studio','Salon'].map(name=>({h:read('Merchant: '+name+'\nSubscription confirmed monthly 99 SEK','@paypal.com')}));
   ui.matchAll(items,[{a:9900,t:items[0].h.day,k:'paypal'}],s=>s.toLowerCase());
   assert.ok(items.every(e=>!e.match));
   ui.matchAll(items,[{a:9900,t:items[0].h.day,k:'annan'}],s=>s.toLowerCase());
@@ -102,3 +102,30 @@ test('31 korrekta fält bara från valt konto',()=>{
   assert.equal(items[0].h.fields.Uppsägningsavgift,'45 SEK');
 });
 test('32 inget utkast vid avbetalning',()=>assert.ok(!ui.mayDraft(read('Din prenumeration. Avbetalning 90 kr'))));
+function entry(id,account){
+  return {account,h:read('Subscription confirmed monthly 59 EUR\nSubscription ID: '+id)};
+}
+test('23 markeringar avgränsas per avtal',()=>{
+  const keys=[...ui.groupSubscriptions([entry('SUB-A','a'),entry('SUB-B','a')]).keys()];
+  assert.equal(keys.length,2);
+  assert.notEqual(keys[0],keys[1]);
+});
+test('24 samma avtal i två konton',()=>{
+  const groups=ui.groupSubscriptions([entry('SUB-A','a'),entry('SUB-A','b')]);
+  assert.equal(groups.size,1);
+  assert.equal([...groups.values()][0].entries.length,2);
+});
+test('35 gemensam bankrad och två källor ger bara ett årsbelopp',()=>{
+  const entries=['a','b'].map(account=>({account,h:read('Subscription confirmed monthly 59 SEK\nSubscription ID: SUB-X')}));
+  ui.matchAll(entries,[{a:5900,t:entries[0].h.day,k:'studio'}],s=>s);
+  assert.ok(entries.every(e=>e.match));
+  const rows=[...ui.groupSubscriptions(entries).values()].map(g=>({...ui.assess(g.entries,entries[0].h.day),currency:'SEK'}));
+  const totals=ui.currencyTotals([...rows,{currency:'EUR',annual:3000}]);
+  assert.equal(totals.get('SEK'),70800);
+  assert.equal(totals.get('EUR'),3000);
+});
+test('38 filtrerade erbjudanden har egna granskningsnycklar',()=>{
+  const items=[1,2].map(sequence=>({account:'a',h:{...read('Skaffa premium för 75 kr/mån'),sequence}}));
+  assert.equal(ui.groupSubscriptions(items).size,2);
+  assert.ok(items.every(e=>e.h.blocked&&!e.h.fee));
+});

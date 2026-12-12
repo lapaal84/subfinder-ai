@@ -53,6 +53,7 @@ with sync_playwright() as pw:
   ctx.on('weberror',lambda e:errors.append(str(e.error)))
   p=ctx.new_page()
   p.set_default_timeout(7000)
+  p.add_init_script("Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}})")
   p.goto(url)
   def add(provider,name,address=None):
    global user
@@ -95,6 +96,8 @@ with sync_playwright() as pw:
   spotify.get_by_text('Uppsägningshjälp och kunduppgifter',exact=True).click()
   expect(spotify).to_contain_text('Möjligt registreringsmejl')
   expect(spotify).to_contain_text('Uppsägningstid · 1 månad')
+  spotify.locator('.mail-field').filter(has_text='Kundnummer').first.get_by_text('Kopiera').tap()
+  assert p.evaluate('window.copied')=='C-129'
   spotify.get_by_text('Utkast · one@example.invalid',exact=True).click()
   draft=spotify.locator('textarea')
   assert 'Kundnummer: C-129' in draft.input_value()
@@ -115,6 +118,23 @@ with sync_playwright() as pw:
   for source in ['Inkorg','Kampanjer','Skräppost','Skickat','Papperskorg','Arkiv','Mina kvitton','Rot / Barn / Under','Osäker källa','Prishöjning','Provperiod','Faktura','Förnyelse','Kvitto']:
    assert source in content,source
   for source in ['one@','two@','graph@']:assert source in spotify.text_content()
+  p.get_by_label('Status',exact=True).select_option('Reklam')
+  review=p.locator('.mail-review').first
+  expect(review).to_be_visible()
+  assert not review.locator('textarea').count()
+  review.get_by_text('Återställ som möjlig').tap()
+  restored=cards.filter(has_text='Adobe').first
+  expect(restored).to_contain_text('Okänd kostnad')
+  assert not restored.locator('textarea').count()
+  restored.get_by_text('Återställ status',exact=True).tap()
+  p.get_by_label('Sortera efter',exact=True).select_option('Kostnad')
+  p.select_option('#mail-period','365')
+  p.locator('#mail-all').tap()
+  for a in [first,second]:expect(a).to_contain_text('Klar · 365 dagar',timeout=40000)
+  expect(spotify).to_have_count(1)
+  for width in [320,820,390]:
+   p.set_viewport_size(dict(width=width,height=944))
+   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
   first.get_by_text('Koppla från').click()
   assert 'one@' not in spotify.text_content()
   p.select_option('#mail-period','30')
