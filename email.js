@@ -264,7 +264,7 @@ function startEmail(queue,release){
     const service=entries[0].h.service;
     const box=panel(id+'help','Uppsägningshjälp och kunduppgifter');
     box.append(el('small','Uppgifter ur mejl är inte verifierade. Kontrollera mottagare och avtal på företagets egen webbplats. Kopierad text hamnar i enhetens urklipp.'));
-    const safe=entries.filter(e=>!e.h.risk);
+    const safe=entries.filter(e=>!e.h.risk&&!e.h.blocked);
     const accounts=new Map();
     for(const entry of safe){
       const {account,h}=entry;
@@ -275,6 +275,9 @@ function startEmail(queue,release){
         const options=fields.get(label);
         if(!options.has(value))options.set(value,entry);
       }
+    }
+    for(const entry of safe){
+      for(const field of entry.h.conflicts||[])box.append(el('small','Motstridiga uppgifter · '+field+' · '+source(entry)));
     }
     const original=safe.filter(e=>e.h.registration).reverse();
     for(const e of original){
@@ -298,6 +301,7 @@ function startEmail(queue,release){
     box.append(el('h4','Hitta rätt konto'));
     box.append(el('p','Sök efter tjänstens domän i appen Lösenord eller i Inställningar → Lösenord. Saknas en sparad inloggning, välj Glömt lösenord på företagets egen inloggningssida. Dela aldrig koder här.'));
     if(entries.some(e=>e.h.links))box.append(el('small','Osäkra mejllänkar har blockerats. Endast förvalda webbplatser visas.'));
+    if(service!=='Netflix')box.append(el('small','Ingen kontrollerad direktlänk till uppsägning. Använd kontot eller hjälpsidan.'));
     const destinations=new Set();
     function link(title,href){
       if(!href||destinations.has(href))return;
@@ -311,7 +315,7 @@ function startEmail(queue,release){
       const info=helpSites.get(name);
       if(info){
         box.append(el('p',info[0]));
-        for(const [title,host,path] of info.slice(1))link(title,officialLink(host,path));
+        for(const [title,host,path] of info.slice(1))link((providers.has(name)?'Betalningsförmedlare · ':path==='/cancelplan'?'Direktlänk · ':'Tjänst · ')+title,officialLink(host,path));
       }else if(providers.has(name)){
         const guide=guides.find(([,label])=>label.toLowerCase()===name);
         if(guide&&new URL(guide[2]).protocol==='https:')link('Kontrollera betalningen hos '+guide[1],guide[2]);
@@ -319,7 +323,7 @@ function startEmail(queue,release){
     }
     if(!helpSites.has(service))box.append(el('p','Gå till leverantörens officiella webbplats och öppna Konto → Abonnemang. Kontrollera bindnings- och uppsägningstid. Att stoppa betalningen räcker inte alltid.'));
     box.append(el('p','Spara bekräftelsen och sök igen efter uppsägningen. Kontrollera när tjänsten och debiteringen faktiskt upphör.'));
-    if(safe.length){
+    if(safe.some(e=>mayDraft(e.h))){
       box.append(el('h4','Skapa uppsägningsmejl'),el('small','Välj källkonto. Endast entydiga uppgifter från det kontot fylls i. Granska texten själv. Inget skickas.'));
       const draft=el('textarea','');
       draft.rows=12;draft.hidden=true;draft.spellcheck=false;draft.autocomplete='off';
@@ -329,9 +333,9 @@ function startEmail(queue,release){
       copy.hidden=true;
       if(drafts.has(id)){draft.value=drafts.get(id);draft.hidden=copy.hidden=false;copy.textContent='Kopiera utkast'}
       for(const [account,fields] of accounts){
+        if(!safe.some(e=>e.account===account&&mayDraft(e.h)))continue;
         box.append(button('Utkast · '+account,()=>{
-          const values={};
-          for(const [k,v] of fields)if(v.size===1)values[k]=v.keys().next().value;
+          const values=draftFields(safe,account);
           draft.value=cancellationText(service,values);
           drafts.set(id,draft.value);
           draft.hidden=copy.hidden=false;
@@ -472,6 +476,14 @@ function startEmail(queue,release){
 startEmail.version='0.7';
 // Endast fasta destinationer. Ingen del av en URL hämtas ur ett meddelande.
 const helpSites=new Map([
+  ['TIDAL',['Kontrollera abonnemanget i ditt konto och välj rätt betalningskanal.',
+    ['Konto','account.tidal.com','/'],['Kundtjänst','support.tidal.com','/']]],
+  ['Deezer',['Öppna Hantera abonnemang och kontrollera om en partner tar betalt.',
+    ['Kundtjänst','support.deezer.com','/']]],
+  ['Proton',['Granska plan och lagringsutrymme innan du byter till en kostnadsfri plan.',
+    ['Logga in','account.proton.me','/'],['Hjälp','proton.me','/support']]],
+  ['segpay',['Kontrollera transaktionen och identifiera säljaren innan du kontaktar supporten.',
+    ['Betalningshjälp','cs.segpay.com','/']]],
   ['Viaplay',['Öppna Mitt konto och välj ditt paket. Kontrollera om paketet betalas via en operatör.',
     ['Mitt konto','viaplay.se','/account'],['Kundtjänst','help.viaplay.com','/sv/']]],
   ['Storytel',['Logga in på webbplatsen och öppna kontots abonnemang. Kontrollera vem som står för faktureringen.',
@@ -518,10 +530,11 @@ function officialLink(host,path){
     [...helpSites.values()].some(([, ...links])=>links.some(([,h,p])=>h===host&&p===path))?u.href:null;
 }
 function cancellationText(service,fields){
-  const allowed=['Registrerad e-post','Kundnummer','Prenumerationsnummer','Medlemsnummer','Avtalsnummer','Ordernummer'];
+  const allowed=['Användarnamn','Registrerad e-post','Kundnummer','Prenumerationsnummer','Medlemsnummer','Avtalsnummer','Ordernummer'];
   const values=allowed.filter(k=>fields[k]).map(k=>k+': '+fields[k]);
   return ['Ämne: Uppsägning av '+service,'','Hej,','',
     'Jag säger härmed upp mitt abonnemang på '+service+' till tidigast möjliga slutdatum.',
+    'Stoppa framtida återkommande debiteringar när avtalet upphör.',
     'Bekräfta skriftligen att ni tagit emot uppsägningen samt vilket slutdatum och eventuell slutbetalning som gäller.',
     '',...values,'','Med vänlig hälsning','[Ditt namn]'].join('\n');
 }
@@ -620,4 +633,20 @@ function matchAll(items,bank,normalize){
       Math.abs(Math.abs(row.t-e.match.t)-365/factor)<= (factor===52?1:6)&&
       Math.abs(row.a/e.match.a-1)<0.25);
   }
+}
+function mayDraft(h){
+  return !h.blocked&&!h.risk&&!h.unresolved&&h.proof&&['Abonnemang','Provperiod','Förnyelse'].includes(h.kind);
+}
+function draftFields(entries,account){
+  const values={},conflicts=new Set();
+  for(const e of entries){
+    if(e.account!==account||e.h.risk||e.h.blocked)continue;
+    for(const key of e.h.conflicts||[])conflicts.add(key);
+    for(const [key,value] of Object.entries(e.h.fields)){
+      if(values[key]&&values[key]!==value)conflicts.add(key);
+      if(mayDraft(e.h))values[key]=value;
+    }
+  }
+  for(const key of conflicts)delete values[key];
+  return values;
 }

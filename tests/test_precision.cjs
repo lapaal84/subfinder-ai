@@ -83,3 +83,22 @@ test('37 EUR matchar inte SEK',()=>{
   ui.matchAll(items,[{a:1900,t:h.day,k:'studio'}],s=>s);
   assert.ok(!items[0].match);
 });
+test('25 HTML-kundnummer',()=>assert.equal(read(w.plain('<p>Subscription confirmed</p><table><tr><th>Kund-ID</th><td>TEST-A</td></tr></table>')).fields.Kundnummer,'TEST-A'));
+test('26 ordernummer i kvitto',()=>assert.equal(read(w.plain('<p>Kvitto</p><tr><td>Beställningsnummer:</td><td>TEST-B</td></tr>')).fields.Ordernummer,'TEST-B'));
+test('27 motstridiga uppgifter tas inte med',()=>{
+  const h=read('Subscription confirmed\nKundnummer: TEST-A\nKundnummer: TEST-B');
+  assert.ok(h.conflicts.includes('Kundnummer'));
+  assert.ok(!h.fields.Kundnummer);
+});
+test('28 misstänkt avsändare',()=>assert.ok(read('Spotify subscription confirmed','x@spotify.com.fake.invalid').risk));
+test('29 nätfiske',()=>assert.ok(!ui.mayDraft(read('Verify your account. Subscription confirmed'))));
+test('30 falsk länk',()=>assert.equal(ui.officialLink('www.netflix.com.bad.invalid','/cancelplan'),null));
+test('31 korrekta fält bara från valt konto',()=>{
+  const items=['a','b'].map(account=>({account,h:read('Subscription confirmed\nUsername: test-'+account+'\nFakturanummer: INV-X\nUppsägningsavgift: 45 SEK')}));
+  const text=ui.cancellationText('Studio',ui.draftFields(items,'a'));
+  assert.match(text,/test-a/);
+  assert.match(text,/Stoppa framtida/);
+  assert.doesNotMatch(text,/test-b|INV-X/);
+  assert.equal(items[0].h.fields.Uppsägningsavgift,'45 SEK');
+});
+test('32 inget utkast vid avbetalning',()=>assert.ok(!ui.mayDraft(read('Din prenumeration. Avbetalning 90 kr'))));

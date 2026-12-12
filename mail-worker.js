@@ -89,6 +89,7 @@ async function request(account,url,signal,options={}){
 function plain(html){
   return html.slice(0,200000).split(/<\/?(?:script|style)\b[^<>]{0,2048}>/i)
     .filter((_,i)=>i%2===0).join(' ')
+    .replace(/:?\s*<\/t[hd]>\s*<t[hd]\b[^<>]{0,200}>/gi,': ')
     .replace(/<(?:br\b[^<>]{0,80}|\/(?:div|p|tr|li))>/gi,'\n')
     .replace(/<[^<>]{0,2048}>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&');
 }
@@ -288,9 +289,9 @@ const domainOf=sender=>(sender.match(/@([a-z0-9.-]+)>?\s*$/i)?.[1]||'').toLowerC
 // Positiv lista över fältnamn och värdeformat. Inget fritt textutdrag till huvudfliken.
 const identifiers=[
   ['Användarnamn',/^(?:användarnamn|username|user name|login name)$/i],
-  ['Registrerad e-post',/^(?:registrerad e-post(?:adress)?|e-post(?:adress)?|registered (?:email|e-mail)(?: address)?|account email|email address|email)$/i],
-  ['Kundnummer',/^(?:kund|customer|client)$/i],
-  ['Ordernummer',/^(?:order|beställnings)$/i],
+  ['Registrerad e-post',/^(?:registrerad e-post(?:adress)?|registered (?:email|e-mail)(?: address)?|account email|kontots e-post)$/i],
+  ['Kundnummer',/^(?:kund|customer|client|kunden)$/i],
+  ['Ordernummer',/^(?:order|beställnings|bestell)$/i],
   ['Prenumerationsnummer',/^(?:prenumerations?|abonnemangs?|subscription)$/i],
   ['Medlemsnummer',/^(?:medlems?|member|membership)$/i],
   ['Transaktionsnummer',/^(?:transaktions?|transaction|payment)$/i],
@@ -298,27 +299,36 @@ const identifiers=[
   ['Bindningstid',/^(?:bindningstid|commitment period|minimum term)$/i],
   ['Uppsägningstid',/^(?:uppsägningstid|notice period)$/i],
   ['Kundtjänst',/^(?:kundtjänst|support|customer service|kontakt|contact)(?: email| e-post)?$/i],
+  ['Fakturanummer',/^(?:faktura|invoice|rechnung)$/i],
+  ['Betalningsreferens',/^(?:betalningsreferens|payment reference|ocr|referens)$/i],
+  ['Avtalets slutdatum',/^(?:avtalets slutdatum|slutdatum|contract end date|end date)$/i],
+  ['Nästa förnyelsedatum',/^(?:nästa förnyelsedatum|nästa förnyelse|next renewal date|next billing date)$/i],
+  ['Uppsägningsavgift',/^(?:uppsägningsavgift|cancellation fee|termination fee)$/i],
   ['Telefon',/^(?:telefon(?:nummer)?|tel|phone|support phone)$/i]
 ];
 const sensitive=/\bpassword|lösenord|passcode|engångs(?:kod|lösen)|one.time (?:code|pin|pass)|\b(?:otp|pin|2fa|mfa|token|reset)\b|säkerhetskod|verifieringskod|verification code|security code|återställ|inloggningskod|sign.in code/i;
-function detailsFrom(body){
+function detailsFrom(body,conflicts=[]){
   const values={};
   for(const line of body.slice(0,32000).split(/[\r\n|;]+/).slice(0,500)){
     if(line.length>160||sensitive.test(line))continue;
     const pair=line.match(/^\s*([\p{L} -]{2,44}?)\s*([:#])\s*(.{2,90}?)\s*$/u);
     if(!pair)continue;
-    const label=pair[1].trim();
+    const label=pair[1].trim().replace(/-id$/i,' ID');
     const stem=label.replace(/\s*(?:nummer|nr|number|id|no)$/i,'');
     const field=identifiers.find(([,re])=>re.test(label)||re.test(stem))?.[0];
-    if(!field||values[field])continue;
+    if(!field||conflicts.includes(field))continue;
     const value=pair[3];
     if(field.endsWith('nummer')&&label===stem&&pair[2]!=='#')continue;
     const email=/^[a-z0-9._+-]{1,60}@[a-z0-9.-]{1,60}\.[a-z]{2,20}$/i.test(value);
-    const valid=field.endsWith('tid')?/^(?:ingen|none|\d{1,3}\s*(?:dag(?:ar)?|mån(?:ad(?:er)?)?|veck(?:a|or)|år|days?|weeks?|months?|years?))$/i.test(value):
+    const valid=field.endsWith('datum')?/^\d{4}-\d\d-\d\d$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().startsWith(value):
+      field==='Uppsägningsavgift'?/^\d{1,6}(?:[.,]\d\d)?\s*(?:kr|sek|eur|usd|gbp)$/i.test(value):
+      field.endsWith('tid')?/^(?:ingen|none|\d{1,3}\s*(?:dag(?:ar)?|mån(?:ad(?:er)?)?|veck(?:a|or)|år|days?|weeks?|months?|years?))$/i.test(value):
       field==='Telefon'?/^\+?[\d ()-]{7,24}$/.test(value):
       field==='Kundtjänst'||field==='Registrerad e-post'?email:
       field==='Användarnamn'&&email||/^[\p{L}\d][\p{L}\d._-]{1,39}$/u.test(value);
-    if(valid)values[field]=value;
+    if(!valid)continue;
+    if(values[field]&&values[field]!==value){delete values[field];conflicts.push(field)}
+    else values[field]=value;
   }
   return values;
 }
@@ -486,7 +496,10 @@ function reviewMessage(m){
     h.unresolved=!merchant&&!own&&!named;
   }else if(merchant&&!h.aligned)h.service=merchant;
   const recurring=/abonnemang|prenumeration|medlemskap|subscription|membership|recurring|förnyats|betalningsplan för premium/i.test(clean);
-  const fields=h.risk?{}:detailsFrom(clean);
+  h.conflicts=[];
+  const fields=h.risk?{}:detailsFrom(clean,h.conflicts);
+  if(fields['Nästa förnyelsedatum'])h.next=fields['Nästa förnyelsedatum'];
+  if(merchant&&!h.risk)fields['Tjänsteleverantör']=merchant;
   const contract=fields.Prenumerationsnummer||fields.Avtalsnummer;
   const paid=/debiterat|dragits|charged|payment received|betalning mottagen|du har betalat|paid\b|förnyats|renewed|kvitto|receipt/i.test(clean);
   const upcoming=/förnyas|nästa debitering|renews|next billing|next renewal/i.test(clean);
@@ -511,7 +524,7 @@ function reviewMessage(m){
   if(h.risk)[kind,reason]=['Otillräckligt','Osäker källa'];
   const blocked=excluded.includes(kind);
   Object.assign(h,{kind,reason:reason+(ctx.category?' · Gmail Kampanjer':''),blocked,proof,paid,recurring,
-    fields:blocked?{}:fields,detected:h.detected.length?h.detected:[kind]});
+    fields:blocked&&!['Faktura','Okänd betalning'].includes(kind)?{}:fields,detected:h.detected.length?h.detected:[kind]});
   h.fee=pricing(ctx,h);
   h.cents=h.fee?.cents||0;
   if(blocked)Object.assign(h,{period:0,next:''});
