@@ -130,6 +130,10 @@ with sync_playwright() as pw:
   p.get_by_label('Sortera efter',exact=True).select_option('Kostnad')
   p.select_option('#mail-period','365')
   p.locator('#mail-all').tap()
+  p.locator('dialog').get_by_text('Avbryt').tap()
+  expect(spotify).to_have_count(1)
+  p.locator('#mail-all').tap()
+  p.locator('dialog').get_by_text('Sök efter nya mejl',exact=True).tap()
   for a in [first,second]:expect(a).to_contain_text('Klar · 365 dagar',timeout=40000)
   expect(spotify).to_have_count(1)
   for width in [320,820,390]:
@@ -156,7 +160,7 @@ with sync_playwright() as pw:
   paused=add('gmail','resume')
   paused.get_by_text('Sök',exact=True).click()
   expect(paused).to_contain_text('1 mejl lästa av cirka 2')
-  p.wait_for_timeout(1000)  # Låt köintervallet på 750 ms löpa ut för att testa pågående hämtning.
+  p.wait_for_timeout(1000)  # Låt köintervallet på 640 ms löpa ut för att testa pågående hämtning.
   paused.get_by_text('Avbryt').click()
   expect(paused).to_contain_text('ofullständig')
   assert 'resume@' in spotify.text_content()
@@ -251,6 +255,28 @@ with sync_playwright() as pw:
   expect(card).to_have_count(1)
   p.locator('#clear').tap()
   expect(card).to_have_count(0)
+  assert not errors,errors
+  # Kontospecifik återanslutning efter utgången åtkomst.
+  p.select_option('#mail-mode','full')
+  renew=add('gmail','renew')
+  renew.get_by_text('Sök',exact=True).tap()
+  expect(renew).to_contain_text('Åtkomsten har gått ut')
+  assert renew.locator('progress').evaluate('m=>m.position<1')
+  for user in ['wrong','reauth']:
+   with ctx.expect_page() as popup:
+    renew.get_by_text('Återanslut och fortsätt').tap()
+   popup.value.locator('#login').tap()
+   if user=='wrong':
+    expect(p.locator('#mail-note')).to_contain_text('Fel Gmail-konto')
+    assert 'wrong@' not in p.text_content('#mail-results')
+    expect(renew).to_contain_text('Åtkomsten har gått ut')
+  expect(renew).to_contain_text('2 mejl lästa · Grundlig · Komplett')
+  expect(renew).to_contain_text('Återanvända 0')
+  assert renew.locator('progress').evaluate('m=>m.position===1')
+  renew.get_by_text('Ny sökning').tap()
+  p.locator('dialog').get_by_text('Avbryt').tap()
+  expect(renew).to_contain_text('Komplett')
+  p.locator('#clear').tap()
   assert not errors,errors
   print(engine.name,'simulerad OAuth och e-post OK',flush=True)
   browser.close()

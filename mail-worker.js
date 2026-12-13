@@ -82,7 +82,7 @@ async function request(account,url,signal,options={}){
       release.delay=policy.delay;
       release.project=account.provider==='gmail'&&policy.project;
       const until=Date.now()+policy.delay;
-      postMessage({type:'backoff',until});
+      postMessage({type:'backoff',until,limited:policy.limited,...stats()});
       if(attempt>=5||policy.delay>120000)fail(policy.limited?'quota':'api');
       // Nästa försök går sist i kön. Andra konton slipper vänta på detta konto.
     }catch(error){
@@ -181,7 +181,9 @@ async function gmail(a,job,signal,visit,progress){
       checkCursor(job,job.url);
       const page=await request(a,job.url,signal);
       job.urls.add(job.url);
-      job.page=(page.messages||[]).map(x=>x.id);
+      job.page=[...new Set((page.messages||[]).map(x=>x.id))].filter(id=>!job.seen.has(id));
+      job.found=job.seen.size+job.page.length;
+      job.exact=!page.nextPageToken;
       job.offset=0;
       job.next=page.nextPageToken;
       if(job.urls.size===1)job.estimate=page.resultSizeEstimate;
@@ -496,7 +498,8 @@ async function connect(data,signal){
 }
 let job;
 function stats(){
-  return job?{count:job.count,reused:job.reused,estimate:job.estimate,skipped:job.skipped}:{};
+  return job?{count:job.count,reused:job.reused,estimate:job.estimate,skipped:job.skipped,
+    found:job.found,exact:job.exact,wait:job.wait,network:job.network}:{};
 }
 async function search(data,signal){
   if(data.type==='search'){
@@ -512,7 +515,7 @@ async function search(data,signal){
     }
     job.count++;
     if(hit){hit.sequence=job.count;postMessage({type:'hit',hit})}
-    if(job.count===1||job.count%5===0)progress();
+    if(job.count===1||job.count%20===0||Date.now()-(job.progressAt||0)>=4500){job.progressAt=Date.now();progress()}
   };
   await adapters[account.provider].scan(account,job,signal,visit,progress);
   postMessage({type:'done',...stats()});

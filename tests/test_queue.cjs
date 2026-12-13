@@ -268,3 +268,20 @@ test('401 lämnar tokenfri kontrollpunkt även när svaren byter ordning',async(
   assert.ok(result.cache.summaries.has('b'));
   assert.ok(!JSON.stringify(result).includes('token'));
 });
+test('Överlappande period, ny listning och explicit omstart',async()=>{
+  let reads=0;
+  const sim=simulate('gmail',async u=>{
+    if(u.pathname.endsWith('/labels'))return ok({labels:[]});
+    if(u.pathname.endsWith('/messages'))return ok({messages:[{id:'a'},{id:'a'}],resultSizeEstimate:50});
+    reads++;
+    return ok({internalDate:Date.now()-400*86400000,payload:{headers:[{name:'Subject',value:'Receipt'}]}});
+  });
+  const start={type:'search',mode:'full',from:0};
+  await sim.send(start);
+  assert.equal(sim.events.at(-1).found,1);
+  assert.ok(sim.events.at(-1).exact);
+  await sim.send({...start,from:Date.now()-30*86400000});
+  assert.equal(sim.events.at(-1).count,0);
+  await sim.send({...start,force:true});
+  assert.equal(reads,2);
+});

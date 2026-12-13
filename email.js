@@ -134,29 +134,50 @@ function startEmail(queue,release){
     for(const a of ready)start(a,false,targets);
     byId('mail-accounts').scrollIntoView({block:'center'});
   }
-  function start(a,resume=false,targets=null){
+  function choose(list){
+    const available=list.filter(a=>a.ready&&!a.busy);
+    if(!available.length)return;
+    if(available.every(a=>!a.period)){
+      for(const a of available)start(a);
+      return;
+    }
+    const dialog=el('dialog','');
+    const close=()=>{dialog.close();dialog.remove()};
+    function action(label,fn){
+      dialog.append(button(label,()=>{close();for(const a of available)if(accounts.has(a))fn(a)}));
+    }
+    dialog.append(el('h3','Tidigare sökning finns'),
+      el('p','Fortsätt för att behålla pågående sökposition. En ny körning ersätter positionen direkt och resultaten först när den är komplett. Djupsökningens extra träffar kan då försvinna.'),
+      el('p','Sök efter nya mejl listar om valt urval och återanvänder fullständiga analyser i Gmail. Omstart hämtar allt i valt läge igen.'));
+    if(available.some(a=>!a.resume.hidden))action('Fortsätt tidigare sökning',a=>{if(!a.resume.hidden)start(a,true)});
+    action('Sök efter nya mejl',a=>start(a));
+    action('Starta om hela sökningen',a=>start(a,false,null,true));
+    dialog.append(button('Avbryt',close));
+    dialog.oncancel=()=>dialog.remove();
+    document.body.append(dialog);dialog.showModal();
+  }
+  function start(a,resume=false,targets=null,force=false){
     if(a.busy||!a.ready)return;
     const days=Number(targets?depth:byId('mail-period').value);
     const from=days?Date.now()-days*86400000:0;
     const mode=targets?'deep':byId('mail-mode').value;
     if(!resume){
       a.targets=targets;
-      if(!targets){
-        choices.clear();expanded.clear();resetFilters();
-        drafts.clear();a.hits.clear();
-      }
+      a.incoming=targets?null:new Map();
+      a.elapsed=0;a.reused=0;a.found=0;a.exact=false;a.metrics=null;
+      a.until=undefined;a.pauseUntil=0;
       a.count=0;a.estimate=0;a.skipped=0;
       a.period=targets?(days?days+' dagar':'All historik'):byId('mail-period').selectedOptions[0].textContent;
       a.mode=targets?'Djupsökning':mode==='fast'?'Snabb':'Grundlig';
     }
     a.selection=resume?a.selection:days+':'+mode;
-    a.busy=true;a.partial=true;
+    a.started=Date.now();a.busy=true;a.partial=true;
     a.run.disabled=true;
     a.resume.hidden=true;
     a.stop.hidden=false;
     a.show('Söker …');
     renderMail();
-    a.worker.postMessage(resume?{type:'resume'}:{type:'search',from,mode,parallel:a.provider==='gmail'?2:1,providers:targets?.map(c=>descriptor(c.last.n).provider)});
+    a.worker.postMessage(resume?{type:'resume'}:{type:'search',from,mode,force,parallel:a.provider==='gmail'?2:1,providers:targets?.map(c=>descriptor(c.last.n).provider)});
   }
   function connect(provider,grant,expected){
     let worker;
@@ -168,7 +189,7 @@ function startEmail(queue,release){
     meter.hidden=true;
     row.className='mail-account';
     progress.setAttribute('role','status');
-    const run=button('Sök',()=>start(a));
+    const run=button('Sök',()=>choose([a]));
     const resume=button('Återuppta',()=>start(a,true));
     const stop=button('Avbryt',()=>{worker.postMessage({type:'cancel'});a.show('Avbryter …')});
     const reconnect=button('Återanslut och fortsätt',()=>authorize(provider,a));
@@ -177,7 +198,24 @@ function startEmail(queue,release){
     run.disabled=true;stop.hidden=resume.hidden=true;
     disconnect.className=stop.className='secondary';
     const a={worker,provider,run,stop,row,progress,resume,hits:new Map(),count:0};
+    const detail=el('small','');
+    a.tick=()=>{
+      if(!a.period)return;
+      const seconds=Math.max(0,((a.elapsed||0)+(a.busy?Date.now()-a.started:0))/1000);
+      const total=a.exact?a.found:Math.max(a.found||0,a.estimate||0);
+      const remaining=Math.max(0,total-a.count-(a.skipped||0));
+      const rate=seconds>0?a.count/seconds:0;
+      const fields=['Hittade '+(a.found??'–')+(a.exact?'':' hittills'),
+        'Nyanalyserade '+(a.count-(a.reused||0)),'Återanvända '+(a.reused||0),
+        'Återstår '+(a.exact?remaining:a.estimate>a.count?'cirka '+remaining:'okänt'),
+        'Aktiv körning '+Math.floor(seconds)+' s',rate.toFixed(2).replace('.',',')+' mejl/s'];
+      if(a.busy&&remaining&&rate&&a.count>=5&&Date.now()>(a.pauseUntil||0))fields.push('Cirka '+Math.ceil(remaining/rate/60)+' min kvar');
+      if(a.metrics)fields.push('Summerad kötid '+Math.round(a.metrics.wait/1000)+' s, API '+Math.round(a.metrics.network/1000)+' s (anrop kan överlappa)');
+      if(a.busy&&!navigator.onLine)fields.push('Nätet saknas. Återuppta vid behov när du är online.');
+      detail.textContent=fields.join(' · ');
+    };
     a.show=message=>{
+      a.tick();
       const estimated=a.estimate>a.count&&a.partial?' av cirka '+a.estimate:'';
       const stats=a.period?a.period+' · '+a.count+' mejl lästa'+estimated+' · '+a.mode+
         (a.skipped?' · '+a.skipped+' delar hoppades över':''):'';
@@ -189,7 +227,7 @@ function startEmail(queue,release){
       }else meter.removeAttribute('value');
     };
     accounts.add(a);
-    row.append(name,progress,meter,run,resume,stop,reconnect,disconnect);
+    row.append(name,progress,meter,detail,run,resume,stop,reconnect,disconnect);
     byId('mail-accounts').append(row);
     note.textContent='';
     function update({data}){
@@ -220,11 +258,12 @@ function startEmail(queue,release){
           }
           queue.transfer(previous,a);
           remove(previous,true);
-          if(expected&&!resume.hidden){start(a,true);return}
+          if(expected&&!resume.hidden){expected=null;start(a,true);return}
+          expected=null;
         }
         renderMail();
         run.textContent=a.period?'Ny sökning':'Sök';
-        a.show(resume.hidden?'Anslutet':'Ofullständig – återuppta samma sökning');
+        a.show(resume.hidden?'Ansluten':'Ofullständig – återuppta samma sökning');
         return;
       }
       if(type==='deleted'){
@@ -234,22 +273,27 @@ function startEmail(queue,release){
       if(type==='hit'){
         if(a.targets&&!a.targets.some(c=>(!c.manual?.account||c.manual.account===a.name)&&related(c,hit)))return;
         const id=hit.gmailId||JSON.stringify([hit.sequence,hit.kind,hit.service,hit.time,hit.cents,hit.event,hit.domain,hit.folder,hit.risk,hit.fields,hit.detected,hit.next,hit.period]);
-        if(!a.hits.has(id)||a.hits.get(id).time<hit.time)a.hits.set(id,hit);
+        a.incoming?.set(id,hit);
+        a.hits.set(id,hit);
         refreshSoon();
         return;
       }
-      if(count!==undefined)Object.assign(a,{count,skipped,estimate:data.estimate});
+      if(count!==undefined)Object.assign(a,{count,skipped,estimate:data.exact?data.found:data.estimate,reused:data.reused,found:data.found,exact:data.exact,
+        metrics:{wait:data.wait,network:data.network}});
       if(type==='backoff'){
         a.until=new Date(data.until).toLocaleTimeString('sv-SE');
-        a.show('Väntar på API · tidigast '+a.until);return;
+        a.pauseUntil=data.until;
+        a.show((data.limited?'Kvotpaus':'API-paus')+' · tidigast '+a.until);return;
       }
-      if(type==='progress'){a.show('Söker …');return}
+      if(type==='progress'){if(Date.now()>=(a.pauseUntil||0))a.show('Söker …');return}
       if(type==='expired'||!a.ready){
         worker.terminate();a.ready=false;
         queue.release(a);
         a.checkpoint=data.checkpoint;a.cache=data.cache;
         reconnect.hidden=provider!=='gmail'||!a.name;
       }
+      if(a.busy)a.elapsed=(a.elapsed||0)+Date.now()-a.started;
+      if(type==='done'&&!skipped&&a.incoming){a.hits=a.incoming;a.incoming=null}
       a.busy=false;run.disabled=!a.ready;stop.hidden=true;
       if(type!=='expired'||a.checkpoint)a.partial=type!=='done'||!!skipped;
       resume.hidden=!a.ready||type==='done';
@@ -466,7 +510,10 @@ function startEmail(queue,release){
       ['Unika abonnemangskort',count('Aktivt')+count('Sannolikt')+counted.length],
       ['Samordnade kort',rows.filter(r=>r.group.bank).length],
       ['Separata bankserier',unmatched.length],
-      ['Gmail-konton',[...accounts].filter(a=>a.provider==='gmail'&&a.ready).length],
+      ['Anslutna Gmail-konton',[...accounts].filter(a=>a.provider==='gmail'&&a.ready).length],
+      ['Gmail med analys',[...accounts].filter(a=>a.provider==='gmail'&&a.period).length],
+      ['Pågående sökningar',[...accounts].filter(a=>a.busy).length],
+      ['Klara sökningar',[...accounts].filter(a=>a.period&&!a.partial&&!a.busy).length],
       ['Lästa mejl',[...accounts].reduce((n,a)=>n+(a.count||0),0)],
       ['Aktiva och sannolika i mejl',count('Aktivt')+count('Sannolikt')],
       ['Möjliga',count('Möjligt')],['Avslutade',count('Avslutat')],['Provperioder',count('Provperiod')],
@@ -865,6 +912,7 @@ function startEmail(queue,release){
   }
   window.addEventListener('bank-analysis',e=>{if(!e.detail.series.length)resetBank();bank=e.detail.transactions;bankIndex=indexBank(bank);series=e.detail.series;renderMail()});
   function clear(){
+    document.querySelectorAll('dialog').forEach(d=>d.remove());
     choices.clear();expanded.clear();resetFilters();drafts.clear();
     for(const m of edits.values())m.account='';
     for(const close of pending)close();
@@ -876,13 +924,8 @@ function startEmail(queue,release){
   }
   byId('mail-gmail').onclick=()=>authorize('gmail');
   byId('mail-ms').onclick=()=>authorize('ms');
-  byId('mail-all').onclick=()=>{
-    const selection=byId('mail-period').value+':'+byId('mail-mode').value;
-    for(const a of accounts){
-      if(!a.partial&&a.selection===selection)continue;
-      start(a,!a.resume.hidden);
-    }
-  };
+  byId('mail-all').onclick=()=>choose([...accounts]);
+  setInterval(()=>{if(!document.hidden)for(const a of accounts)if(a.busy)a.tick()},1000);
   byId('mail-clear').onclick=clear;
   byId('clear').addEventListener('click',clear);
   window.addEventListener('pagehide',clear);

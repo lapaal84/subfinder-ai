@@ -62,3 +62,4 @@ Bas 587813f, PR #9 sammanfogad. [iPad-provet](TESTRESULTAT.md) gav uppskattnings
 - 3. Återbruk per konto, ändringskontroll, snabbare avkodning och lokalt bankindex. Node och projektkontroll godkända.
 - 4. Glesare automatiska uppdateringar och högst 25 synliga e-postkort per sida. Node och projektkontroll godkända.
 - 5. Kontospecifik återanslutning med bevarade träffar, cache och sökposition. Node och projektkontroll godkända.
+- 6. Omstartsbekräftelse, fortsatt visning av tidigare träffar och sökstatistik. Node och projektkontroll godkända.
