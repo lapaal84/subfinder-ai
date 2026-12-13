@@ -1,4 +1,4 @@
-<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102e49"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-JwAA5tcTrjMhJxVQAAdPMAgL6CEIFVc1Q2yeUVX0iK4='; style-src 'sha256-DKj4O9u1NuQ3uY+rJ6d1MxsoSSncBNvdqLywymzRbNA='; worker-src 'self'; manifest-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102e49"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-JwAA5tcTrjMhJxVQAAdPMAgL6CEIFVc1Q2yeUVX0iK4='; style-src 'sha256-nCgnpsAK26MHHEzOYc0Hrnpfa/aT0LuxJ6sbVxYmDwU='; worker-src 'self'; manifest-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./touch.png">
@@ -114,25 +114,18 @@ article details{margin:0}
 .mail-card .money{font-weight:700;font-variant-numeric:tabular-nums}
 .bank-proof span{display:block;margin:3px 0}
 @media(max-width:480px){.mail-card .mail-tools button{flex:1 1 98px}.mail-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.hunter-card{margin:.65rem 0;padding:.85rem;border:1px solid #87a7b566;border-left:4px solid #287786;border-radius:12px}
+.hunter-card small,.hunter-card a,#mail-results details>a{display:block;margin:.4rem 0;overflow-wrap:anywhere}
+.hunter-card p{margin:.35rem 0;font-variant-numeric:tabular-nums}
+.hunter-card input:not([type=checkbox]),.hunter-card textarea,.hunter-card select{width:100%;min-width:0;font:inherit}
+#mail-results summary{cursor:pointer;padding:.65rem 0;font-weight:650}
+#mail-results button{white-space:normal;max-width:100%;overflow-wrap:anywhere}
 </style>
 <main>
 <header><img src="./icon-192.png" alt="" width="62" height="62"><div><h1>SubFinder AI</h1><small>0.7.3 · Lokal analys på din enhet</small></div></header>
 <section><h2>1. Importera kontoutdrag</h2><p>Välj ett kontoutdrag i SEK (XLSX, CSV eller ZIP med ett utdrag, högst 8 MB), helst 12–24 månader. Informationen bearbetas i webbläsaren och skickas inte till någon server.</p><input type="file" id="file" accept=".csv,.txt,.xlsx,.zip,text/csv,text/plain,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><label class="pick" for="file">＋ Välj kontoutdrag från Filer</label><div class="actions"><button id="demo" class="secondary">Testa med exempeldata</button><button id="clear" class="secondary">Rensa allt</button></div><p id="status" role="status"></p><div id="mapping" hidden><label>Datum <select id="date"></select></label><label>Transaktionstext <select id="name"></select></label><label>Belopp <select id="amount"></select></label><label>Utgifter <select id="sign"><option value="negative">Negativa belopp</option><option value="positive">Positiva belopp</option></select></label><button id="scan">Analysera</button><p role="status" id="scan-feedback"></p><a id="to-common" href="#mail-results" hidden>Visa gemensam översikt ↓</a></div></section>
 <section>
-<h2>2. Bankanalys · jämförelse</h2>
-<div class="stats" aria-live="polite">
- <div class="stat">Totalt per månad<strong id="monthly">0 kr</strong></div>
- <div class="stat">Totalt per år<strong id="yearly">0 kr</strong></div>
- <div class="stat">Möjlig besparing per år<strong id="saving">0 kr</strong></div>
- <div class="stat">Medräknade<strong id="count">0</strong></div>
-</div>
-<p class="muted">Summan bygger på senaste beloppet för varje medräknad serie. Markera Möjlig besparing för att se vad du skulle spara på ett år om du säger upp tjänsten.</p>
-<p class="muted">Prognosen gäller nästa period efter senaste betalningen i utdraget. Dina val gäller bara den här analysen. Ny analys, rensning eller omladdning nollställer dem. Att välja Avslutat säger inte upp ett avtal.</p>
-<details id="hiddenList" tabindex="-1" hidden></details>
-<div id="results">Importera ett kontoutdrag för att börja.</div>
-</section>
-<section>
-<h2>3. Email Hunter</h2>
+<h2>2. Email Hunter och Payment Hunter</h2>
 <p>Hitta abonnemang och få hjälp att säga upp dem. Inget skickas eller avslutas automatiskt. Valfritt och endast med läsbehörighet. Kräver internet och registrerade OAuth-klienter.</p>
 <details><summary>Vad läses och sparas?</summary>
 <p>Vi hämtar meddelanden från hela den tillgängliga brevlådan, även arkiv, skräppost, papperskorg, skickat, kampanjer och egna mappar. Analysen sker på enheten. Inga bilagor öppnas. Stora sökningar kan ta lång tid.</p>
@@ -169,8 +162,21 @@ article details{margin:0}
 <div id="mail-accounts"></div>
 <button class="secondary" id="mail-all">Sök eller fortsätt i alla konton</button>
 <button class="secondary" id="mail-clear">Rensa e-post</button>
-<p class="muted">Träffar grupperas efter tjänst och tillgängliga avtalsnummer eller registrerade adresser. Bankanalysen ovan kan jämföras med den gemensamma översikten nedan. Status är en uppskattning. Kontrollera avsändare och avtal själv.</p>
+<p class="muted">Träffar grupperas efter tjänst och tillgängliga avtalsnummer eller registrerade adresser. Bankanalysen nedan kan jämföras med den gemensamma översikten nedan. Status är en uppskattning. Kontrollera avsändare och avtal själv.</p>
 <p id="sync-feedback" role="status"></p><div id="mail-results" tabindex="-1"></div>
+</section>
+<section>
+<h2>3. Bankanalys · jämförelse</h2>
+<div class="stats" aria-live="polite">
+ <div class="stat">Totalt per månad<strong id="monthly">0 kr</strong></div>
+ <div class="stat">Totalt per år<strong id="yearly">0 kr</strong></div>
+ <div class="stat">Möjlig besparing per år<strong id="saving">0 kr</strong></div>
+ <div class="stat">Medräknade<strong id="count">0</strong></div>
+</div>
+<p class="muted">Summan bygger på senaste beloppet för varje medräknad serie. Markera Möjlig besparing för att se vad du skulle spara på ett år om du säger upp tjänsten.</p>
+<p class="muted">Prognosen gäller nästa period efter senaste betalningen i utdraget. Dina val gäller bara den här analysen. Ny analys, rensning eller omladdning nollställer dem. Att välja Avslutat säger inte upp ett avtal.</p>
+<details id="hiddenList" tabindex="-1" hidden></details>
+<div id="results">Importera ett kontoutdrag för att börja.</div>
 </section>
 <section>
 <h2>På iPhone och iPad</h2>
@@ -700,5 +706,5 @@ if('serviceWorker' in navigator&&window.isSecureContext&&location.protocol!=='fi
 }
 </script>
 <script defer src="./mail-queue.js?v=0.7.3" integrity="sha256-XqzO7+KnuAUY80RNCowVqwxXbkb+20AOY+79b0fUZTI="></script>
-<script defer src="./email.js?v=0.7.3" integrity="sha256-cn4jg8hVbH78lr2teRBKRVt52BeRe/8dk/ItcE/59cM="></script>
+<script defer src="./email.js?v=0.7.3" integrity="sha256-XZnfv1up7OE5zi9TxPuWKSK1jP+wV2Io6/3Tmevpg3g="></script>
 </html>
