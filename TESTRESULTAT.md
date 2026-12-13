@@ -135,3 +135,9 @@ Fysisk iPad och iPhone, verklig Gmail, inloggad batch, iOS-minnestryck, faktisk 
 ## 0.7.4 · användarrapporterad Google Cloud-kontroll
 
 Tidigare och ny projektkvot var båda 1 200 000 enheter/minut. Tidigare användarkvot 15 000, ny 6 000 per minut. Formuläret för den nya gränsen tillät högst 6 000. Ingen ändring genomfördes och ingen fakturering aktiverades. Godkänt som observation av visade gränser. Faktiskt tillämpat kvotsystem är fortfarande okänt. Behåll 0.7.4:s försiktiga takt.
+
+## 0.7.5 · 2026-12-13
+
+- Linux, Node 24. Förväntat bibehållna 139 fall och sju nya skyddsfall. 146 godkända. Under utveckling rättades ordningen på rapporterade borttagningar och mätverktygets behandling av återförsök och virtuell tid.
+- Playwright Chromium 156 och WebKit 26.5, syntetiska konton. Efter stängd flik förväntades 6 000 återanvända och 50 nyanalyserade mejl. Båda visade rätt antal och 6 050 sparade. Krypterad återställning, automatlås, separat bankval, flera flikar och säkert avbrott vid simulerat databasfel godkända.
+- Import, e-post, offline, startfel, åtta uppgraderingar, dokumentlänkar och integritetsskydd godkända enligt [granskningen](GRANSKNING-0.7.5.md). [Mätningar](PRESTANDA-0.7.5.md) skiljer lokal tid från simulerad transport. Inga fysiska enhetsprov eller riktiga Gmail-anrop genomförda för denna version.

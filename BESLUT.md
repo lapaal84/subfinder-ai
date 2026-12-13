@@ -30,3 +30,9 @@ Alternativ anges där de framgår av kraven. Historiska diskussioner utöver und
 - Individuella anrop. Batch ger samma kvotkostnad och mer komplicerad avbrottshantering. Förhandskontroll av samtliga rubriker kostar extra vid fullständig analys. Ompröva bara vid belagd vinst och separat CORS-, fel- och minnesprov.
 - Fullständiga sammanfattningar inom kontoarbetarens livstid, återställda vid samma verifierade profil. Lista om ID:n och kontrollera ändringar med history.list. Bevarar alla lägen utan nya behörigheter. Vid hög minnesbelastning utvärdera begränsad cache före beständig lagring.
 - Manuell OAuth genom användartryck. Visa tidigare resultat tills ny körning är komplett. Ingen permanent token eller tyst omstart. Ompröva först vid annan godkänd integritetsmodell. Se [underlaget](PRESTANDA-0.7.4.md).
+
+## 0.7.5 · Smart Memory
+
+- Separat godkännande i uppdraget för frivilligt krypterat analysminne. Sessionsläge är standard. Separat val för härledda bankserier minskar exponeringen. Klarlägg Google-villkor före publicering och vid ändrad lagring.
+- Web Crypto och IndexedDB, revisionskontroll och krypterat manifest. Alternativet att skriva ett enda stort objekt vid varje uppdatering ger onödigt arbete. Ompröva delstorlek och minnesåtgång efter fysisk mätning.
+- Ny inventering av ID:n efter omstart återanvänder analyser och undviker beständiga sidtoken. Tom historik efter 404 kräver ny hämtning. Vid ändrade regler krävs uttrycklig kompatibilitetsbedömning. Se [format och gränser](SMART-MEMORY.md).

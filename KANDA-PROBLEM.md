@@ -35,3 +35,10 @@
 - P1, öppet. Lång sökning kan kräva flera återanslutningar. 6 000 nya fullsvar ryms inte på 15 minuter med ett eller två konton under standardkvoten. Exakt kvot för aktuellt projekt och orsaker till verklig total tid ej verifierade. [Mätningar](PRESTANDA-0.7.4.md).
 - P1, öppet. Tillfälliga minnestoppar i Node ökade vid 50 000 mejl. På iOS kan bakgrundspaus, minnestryck eller omladdning förstöra sessionsdata. Ingen beständig återställning.
 - P2, öppet. En ny fråga listar om urvalet. Ändringar som inträffar under pågående sökning kan kräva ny körning. Historik 404 ger kall omläsning. [Återbruk och felvägar](tests/test_queue.cjs).
+
+## 0.7.5 · Smart Memory
+
+- P0 före publicering. Verifiera Google-regler för härledda ID:n, lokal lagringstid och export samt offentlig integritetsinformation. Ingen bekräftad dispens. Se [säkerhetsgränser](SMART-MEMORY.md).
+- P1. iOS kan pausa arbete och radera lagring. Verifiera i Safari, privat läge och hemskärmsläge. Testa låg lagring, lås, stängning och återställning med Filer. Simulerad kvotbrist och avbrott i tests/smart_browser.py.
+- P1. Stora positiva datamängder kan ge höga minnestoppar vid inläsning och export. Ingen delvis import. Behåll kopior under 128 MiB. Förlorad fras kan inte återställas.
+- P2. Oförändrade ID:n listas igen. Markörfel 404 medför ny genomgång. tests/test_queue.cjs skyddar mot återbruk av ändrade mejl. Utan sparade bankserier krävs nytt urval vid riktad sökning. Normaliserade serier kan ge annan matchning än originalutdraget. Manuell klassificering av e-post återställs gemensamt vid kontoradering.

@@ -2,7 +2,7 @@
 
 ## Ursprung och nuläge
 
-Från lokal granskning av återkommande bankbetalningar till kombinerad sökning efter glömda abonnemang och hjälp att säga upp dem. Verifierbar historik börjar med 0.3.1 i index.html. Se [versioner, rapporter och PR](CHANGELOG.md). Main 0.7.3 har provats på fysisk iPad enligt [anonymiserade resultat](TESTRESULTAT.md). 0.7.4 utvecklas på codex/performance-0.7.4. Följ [överlämningen](OVERLAMNING.md) och [planen](ROADMAP.md).
+Från lokal granskning av återkommande bankbetalningar till kombinerad sökning efter glömda abonnemang och hjälp att säga upp dem. Verifierbar historik börjar med 0.3.1 i index.html. Se [versioner, rapporter och PR](CHANGELOG.md). Version 0.7.3 har provats på fysisk iPad enligt [anonymiserade resultat](TESTRESULTAT.md). Main är 0.7.4. Smart Memory utvecklas på codex/smart-memory-0.7.5. Följ [överlämningen](OVERLAMNING.md) och [planen](ROADMAP.md).
 
 ## Karta för riktad läsning
 
@@ -65,7 +65,7 @@ Bas 587813f, PR #9 sammanfogad. [iPad-provet](TESTRESULTAT.md) gav uppskattnings
 - 6. Omstartsbekräftelse, fortsatt visning av tidigare träffar och sökstatistik. Node och projektkontroll godkända.
 - 7. 139 Node-tester och webbläsarprov godkända, mätvärden och minnesrisk dokumenterade. Node och projektkontroll godkända.
 - 8. [Granskning](GRANSKNING-0.7.4.md), [prestanda](PRESTANDA-0.7.4.md), [testlogg](TESTRESULTAT.md) och [överlämning](OVERLAMNING.md). För fortsatt arbete läs createMailQueue i mail-queue.js, changes och gmail i mail-worker.js samt choose, start, connect och refreshSoon i email.js. Testdata och körsätt i prestandarapporten.
-- [PR #10](https://github.com/lapaal84/subfinder-ai/pull/10) öppnad för granskning mot 0.7.3. Avvakta godkännande.
+- [PR #10](https://github.com/lapaal84/subfinder-ai/pull/10) sammanfogad i 9010f77.
 
 ## 0.7.5 · Smart Memory
 
@@ -76,3 +76,5 @@ Bas 9010f77. [Kvotkontroll](TESTRESULTAT.md) visar 15 000 respektive 6 000 per a
 - 3. Infört frivillig sparning, återställning, lås och krypterad kopia. Node och projektkontroll godkända.
 - 4. Mätt fyra storlekar och provat sparning, synk och återställning i Chromium och WebKit. Node och projektkontroll godkända.
 - 5. Skärpt fälturval och kontrollerat databasavbrott, kvotfel, flikar, bankval och automatlås. Node och projektkontroll godkända.
+- [memory.js](memory.js) hanterar krypto och lagring. Läs [specifikationen](SMART-MEMORY.md) innan ändringar. I email.js finns setupMemory, state, flush och resumeStored. I mail-worker.js finns changes och gmail. Se [granskningen](GRANSKNING-0.7.5.md) och [mätningarna](PRESTANDA-0.7.5.md). Före publicering måste Google-villkor, lagring och export klarläggas.
+- 6. Verifierat stängd flik, 6 000 plus 50, säkerhet och dokumentation. Node och projektkontroll godkända.

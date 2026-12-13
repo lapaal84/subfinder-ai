@@ -6,4 +6,6 @@ Main 0.7.4 (9010f77), PR #10 sammanfogad. Gren codex/smart-memory-0.7.5. Se [kvo
 
 Läs [AGENTS.md](AGENTS.md) och följ rutinen där. [Projektminnet](PROJEKTMEMORY.md) länkar kod, historik och testlogg. För kostnader, börja i [problem](KANDA-PROBLEM.md) och [beslut](BESLUT.md).
 
-Etapp 5 klar. Nästa steg är säkerhetsrapport, testlogg och PR.
+Etapp 6 klar. Nästa steg är PR-granskning av lagringsvillkor och enhetsprov.
+
+Stängd flik med 6 000 analyser och 50 nya godkänd i båda motorerna med simulerad Gmail. Se [Smart Memory](SMART-MEMORY.md), [granskning](GRANSKNING-0.7.5.md) och [prestanda](PRESTANDA-0.7.5.md). Verifiera Google-villkor före publicering. Fysiska prov återstår. Ändra inte main utan godkännande.

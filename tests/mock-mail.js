@@ -22,6 +22,19 @@ self.fetch=async (input,opts)=>{
   }
   const token=opts.headers.Authorization.slice(7);
   if(u.host==='gmail.googleapis.com'){
+    if(token==='archive'){
+      if(path.endsWith('/profile'))return answer({historyId:'7',emailAddress:'archive@example.invalid'});
+      if(path.endsWith('/history'))return answer({historyId:'7',history:[{messagesAdded:Array.from({length:50},(_,i)=>({message:{id:String(6000+i)}}))}]});
+      if(path.endsWith('/messages')){
+        const start=Number(u.searchParams.get('pageToken')||0);
+        return answer({messages:Array.from({length:Math.min(500,6050-start)},(_,i)=>({id:String(start+i)})),
+          nextPageToken:start+500<6050?String(start+500):undefined});
+      }
+      if(path.includes('/messages/')){
+        if(+path.split('/').pop()<6000)throw Error('Oväntad omläsning');
+        return answer({internalDate:now,payload:{headers:[]}});
+      }
+    }
     if(path.endsWith('/profile'))return answer({historyId:token==='memory'?'1':undefined,emailAddress:(token==='reauth'?'renew':token)+'@example.invalid'});
     if(path.endsWith('/history')&&token==='memory')return answer({historyId:'2'});
     if(path.endsWith('/labels'))return answer({labels:[{id:'Label_1',name:'Mina kvitton'}]});

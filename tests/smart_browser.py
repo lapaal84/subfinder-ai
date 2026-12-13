@@ -2,7 +2,7 @@
 from playwright.sync_api import expect
 from uuid import uuid4
 
-def exercise(p,engine,add):
+def exercise(p,engine,add,set_account):
     phrase=str(uuid4())
     p.set_default_timeout(15000)
     def m(key):return p.locator('#mem-'+key)
@@ -94,3 +94,27 @@ def exercise(p,engine,add):
           await m.erase(s.rev);
           return [v.bytes,Math.round(end-start),Math.round(finish-end),performance.memory?.usedJSHeapSize];
         }""",n),flush=True)
+
+    # Stäng hela fliken med 6 000 färdiga ID:n. Behåll webbläsarprofilen.
+    p.evaluate("""async phrase=>{
+      const s=await SmartMemory.create(phrase),name='archive@example.invalid';
+      const profile={name,history:'6',visible:[],count:6000,size:6000,mode:'Grundlig',period:'All historik',
+        partial:true,spec:{days:0,mode:'full',from:0}};
+      await SmartMemory.save(s,{accounts:[profile],choices:[],bank:[]},Array.from({length:6000},(_,i)=>[name,String(i),null]));
+    }""",phrase)
+    url=p.url
+    ctx=p.context
+    p.close()
+    p=ctx.new_page()
+    p.goto(url)
+    expand()
+    unlock()
+    # Byt identitet i den syntetiska OAuth-transporten innan popupen öppnas.
+    set_account('archive')
+    with p.expect_popup() as popup:m('continue').click()
+    popup.value.locator('#login').tap()
+    expect(p.locator('.mail-account')).to_contain_text('Komplett',timeout=90000)
+    expect(p.locator('.mail-account')).to_contain_text('Nyanalyserade 50')
+    expect(p.locator('.mail-account')).to_contain_text('Återanvända 6000')
+    expect(m('state')).to_contain_text('6050 sparade')
+    print(engine,'stängd flik, 6000 återanvända + 50 nya OK',flush=True)

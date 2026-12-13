@@ -66,7 +66,10 @@ with sync_playwright() as pw:
    return row
   if os.getenv('SMART_TEST'):
    from smart_browser import exercise
-   exercise(p,engine.name,add)
+   def set_account(name):
+    global user
+    user=name
+   exercise(p,engine.name,add,set_account)
    assert not errors,errors
    browser.close()
    continue
