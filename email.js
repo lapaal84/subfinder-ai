@@ -352,6 +352,8 @@ function startEmail(queue,release){
     Aktivt:'Aktiva abonnemang',Sannolikt:'Sannolika abonnemang',Möjligt:'Möjliga abonnemang',
     Provperiod:'Provperioder',Förnyelse:'Kommande förnyelser',Avslutat:'Avslutade abonnemang',
     'Okänd betalning':'Okända betalningar',Avbetalning:'Avbetalningar',Kredit:'Krediter och lån',
+    Konto:'Registrerade konton utan betalningsbevis',Kundklubb:'Kundklubbar',Bonusprogram:'Bonusprogram',
+    'Gratis medlemskap':'Gratis medlemskap',Nyhetsbrev:'Nyhetsbrev',Förbrukning:'Förbrukningsbaserade avtal',
     Reklam:'Bortfiltrerad reklam och kampanjer',Engångsköp:'Engångsköp',Faktura:'Vanliga fakturor',
     Otillräckligt:'Övriga bortfiltrerade träffar'
   };
@@ -582,6 +584,10 @@ function startEmail(queue,release){
 startEmail.version='0.7.1';
 // Endast fasta destinationer. Ingen del av en URL hämtas ur ett meddelande.
 const helpSites=new Map([
+  ['verotel',['Kontrollera betalningen hos Verotels faktureringssupport. Att stoppa en betalning avslutar inte i sig avtalet med säljaren.',
+    ['Faktureringshjälp','www.vtsup.com','/en/']]],
+  ['epoch',['Sök efter faktureringshjälp hos Epoch. Kontrollera uppsägningen hos säljaren även om betalningen stoppas.',
+    ['Startsida','epoch.com','/']]],
   ['TIDAL',['Kontrollera abonnemanget i ditt konto och välj rätt betalningskanal.',
     ['Konto','account.tidal.com','/'],['Kundtjänst','support.tidal.com','/']]],
   ['Deezer',['Öppna Hantera abonnemang och kontrollera om en partner tar betalt.',
@@ -747,7 +753,7 @@ function matchAll(items,bank,normalize){
   }
 }
 function mayDraft(h){
-  return !h.blocked&&!h.risk&&!h.unresolved&&h.proof&&['Abonnemang','Provperiod','Förnyelse'].includes(h.kind);
+  return !h.blocked&&!h.generic&&!h.risk&&!h.unresolved&&h.proof&&['Abonnemang','Provperiod','Förnyelse'].includes(h.kind);
 }
 function draftFields(entries,account){
   const values={},known={},conflicts=new Set();
