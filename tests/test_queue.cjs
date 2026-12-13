@@ -186,3 +186,50 @@ test('10–17,44 Djupsökning i två konton, äldre registreringar, avbrott, åt
     assert.ok(!sim.env.hunterQuery(['PRIVATE']).includes('PRIVATE'));
   }));
 });
+
+test('Budget för metadata, minimal, raw och dagligt stopp utan automatisk omstart',async()=>{
+  let calls=0;
+  const sim=simulate('gmail',async()=>{calls++;return error(403,'dailyLimitExceeded')});
+  for(const [format,cost] of [['minimal',20],['metadata',20],['raw',60],['full',60]])
+    assert.equal(sim.env.quotaUnits(new URL('https://gmail.googleapis.com/gmail/v1/users/me/messages/a?format='+format)),cost);
+  await sim.send({type:'search',mode:'full',from:0,parallel:2});
+  assert.equal(sim.events.at(-1).type,'daily');
+  assert.equal(calls,1);
+});
+test('Två parallella svar, avbrott i första luckan och fortsättning utan dubblering',async()=>{
+  let tries=0,live=0,max=0;
+  const sim=simulate('gmail',async(u,{signal})=>{
+    if(u.pathname.endsWith('/labels'))return ok({labels:[]});
+    if(u.pathname.endsWith('/messages'))return ok({messages:['a','b','b','c'].map(id=>({id}))});
+    max=Math.max(max,++live);
+    if(u.pathname.endsWith('/a')&&!tries++)await new Promise(resolve=>signal.addEventListener('abort',resolve));
+    if(u.pathname.endsWith('/c')){sim.send({type:'cancel'})}
+    live--;signal.throwIfAborted();
+    return ok({internalDate:Date.now(),payload:{headers:[{name:'Subject',value:'Receipt'}]}});
+  });
+  const start={type:'search',mode:'full',from:0,parallel:2};
+  await sim.send(start);
+  assert.equal(max,2);
+  assert.equal(sim.events.at(-1).count,1);
+  vm.runInNewContext("fetch=async()=>({ok:true,json:async()=>({internalDate:Date.now(),payload:{headers:[{name:'Subject',value:'Receipt'}]}})})",sim.env);
+  await sim.send({type:'resume'});
+  assert.equal(sim.events.at(-1).count,3);
+  assert.equal(sim.events.filter(x=>x.hit?.gmailId==='b').length,1);
+});
+test('Adaptiv start, kvotpaus, parallellitet och gräns per användare',()=>{
+  const env={};vm.runInNewContext(source('mail-queue.js'),env);
+  let t=0,timer;
+  const q=env.createMailQueue(()=>t,(fn,ms)=>timer={fn,ms},()=>timer=null);
+  const served=[];
+  const owner={worker:{postMessage({id}){served.push([id,t])}}};
+  const go=()=>{t+=timer.ms;timer.fn()};
+  const finish=(id,delay=0)=>q.handle(owner,{type:'release',success:!delay,delay,id});
+  for(let id=0;id<110;id++)q.handle(owner,{type:'enqueue',id,cost:60,parallel:true});
+  for(let i=0;i<6;i++){assert.equal(served.length,i+1);finish(i);while(served.length<i+2)go()}
+  while(served.length<8)go();
+  finish(6,5000);assert.ok(!timer);
+  finish(7);
+  for(let i=8;i<110;i++){while(served.length<=i)go();finish(i)}
+  assert.ok(served[8][1]-served[7][1]>=5000);
+  for(let i=94;i<110;i++)assert.ok(served[i][1]-served[i-94][1]>=60000);
+});

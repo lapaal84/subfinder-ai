@@ -58,3 +58,4 @@ Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-wo
 Bas 587813f, PR #9 sammanfogad. [iPad-provet](TESTRESULTAT.md) gav uppskattningsvis minst en timme för cirka 6 000 mejl.
 - 0. Dokumenterat iPad-avbrott och bevarade delresultat. Node och projektkontroll godkända.
 - 1. Mätt 0.7.3 före kodändring och kontrollerat Gmail-kvoter. Node och projektkontroll godkända.
+- 2. Två samtidiga anrop per Gmail-konto efter stabil start, separata biljetter och återupptagning. Node och projektkontroll godkända.

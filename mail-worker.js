@@ -6,25 +6,26 @@ const TOKEN='https://login.microsoftonline.com/common/oauth2/v2.0/token';
 const scopes='https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/User.Read';
 const fail=message=>{throw new Error(message)};
 // Bara kostnad och löpnummer går till den gemensamma kön i huvudfliken.
-let ticket=0,waiting;
+let ticket=0;
+const waiting=new Map();
 function permit(cost,signal){
   signal.throwIfAborted();
   const id=++ticket;
   return new Promise((resolve,reject)=>{
     const stop=()=>{
-      waiting=null;
-      postMessage({type:'release'});
+      waiting.delete(id);
+      postMessage({type:'release',id});
       reject(signal.reason);
     };
     signal.addEventListener('abort',stop,{once:true});
-    waiting={id,grant(){signal.removeEventListener('abort',stop);waiting=null;resolve()}};
-    postMessage({type:'enqueue',cost,id});
+    waiting.set(id,()=>{signal.removeEventListener('abort',stop);waiting.delete(id);resolve(id)});
+    postMessage({type:'enqueue',cost,id,parallel:!!job?.parallel});
   });
 }
 function quotaUnits(u){
   if(u.origin!=='https://gmail.googleapis.com')return 0;
   if(u.pathname.endsWith('/messages'))return 5;
-  if(u.pathname.includes('/messages/'))return 60;
+  if(u.pathname.includes('/messages/'))return ['metadata','minimal'].includes(u.searchParams.get('format'))?20:60;
   return 1;
 }
 function retryPolicy(status,error,header,attempt){
@@ -46,8 +47,11 @@ async function request(account,url,signal,options={}){
     fail('address');
   for(let attempt=0;;attempt++){
     if(!options.body && Date.now()>=account.expires)fail('expired');
-    await permit(quotaUnits(u),signal);
-    const release={type:'release'};
+    const queued=Date.now();
+    const id=await permit(quotaUnits(u),signal);
+    const sent=Date.now();
+    if(job)job.wait+=sent-queued;
+    const release={type:'release',id};
     // Även en hängande anslutning måste lämna tillbaka den gemensamma platsen.
     const network=new AbortController();
     const abort=()=>network.abort();
@@ -69,6 +73,9 @@ async function request(account,url,signal,options={}){
       if(response.status===401)fail('expired');
       if(response.status===404)fail('missing');
       const error=await response.json().catch(()=>({}));
+      if(response.status===403&&/daily.?limit/i.test(JSON.stringify(error))){
+        release.project=true;release.delay=60000;fail('daily');
+      }
       const policy=retryPolicy(response.status,error.error,response.headers.get('Retry-After'),attempt);
       if(!policy||options.body)fail(response.status===403?'permission':'api');
       release.delay=policy.delay;
@@ -77,7 +84,11 @@ async function request(account,url,signal,options={}){
       postMessage({type:'backoff',until});
       if(attempt>=5||policy.delay>120000)fail(policy.limited?'quota':'api');
       // Nästa försök går sist i kön. Andra konton slipper vänta på detta konto.
+    }catch(error){
+      if(!signal.aborted&&(network.signal.aborted||error.name==='TypeError'))release.network=true;
+      throw error;
     }finally{
+      if(job)job.network+=Date.now()-sent;
       clearTimeout(timeout);
       signal.removeEventListener('abort',abort);
       postMessage(release);
@@ -146,18 +157,23 @@ async function gmail(a,job,signal,visit,progress){
       if(job.urls.size===1)job.estimate=page.resultSizeEstimate;
       progress();
     }
-    while(job.offset<job.page.length){
-      signal.throwIfAborted();
-      const id=job.page[job.offset];
-      if(!job.seen.has(id)){
+    // Behåll sidan tills alla ID:n är klara. Vid avbrott är seen facit,
+    // även om senare svar levererades före ett tidigare.
+    const batch=new AbortController();
+    const stop=()=>batch.abort();
+    signal.throwIfAborted();
+    signal.addEventListener('abort',stop,{once:true});
+    let failure;
+    const reserved=new Set();
+    async function read(id){
         if(job.mode==='deep'&&summaries.has(id)){
           const hit=summaries.get(id);
           if(hit&&hit.time>=job.from)postMessage({type:'hit',hit});
-          job.count++;job.seen.add(id);job.offset++;continue;
+          job.count++;job.seen.add(id);return;
         }
         let m;
         try{
-          m=await request(a,GMAIL+'/messages/'+encodeURIComponent(id)+'?format=full&fields=internalDate,labelIds,snippet,payload',signal);
+          m=await request(a,GMAIL+'/messages/'+encodeURIComponent(id)+'?format=full&fields=internalDate,labelIds,snippet,payload',batch.signal);
         }catch(e){if(e.message!=='missing')throw e;job.skipped++}
         if(m){
           const ids=m.labelIds||[];
@@ -174,9 +190,20 @@ async function gmail(a,job,signal,visit,progress){
           }
         }
         job.seen.add(id);
-      }
-      job.offset++;
     }
+    async function lane(){
+      while(!batch.signal.aborted&&job.offset<job.page.length){
+        const id=job.page[job.offset++];
+        if(job.seen.has(id)||reserved.has(id))continue;
+        reserved.add(id);
+        try{await read(id)}
+        catch(e){failure??=e;stop();return}
+      }
+    }
+    try{
+      await Promise.all(Array.from({length:Math.min(job.parallel,8)},lane));
+      if(failure||signal.aborted){job.offset=0;throw failure||signal.reason}
+    }finally{signal.removeEventListener('abort',stop)}
     if(!job.next)break;
     const url=new URL(job.url);
     url.searchParams.set('pageToken',job.next);
@@ -429,7 +456,7 @@ function stats(){
 }
 async function search(data,signal){
   if(data.type==='search'){
-    job={providers:data.providers||[],mode:data.mode,from:data.from,count:0,skipped:0,seen:new Set(),urls:new Set()};
+    job={parallel:data.parallel||1,network:0,wait:0,providers:data.providers||[],mode:data.mode,from:data.from,count:0,skipped:0,seen:new Set(),urls:new Set()};
   }else if(!job)fail('missing');
   const progress=()=>postMessage({type:'progress',...stats()});
   const visit=m=>{
@@ -447,9 +474,9 @@ async function search(data,signal){
   job=null;
 }
 self.onmessage=async({data})=>{
-  if(data.type==='version'){postMessage({type:'version',version:'0.7.3'});return}
+  if(data.type==='version'){postMessage({type:'version',version:'0.7.4'});return}
   if(data.type==='permit'){
-    if(waiting?.id===data.id)waiting.grant();
+    waiting.get(data.id)?.();
     return;
   }
   if(data.type==='cancel'){controller?.abort();return}
@@ -465,7 +492,7 @@ self.onmessage=async({data})=>{
     const expired=error.message==='expired'||(!account&&!!job);
     if(expired)forget();
     postMessage({type:expired?'expired':signal.aborted?'cancelled':
-      ['quota','permission'].includes(error.message)?error.message:'error',
+      ['quota','permission','daily'].includes(error.message)?error.message:'error',
       ...stats(),checkpoint:expired?job:undefined});
   }finally{controller=null}
 };

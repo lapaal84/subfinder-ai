@@ -140,7 +140,7 @@ function startEmail(queue,release){
     a.stop.hidden=false;
     a.show('Söker …');
     renderMail();
-    a.worker.postMessage(resume?{type:'resume'}:{type:'search',from,mode,providers:targets?.map(c=>descriptor(c.last.n).provider)});
+    a.worker.postMessage(resume?{type:'resume'}:{type:'search',from,mode,parallel:a.provider==='gmail'?2:1,providers:targets?.map(c=>descriptor(c.last.n).provider)});
   }
   function connect(provider,grant){
     let worker;
@@ -228,6 +228,7 @@ function startEmail(queue,release){
       const messages={
         done:skipped?'Ofullständig':'Klar',
         cancelled:'Avbruten · ofullständig',
+        daily:'Daglig kvot nådd. Vänta till nästa kvotperiod innan du fortsätter.',
         quota:'API-gräns nådd · ofullständig · återuppta tidigast '+a.until,
         permission:'Ofullständig · kontrollera läsbehörigheten',
         expired:'Åtkomsten har gått ut. Anslut samma konto igen.'+(a.partial?' Ofullständig.':''),
@@ -837,7 +838,7 @@ function startEmail(queue,release){
   byId('clear').addEventListener('click',clear);
   window.addEventListener('pagehide',clear);
 }
-startEmail.version='0.7.3';
+startEmail.version='0.7.4';
 // Endast fasta destinationer. Ingen del av en URL hämtas ur ett meddelande.
 const helpSites=new Map([
   ['ccbill',['Kontrollera säljaren hos CCBill. Leta efter kundsupport och sökning efter köp.',

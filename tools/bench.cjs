@@ -69,7 +69,7 @@ async function run(size,users){
         return value;
       };
     }
-    jobs.push(scope.self.onmessage({data:{type:'search',mode:'full',from:0}}));
+    jobs.push(scope.self.onmessage({data:{type:'search',mode:'full',from:0,parallel:Number(cap)||2}}));
   }
   while(done<users){
     await new Promise(setImmediate);
