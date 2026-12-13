@@ -156,18 +156,18 @@ function startEmail(queue,release){
     dialog.oncancel=()=>dialog.remove();
     document.body.append(dialog);dialog.showModal();
   }
-  function start(a,resume=false,targets=null,force=false){
+  function start(a,resume=false,targets=null,force=false,saved=null){
     if(a.busy||!a.ready)return;
-    const days=Number(targets?depth:byId('mail-period').value);
-    const from=days?Date.now()-days*86400000:0;
-    const mode=targets?'deep':byId('mail-mode').value;
+    const days=saved?.days??Number(targets?depth:byId('mail-period').value);
+    const from=saved?.from??(days?Date.now()-days*86400000:0);
+    const mode=saved?.mode||(targets?'deep':byId('mail-mode').value);
     if(!resume){
-      a.targets=targets;
+      a.targets=targets;a.spec={days,from,mode,total:targets?.length};a.remaining=[];
       a.incoming=targets?null:new Map();
       a.elapsed=0;a.reused=0;a.found=0;a.exact=false;a.metrics=null;
       a.until=undefined;a.pauseUntil=0;
       a.count=0;a.estimate=0;a.skipped=0;
-      a.period=targets?(days?days+' dagar':'All historik'):byId('mail-period').selectedOptions[0].textContent;
+      a.period=saved?a.period:targets?(days?days+' dagar':'All historik'):byId('mail-period').selectedOptions[0].textContent;
       a.mode=targets?'Djupsökning':mode==='fast'?'Snabb':'Grundlig';
     }
     a.selection=resume?a.selection:days+':'+mode;
@@ -177,7 +177,8 @@ function startEmail(queue,release){
     a.stop.hidden=false;
     a.show('Söker …');
     renderMail();
-    a.worker.postMessage(resume?{type:'resume'}:{type:'search',from,mode,force,parallel:a.provider==='gmail'?2:1,providers:targets?.map(c=>descriptor(c.last.n).provider)});
+    schedule(true);
+    a.worker.postMessage(resume?{type:'resume'}:{type:'search',remember:!!vault,from,mode,force,parallel:a.provider==='gmail'?2:1,providers:targets?.map(c=>descriptor(c.last.n).provider)});
   }
   function connect(provider,grant,expected){
     let worker;
@@ -240,7 +241,7 @@ function startEmail(queue,release){
           note.textContent='Fel Gmail-konto eller avslutad session. Inga uppgifter flyttades. Välj det tidigare kontot.';
           return;
         }
-        a.name=data.name;a.ready=true;
+        a.name=data.name;a.ready=true;a.history=data.history;schedule();
         name.textContent=names[provider]+' · '+a.name;
         run.disabled=false;
         if(previous){
@@ -250,7 +251,7 @@ function startEmail(queue,release){
           if(previous.ready){
             remove(a,true);note.textContent='Kontot är redan anslutet.';return;
           }
-          for(const key of ['count','estimate','mode','period','partial','skipped','selection','targets','incoming','metrics','started','elapsed','reused','found','exact'])a[key]=previous[key];
+          for(const key of ['history','synced','spec','remaining','count','estimate','mode','period','partial','skipped','selection','targets','incoming','metrics','started','elapsed','reused','found','exact'])a[key]=previous[key];
           a.hits=new Map(previous.hits);
           if(previous.checkpoint||previous.cache){
             worker.postMessage({type:'restore',job:previous.checkpoint,cache:previous.cache});
@@ -258,6 +259,9 @@ function startEmail(queue,release){
           }
           queue.transfer(previous,a);
           remove(previous,true);
+          if(expected&&previous.afterConnect!==undefined){
+            const again=previous.afterConnect;expected=null;resumeStored(a,again);return;
+          }
           if(expected&&!resume.hidden){expected=null;start(a,true);return}
           expected=null;
         }
@@ -266,11 +270,22 @@ function startEmail(queue,release){
         a.show(resume.hidden?(a.period&&!a.partial?'Ansluten · klar':'Ansluten'):'Ofullständig – återuppta samma sökning');
         return;
       }
+      if(type==='snapshot'){
+        for(const [id,h] of data.cache.summaries)remember(a,id,h);
+        schedule(true);return;
+      }
+      if(type==='negative'){remember(a,data.id,null);return}
+      if(type==='invalidate'){
+        vault?.records.delete(a.name);compact=true;a.hits.clear();a.incoming?.clear();
+        schedule();refreshSoon();return;
+      }
       if(type==='deleted'){
+        if(vault){for(const id of data.ids)vault.records.get(a.name)?.delete(id);compact=true;schedule()}
         for(const id of data.ids){a.hits.delete(id);a.incoming?.delete(id)}
         refreshSoon();return;
       }
       if(type==='hit'){
+        if(!data.incomplete&&(!data.cached||!vault?.records.get(a.name)?.has(hit.gmailId)))remember(a,hit.gmailId,hit);
         if(a.targets&&!a.targets.some(c=>(!c.manual?.account||c.manual.account===a.name)&&related(c,hit)))return;
         const id=hit.gmailId||JSON.stringify([hit.sequence,hit.kind,hit.service,hit.time,hit.cents,hit.event,hit.domain,hit.folder,hit.risk,hit.fields,hit.detected,hit.next,hit.period]);
         a.incoming?.set(id,hit);
@@ -278,6 +293,8 @@ function startEmail(queue,release){
         refreshSoon();
         return;
       }
+      if(data.remaining)a.remaining=data.remaining;
+      if(type==='done'&&!skipped){a.history=data.history;a.synced=Date.now()}
       if(count!==undefined)Object.assign(a,{count,skipped,estimate:data.exact?data.found:data.estimate,reused:data.reused,found:data.found,exact:data.exact,
         metrics:{wait:data.wait,network:data.network}});
       if(type==='backoff'){
@@ -307,6 +324,7 @@ function startEmail(queue,release){
         expired:'Åtkomsten har gått ut. Återanslutning krävs med samma konto.'+(a.partial?' Ofullständig.':''),
         error:'Ofullständig · kontrollera anslutningen'
       };
+      schedule(true);
       a.show(messages[type]||messages.error);
       if(type==='done'&&!skipped)progress.textContent+=' · Komplett för valt läge';
       renderMail();
@@ -558,10 +576,10 @@ function startEmail(queue,release){
       if(value!==safeDescription(value)||/[@:/]|[0-9]{5}/.test(value)){
         error.textContent='Ange endast ett tjänstenamn utan nummer eller länkar.';name.value='';return;
       }
-      edits.set(key,{name:value,kind:status.value,account:account.value});
+      schedule(true);edits.set(key,{name:value,kind:status.value,account:account.value});
       drafts.delete(id);renderMail();
     }),button('Återställ bankserie',()=>{
-      edits.delete(key);drafts.delete(id);
+      schedule(true);edits.delete(key);drafts.delete(id);
       if(c.parent){
         for(const child of splits.get(c.parent)){edits.delete(seriesId(child));drafts.delete('hunt:'+seriesId(child))}
         splits.delete(c.parent);
@@ -578,7 +596,7 @@ function startEmail(queue,release){
       split.append(button('Dela serie',()=>{
         const groups=[true,false].map(flag=>c.g.filter((_,i)=>checks[i].checked===flag));
         if(groups.some(g=>!g.length)){warning.textContent='Välj minst en rad och lämna minst en omarkerad.';return}
-        splits.set(key,groups.map((g,i)=>{
+        schedule(true);splits.set(key,groups.map((g,i)=>{
           const sub=classify(c.k,g,c.coverage);
           return {...(sub||{k:c.k,g,last:g[g.length-1],period:'Okänd period',rate:0,annual:0,category:2,reliable:false}),
             coverage:c.coverage,parent:key,part:i+1};
@@ -709,7 +727,7 @@ function startEmail(queue,release){
       const status=choice||(latest.blocked?latest.kind:!group.bank&&entries.every(e=>e.h.kind==='Konto')?'Konto':result.status);
       const filtered=!['Aktivt','Sannolikt','Möjligt','Provperiod','Förnyelse','Avslutat'].includes(status);
       const set=value=>{
-        if(value)choices.set(id,value);else choices.delete(id);
+        if(value)choices.set(id,value);else choices.delete(id);schedule(true);
         if(['Reklam','Avbetalning','Engångsköp'].includes(value))drafts.delete(id);
         filters.status='';
         renderMail();
@@ -910,7 +928,7 @@ function startEmail(queue,release){
       results.append(box);
     }
   }
-  window.addEventListener('bank-analysis',e=>{if(!e.detail.series.length)resetBank();bank=e.detail.transactions;bankIndex=indexBank(bank);series=e.detail.series;renderMail()});
+  window.addEventListener('bank-analysis',e=>{if(!e.detail.series.length)resetBank();bank=e.detail.transactions;bankIndex=indexBank(bank);series=e.detail.series;if(vault&&mem('bank').checked)schedule(true);renderMail()});
   function clear(){
     document.querySelectorAll('dialog').forEach(d=>d.remove());
     choices.clear();expanded.clear();resetFilters();drafts.clear();
@@ -929,6 +947,206 @@ function startEmail(queue,release){
   byId('mail-clear').onclick=clear;
   byId('clear').addEventListener('click',clear);
   window.addEventListener('pagehide',clear);
+  // Endast färdiga analyser och ID:n lämnar den flyktiga arbetsytan.
+  let vault,revision,writeTimer,writing,changed=false,compact=false,failedSave=false;
+  let updates=[],lastActivity=Date.now(),opening=false;
+  const mem=id=>byId('mem-'+id);
+  const stamp=t=>t?new Date(t).toLocaleString('sv-SE'):'–';
+  const profiles=new Map();
+  function showMemory(){
+    const owners=mem('owner'),selected=owners.value;
+    owners.replaceChildren();
+    mem('entry').hidden=!!vault;
+    mem('active').hidden=!vault;
+    mem('open').hidden=mem('delete').hidden=!revision;
+    mem('import').hidden=mem('create').hidden=!!revision;
+    mem('create').disabled=false;
+    const all=vault?.meta.accounts||[];
+    for(const a of all)owners.add(new Option(a.name,a.name));
+    if(all.some(a=>a.name===selected))owners.value=selected;
+    const count=all.reduce((n,a)=>n+a.size,0);
+    mem('state').textContent=failedSave?'Sparning avbruten. Senaste ändringar kan saknas.':vault?
+      'Aktiverat · upplåst · '+count+' sparade analyser · '+all.length+' konton · '+all.filter(a=>a.partial).length+' ofullständiga sökningar · sparat '+stamp(vault.meta.saved)+' · cirka '+Math.ceil(vault.bytes/1024)+' kB':
+      revision?'Krypterat analysminne finns · låst':'Avaktiverat · endast denna session';
+    mem('info').textContent=all.map(a=>a.name+' · '+(a.mode||'Ingen sökning')+' '+(a.period||'')+' · '+(a.partial?'ofullständig':'')+' · senaste Gmail-synkronisering '+stamp(a.synced)).join(' | ');
+    for(const id of ['continue','sync','forget'])mem(id).disabled=!all.length;
+  }
+  function remember(a,id,hit){
+    if(!vault||!id||a.provider!=='gmail')return;
+    if(!vault.records.has(a.name))vault.records.set(a.name,new Map());
+    const map=vault.records.get(a.name);
+    if(map.has(id)&&map.get(id)===hit)return;
+    map.set(id,hit);
+    updates.push([a.name,id,hit]);
+    schedule(updates.length>=100);
+  }
+  function schedule(now=false){
+    if(!vault||failedSave)return;
+    changed=true;
+    if(now)clearTimeout(writeTimer);
+    if(now||!writeTimer)writeTimer=setTimeout(flush,now?0:6000);
+  }
+  const bankRows=()=>series.flatMap(c=>splits.get(seriesId(c))||[c]).filter(c=>c.g.length>=2);
+  function state(s){
+    const keep=mem('bank').checked,list=keep?bankRows():[];
+    for(const a of accounts){
+      if(a.provider!=='gmail'||!a.name)continue;
+      const {name,count,partial,history,synced,mode,period,spec,remaining}=a;
+      const map=s.records.get(name);
+      const targets=a.targets?.map(t=>list.findIndex(c=>seriesId(t)===seriesId(c)));
+      profiles.set(name,{name,count,partial,history,synced,mode,period,spec,remaining,targets,
+        size:map?.size||0,visible:[...a.hits.keys()].filter(id=>map?.get(id))});
+    }
+    const bank=list.map(c=>({k:safeDescription(c.k),coverage:c.coverage,
+      g:c.g.map(({t,a})=>({t,a})),manual:edits.get(seriesId(c))}));
+    return {accounts:[...profiles.values()],choices:[...choices],bank,keep,delay:mem('delay').value};
+  }
+  async function flush(){
+    clearTimeout(writeTimer);writeTimer=null;
+    if(writing){await writing;return flush()}
+    const s=vault;
+    if(!s||!changed||failedSave)return;
+    const replace=compact;
+    const rows=replace?[...s.records].flatMap(([name,map])=>Array.from(map,([id,h])=>[name,id,h])):updates;
+    updates=[];changed=compact=false;
+    writing=(async()=>{
+      try{
+        await SmartMemory.save(s,state(s),rows,replace,()=>vault===s);
+        if(vault===s){revision=s.rev;showMemory()}
+      }catch(e){
+        if(vault===s){
+          failedSave=true;showMemory();mem('controls').open=true;
+          mem('error').textContent=e.message==='conflict'?'Minnet ändrades i en annan flik. Lås och ladda om.':
+            'Sparningen misslyckades. Kontrollera ledigt utrymme. Lås och ladda om för att öppna senaste säkra position.';
+        }
+      }
+    })();
+    await writing;writing=null;
+  }
+  function lock(){
+    vault=null;updates=[];failedSave=changed=compact=false;profiles.clear();
+    clearTimeout(writeTimer);writeTimer=null;
+    mem('pass').value='';mem('bank').checked=false;
+    clear();reset();showMemory();
+  }
+  function offline(profile){
+    const {name,visible,history}=profile;
+    const summaries=vault.records.get(name)||new Map();
+    const row=el('div','');row.className='mail-account';
+    const a={...profile,provider:'gmail',row,worker:{terminate(){}},cache:{history,summaries},
+      hits:new Map(visible.map(id=>[id,summaries.get(id)])),targets:profile.targets?.map(i=>series[i]).filter(Boolean)};
+    accounts.add(a);
+    row.append(el('b','Gmail · '+name),el('p','Sparat · '+(a.mode||'')+' '+(a.period||'')+' · '+a.count+' lästa'+(a.partial?' · ofullständig':'')),
+      button('Återanslut Gmail',()=>authorize('gmail',a)),button('Koppla från',()=>remove(a)));
+    byId('mail-accounts').append(row);
+  }
+  function resumeStored(a,again){
+    const spec=a.spec;
+    if(!spec){note.textContent='Välj sökläge och starta en sökning.';return}
+    if(spec.mode==='deep'&&(!a.targets?.length||a.targets.length!==spec.total)){
+      mem('error').textContent='Importera utdraget och välj samma serier i Payment Hunter igen. Redan analyserade mejl återanvänds.';return;
+    }
+    if(!a.ready){a.afterConnect=again;authorize('gmail',a);return}
+    if(!again&&!a.resume.hidden)start(a,true);
+    else start(a,false,a.targets,false,{...spec,from:again?undefined:spec.from});
+  }
+  async function enter(action,file){
+    if(opening||vault)return;
+    const phrase=mem('pass').value;mem('pass').value='';mem('error').textContent='';
+    if(phrase.length<12){mem('error').textContent='Ange minst 12 tecken.';return}
+    if(action!=='create'&&(accounts.size||pending.size||series.length||bank.length)){
+      mem('error').textContent='Rensa arbetsvyn innan du låser upp eller importerar.';return;
+    }
+    opening=true;
+    try{
+      const persistence=action==='open'?navigator.storage?.persisted?.():navigator.storage?.persist?.();
+      persistence?.then(ok=>mem('storage').textContent=ok?'Beständig lagring beviljad. Säkerhetskopiera ändå.':'Beständig lagring saknas. Spara en säkerhetskopia.').catch(()=>{});
+      let s;
+      if(action==='create'){
+        s=await SmartMemory.create(phrase);
+        await SmartMemory.save(s,{accounts:[],choices:[],bank:[]},[]);
+      }else if(file){
+        if(file.size>128*1024*1024)throw Error();
+        s=await SmartMemory.restore(JSON.parse(await file.text()),phrase);
+      }else s=await SmartMemory.unlock(await SmartMemory.read(),phrase);
+      if(action!=='create'&&(accounts.size||pending.size||series.length||bank.length))throw Error();
+      revision=s.rev;vault=s;lastActivity=Date.now();
+      mem('delay').value=s.meta.delay||'15';mem('bank').checked=!!s.meta.keep;
+      if(action==='create'){
+        for(const a of accounts)if(a.provider==='gmail'&&a.name){
+          if(a.ready)a.worker.postMessage({type:'remember'});
+          else for(const [id,h] of a.cache?.summaries||[])remember(a,id,h);
+        }
+        schedule(true);
+      }else{
+        series=s.meta.bank.map(({k,g,coverage,manual})=>{
+          const rows=g.map(x=>({...x,n:k}));
+          const c={...(classify(k,rows,coverage)||{k,g:rows,last:rows.at(-1),period:'Okänd period',rate:0,annual:0,category:2,reliable:false}),coverage};
+          if(manual)edits.set(seriesId(c),manual);
+          return c;
+        });
+        bank=series.flatMap(c=>c.g.map(x=>({...x,k:c.k})));bankIndex=indexBank(bank);
+        for(const [k,v] of s.meta.choices)choices.set(k,v);
+        for(const a of s.meta.accounts){profiles.set(a.name,a);offline(a)}
+        renderMail();
+      }
+      showMemory();
+    }catch(e){
+      if(vault)lock();
+      mem('error').textContent=e.message==='version'?'Inkompatibel version. Ny analys eller migrering behövs.':
+        'Kunde inte öppna eller skapa minnet. Kontrollera lösenfras, fil, lagring och andra flikar.';
+    }finally{opening=false}
+  }
+  function setupMemory(){
+    if(!mem('state'))return;
+    const unavailable=()=>mem('state').textContent='Lokalt minne saknas eller är blockerat. Använd sessionsläget.';
+    if(typeof SmartMemory==='undefined'||!crypto.subtle){unavailable();return}
+    const probe=()=>SmartMemory.inspect().then(id=>{if(!vault){revision=id;showMemory()}}).catch(unavailable);
+    probe();
+    mem('create').onclick=()=>enter('create');
+    mem('open').onclick=()=>enter('open');
+    mem('file').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)enter('import',file)};
+    mem('bank').onchange=mem('delay').onchange=()=>schedule(true);
+    mem('lock').onclick=async()=>{await flush();lock();probe()};
+    mem('delete').onclick=async()=>{
+      if(!confirm('Radera hela minnet på enheten och tömma arbetsvyn? Kopior i Filer påverkas inte.'))return;
+      try{await flush();await SmartMemory.erase(revision);revision=undefined;lock();mem('error').textContent='Minnet är raderat.'}
+      catch{mem('error').textContent='Radering misslyckades. Kontrollera andra flikar och ladda om.'}
+    };
+    mem('forget').onclick=async()=>{
+      const name=mem('owner').value;
+      if(!name||!confirm('Radera analyser för '+name+' och återställa gemensamma manuella e-postval?'))return;
+      for(const a of accounts)if(a.name===name)remove(a);
+      profiles.delete(name);vault.records.delete(name);choices.clear();
+      for(const m of edits.values())if(m.account===name)m.account='';
+      compact=changed=true;await flush();
+    };
+    for(const id of ['continue','sync'])mem(id).onclick=()=>{
+      const a=[...accounts].find(a=>a.provider==='gmail'&&a.name===mem('owner').value);
+      if(a&&!a.busy)resumeStored(a,id==='sync');
+      else mem('error').textContent='Vänta på pågående sökning eller lås och öppna minnet igen.';
+    };
+    mem('export').onclick=async()=>{
+      const s=vault;
+      try{
+        await flush();const data=await SmartMemory.read();
+        if(!s||s!==vault||failedSave||data.head.id!==revision||data.parts.length!==s.meta.ids.length)throw Error();
+        const link=el('a','');link.download='SubFinder.sfm';
+        link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/octet-stream'}));
+        link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+      }catch{mem('error').textContent='Kunde inte skapa en komplett kopia.'}
+    };
+    function checkTime(){
+      if(vault&&Date.now()-lastActivity>=Number(mem('delay').value)*60000)lock();
+    }
+    for(const event of ['pointerdown','keydown','touchstart'])document.addEventListener(event,()=>{checkTime();lastActivity=Date.now()},true);
+    setInterval(checkTime,5000);
+    document.addEventListener('visibilitychange',()=>{checkTime();if(document.hidden)flush();else probe()});
+    window.addEventListener('pagehide',()=>{if(vault)lock();mem('pass').value=''});
+    window.addEventListener('pageshow',probe);
+  }
+  setupMemory();
+
 }
 startEmail.version='0.7.5';
 // Endast fasta destinationer. Ingen del av en URL hämtas ur ett meddelande.

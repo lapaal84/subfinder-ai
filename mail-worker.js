@@ -204,7 +204,7 @@ async function gmail(a,job,signal,visit,progress){
     async function read(id){
         if(!job.force&&summaries.has(id)){
           const hit=summaries.get(id);
-          if(hit&&hit.time>=job.from)postMessage({type:'hit',hit});
+          if(hit&&hit.time>=job.from)postMessage({type:'hit',hit,cached:true});
           if(!hit||hit.time>=job.from){job.count++;job.reused++}
           job.seen.add(id);
           if(job.reused%100===0){

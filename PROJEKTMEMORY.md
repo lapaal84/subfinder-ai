@@ -73,3 +73,4 @@ Bas 9010f77. [Kvotkontroll](TESTRESULTAT.md) visar 15 000 respektive 6 000 per a
 - 0. Läst projektminnet och granskat kvoter, användardataregler och synkronisering. Node och projektkontroll godkända.
 - 1. Krypterade delar, atomära versionskontroller och nytt offlinepaket. Node och projektkontroll godkända.
 - 2. Ogiltigförklara etikettändringar och flytta historik först vid slutförd bearbetning. Node och projektkontroll godkända.
+- 3. Infört frivillig sparning, återställning, lås och krypterad kopia. Node och projektkontroll godkända.

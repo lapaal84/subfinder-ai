@@ -112,7 +112,7 @@ const SmartMemory=(()=>{
       for(const id of a.visible)check(records.get(a.name)?.get(id));
     }
     for(const owner of records.keys())check(owners.has(owner));
-    return {key,salt:head.salt,rev:head.id,meta,records,bytes:JSON.stringify(bundle).length};
+    return {key,salt:head.salt,rev:head.id,headBytes:JSON.stringify(head).length,meta,records,bytes:JSON.stringify(bundle).length};
   }
   async function create(phrase){
     const salt=random(16);
