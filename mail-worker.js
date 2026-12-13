@@ -320,7 +320,7 @@ const identifiers=[
   ['Uppsägningsavgift',/^(?:uppsägningsavgift|cancellation fee|termination fee)$/i],
   ['Telefon',/^(?:telefon(?:nummer)?|tel|phone|support phone)$/i]
 ];
-const sensitive=/\bpassword|lösenord|passcode|engångs(?:kod|lösen)|one.time (?:code|pin|pass)|\b(?:otp|pin|2fa|mfa|token|reset)\b|säkerhetskod|verifieringskod|verification code|security code|återställ|inloggningskod|sign.in code/i;
+const sensitive=/(?:[0-9][ -]?){13,19}|\b(?:cvv|cvc|kortnummer|card number)\b|\bpassword|lösenord|passcode|engångs(?:kod|lösen)|one.time (?:code|pin|pass)|\b(?:otp|pin|2fa|mfa|token|reset)\b|säkerhetskod|verifieringskod|verification code|security code|återställ|inloggningskod|sign.in code/i;
 function detailsFrom(body,conflicts=[]){
   const values={};
   for(const line of body.slice(0,32000).split(/[\r\n|;]+/).slice(0,500)){

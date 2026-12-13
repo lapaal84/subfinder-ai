@@ -1,4 +1,4 @@
-<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102e49"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-JwAA5tcTrjMhJxVQAAdPMAgL6CEIFVc1Q2yeUVX0iK4='; style-src 'sha256-nCgnpsAK26MHHEzOYc0Hrnpfa/aT0LuxJ6sbVxYmDwU='; worker-src 'self'; manifest-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102e49"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-HM6cetIMlkSqD/Rju3/5/Vyjef5IHCcWiEiaDbb8rOw='; style-src 'sha256-nCgnpsAK26MHHEzOYc0Hrnpfa/aT0LuxJ6sbVxYmDwU='; worker-src 'self'; manifest-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./touch.png">
@@ -122,7 +122,7 @@ article details{margin:0}
 #mail-results button{white-space:normal;max-width:100%;overflow-wrap:anywhere}
 </style>
 <main>
-<header><img src="./icon-192.png" alt="" width="62" height="62"><div><h1>SubFinder AI</h1><small>0.7.3 · Lokal analys på din enhet</small></div></header>
+<header><img src="./icon-192.png" alt="" width="62" height="62"><div><h1>SubFinder AI</h1><small>0.7.3 · Payment Hunter · Lokal analys på din enhet</small></div></header>
 <section><h2>1. Importera kontoutdrag</h2><p>Välj ett kontoutdrag i SEK (XLSX, CSV eller ZIP med ett utdrag, högst 8 MB), helst 12–24 månader. Informationen bearbetas i webbläsaren och skickas inte till någon server.</p><input type="file" id="file" accept=".csv,.txt,.xlsx,.zip,text/csv,text/plain,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><label class="pick" for="file">＋ Välj kontoutdrag från Filer</label><div class="actions"><button id="demo" class="secondary">Testa med exempeldata</button><button id="clear" class="secondary">Rensa allt</button></div><p id="status" role="status"></p><div id="mapping" hidden><label>Datum <select id="date"></select></label><label>Transaktionstext <select id="name"></select></label><label>Belopp <select id="amount"></select></label><label>Utgifter <select id="sign"><option value="negative">Negativa belopp</option><option value="positive">Positiva belopp</option></select></label><button id="scan">Analysera</button><p role="status" id="scan-feedback"></p><a id="to-common" href="#mail-results" hidden>Visa gemensam översikt ↓</a></div></section>
 <section>
 <h2>2. Email Hunter och Payment Hunter</h2>
@@ -438,7 +438,7 @@ function classify(k,g,latest){
  if(single)reasons.push('Årstext i en enda betalning – osäker period');
  else if(g.length<min)reasons.push('Kort historik');
  if(missing)reasons.push('Möjlig lucka i månadsserien');
- if(raised)reasons.push('Möjlig prishöjning');
+ if(raised)reasons.push(g.some(x=>x.fx)?'Pris eller valutaeffekt':'Möjlig prishöjning');
  else if(high!==low)reasons.push('Varierande belopp');
  if(old)reasons.push('Kan vara avslutad');
  return {g,last,k,old,rate,reliable:!single&&(stable||raised)&&g.length>=min,
@@ -471,6 +471,7 @@ function scan(){
  candidates=[];render();let ids=fields.map(x=>+$(x).value);
  if(ids.includes(-1)||new Set(ids).size!==3){$('status').textContent=$('scan-feedback').textContent='Välj tre olika kolumner och analysera igen.';return}
  const bookedSEK=/^belopp(i)?(sek|kr)$/.test(String(rows[0][ids[2]]).toLowerCase().replace(/[^a-z]/g,''));
+ const originalColumn=rows[0].findIndex(x=>/^(ursprungligtbelopp|originalbelopp|beloppiutlandskvaluta|originalamount)$/.test(String(x).toLowerCase().normalize('NFD').replace(/[^a-z]/g,'')));
  let currency=columns(rows[0])[3],groups=new Map(),bad=0,skip=0,duplicates=0,used=0,latest=-Infinity,seen=new Set();
  for(let r of rows.slice(1)){
  if(!excel&&r.length!==rows[0].length){bad++;continue}
@@ -481,7 +482,10 @@ function scan(){
  if($('sign').value==='negative'?a>=0:a<=0){skip++;continue}
  let k=merchant(n);if(!k){bad++;continue}
  let sig=JSON.stringify([t,a,n]);if(seen.has(sig)){duplicates++;continue}seen.add(sig);used++;
- if(!groups.has(k))groups.set(k,[]);groups.get(k).push({t,a:Math.abs(a),n,fx:fx.test(n)||!!(bookedSEK&&r[currency]&&fx.test(String(r[currency])))})
+ const code=String(r[currency]||'').trim().toUpperCase();
+ const foreign=bookedSEK&&originalColumn>=0&&originalColumn!==ids[2]&&/^(USD|EUR|GBP)$/.test(code)?amount(r[originalColumn]):null;
+ const original=foreign?{currency:code,cents:Math.abs(foreign)}:null;
+ if(!groups.has(k))groups.set(k,[]);groups.get(k).push({t,a:Math.abs(a),n,original,fx:fx.test(n)||!!(bookedSEK&&r[currency]&&fx.test(String(r[currency])))})
  }
  for(const [k,g] of groups){
   candidates.push(...detect(k,g,latest));
@@ -490,7 +494,7 @@ function scan(){
  candidates.sort((a,b)=>a.category-b.category||b.annual-a.annual);
  $('status').textContent=source+' · '+used+' utgifter · '+skip+' övriga belopp · '+bad+' ogiltiga rader · '+duplicates+' möjliga dubbletter. Kontrollera kolumner och tecken.';render();
  $('scan-feedback').textContent='Analys klar · '+used+' utgifter · '+candidates.length+' betalningsserier.';
- $('to-common').hidden=!mailReady||!candidates.length||!importedRows.length;
+ $('to-common').hidden=!mailReady||!(candidates.length+extra.length);
 }
 function el(tag,txt){let e=document.createElement(tag);e.textContent=txt;return e}
 function totals(){
@@ -706,5 +710,5 @@ if('serviceWorker' in navigator&&window.isSecureContext&&location.protocol!=='fi
 }
 </script>
 <script defer src="./mail-queue.js?v=0.7.3" integrity="sha256-XqzO7+KnuAUY80RNCowVqwxXbkb+20AOY+79b0fUZTI="></script>
-<script defer src="./email.js?v=0.7.3" integrity="sha256-XZnfv1up7OE5zi9TxPuWKSK1jP+wV2Io6/3Tmevpg3g="></script>
+<script defer src="./email.js?v=0.7.3" integrity="sha256-BE4oc2AeFx/cmG2F/UgjI0D7yXChLAKBwy8XwRpw7c0="></script>
 </html>

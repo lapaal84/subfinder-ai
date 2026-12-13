@@ -38,7 +38,7 @@ test('21 Samlingsköp',()=>assert.equal(mail('Product: Alpha\nProduct: Beta\nSub
 test('31 Gratis',()=>assert.equal(mail('Gratis medlemskap').kind,'Gratis medlemskap'));
 test('32 Reklam',()=>assert.ok(!mail('Skaffa Premium för 99 kr/månad').fee));
 test('33 Okänd',()=>assert.ok(!ui.bankDraft(series('APPLE.COM/BILL'))));
-test('34 Utkast',()=>assert.match(ui.bankDraft({...series(),manual:{name:'Studio',kind:'Sannolikt'}}),/upp mitt abonnemang på Studio/));
+test('34 Utkast',()=>assert.match(ui.bankDraft({...series(),eligible:true,manual:{name:'Studio',kind:'Sannolikt'}}),/upp mitt abonnemang på Studio/));
 test('35 Fel domän',()=>assert.ok(!ui.officialLink('support.apple.com.invalid','/sv-se/118212')));
 test('36 Portal',()=>assert.equal(ui.officialLink('www.vtsup.com','/en/'),'https://www.vtsup.com/en/'));
 test('37 Konflikt',()=>{
@@ -50,4 +50,40 @@ test('39 Manuell identifiering',()=>assert.ok(ui.applyReview({...series(),catego
 test('40 Återställ utan sidoeffekt',()=>{
   const c=series();assert.ok(!ui.applyReview(c,{kind:'Historisk'},90).countInOverview);
   assert.ok(ui.applyReview(c,null,90).countInOverview);
+});
+test('18,42,43,45 Bank + Gmail + förmedlare räknas en gång oavsett ordning',()=>{
+  const c=ui.applyReview({...series('CCBill seller: Studio'),category:1,initial:false,include:false},null,90);
+  const items=[90,60].map(t=>({account:'a',h:mail('Merchant: Studio\nMonthly subscription payment received 99 SEK','@ccbill.com',t)}));
+  for(const first of [true,false]){
+    ui.reconcile(first?items:[],first?[]:[c],90);
+    const r=ui.reconcile(items,[c,c],90);
+    assert.equal(r.unmatched.length,0);
+    assert.equal(r.groups.size,1);
+    assert.equal([...r.groups.values()][0].result.annual,118800);
+  }
+});
+test('Avtal med motstridig identifierare får ingen koppling',()=>{
+  const c=series('CCBill avtal:TESTA');
+  const h=mail('Merchant: Studio\nMonthly subscription payment received 99 SEK','@ccbill.com');
+  h.fields.Avtalsnummer='TESTB';
+  assert.equal(ui.seriesEvidence(c,[{h,account:'a'}]).score,0);
+});
+test('Okänd betalning får inte utkast genom enbart namn',()=>{
+  assert.equal(ui.bankDraft(ui.applyReview(series('Epoch'),{name:'Studio'},90)),'');
+});
+test('Ursprungsbelopp från egen kolumn, ingen antagen växelkurs',()=>{
+  const c=series('CCBill');
+  for(const x of c.g)x.original={currency:'EUR',cents:1000};
+  c.last.a=10300;
+  assert.equal(ui.movement(c),'Möjlig valutaeffekt');
+  const h=mail('Merchant: Studio\nMonthly subscription payment received 10 EUR','@ccbill.com');
+  assert.equal(ui.seriesEvidence(c,[{account:'a',h}]).dates,1);
+});
+test('Kortnummerform och hemliga fält förkastas i mejl',()=>{
+  for(const value of ['1'.repeat(16),'CVV','lösenord','engångskod'])
+    assert.equal(mail('Subscription confirmed monthly 99 SEK '+value),undefined);
+});
+test('Ingen uppsägning riktad mot enbart förmedlaren',()=>{
+  const c=ui.applyReview(series('Epoch'),{kind:'Sannolikt',name:'Epoch'},90);
+  assert.ok(!ui.bankDraft(c));
 });
