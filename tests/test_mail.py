@@ -2,7 +2,7 @@
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse,parse_qs
-from datetime import datetime,timezone
+from datetime import datetime,timezone,timedelta
 import tempfile,threading,os,shutil,json
 from playwright.sync_api import sync_playwright,expect
 
@@ -176,6 +176,35 @@ with sync_playwright() as pw:
   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
   p.locator('#clear').click()
   assert not cards.count() and not p.locator('.mail-account').count()
+  assert not errors,errors
+  # Samma underlag ska ge samma gemensamma kort i båda ordningarna.
+  def recurring_bank():
+   data='Datum;Text;Belopp\n'
+   for i,price in enumerate([129,99,99]):
+    date=datetime.now(timezone.utc).date()-timedelta(days=i*30)
+    data+=f'{date};Spotify;-{price}\n'
+   p.locator('#file').set_input_files(dict(name='series.csv',mimeType='text/csv',buffer=data.encode()))
+   expect(p.locator('#monthly')).to_contain_text('129,00')
+   p.locator('#scan').tap()
+   expect(p.locator('#scan-feedback')).to_contain_text('Analys klar')
+  def registration():
+   account=add('gmail','series')
+   account.get_by_text('Sök',exact=True).tap()
+   expect(account).to_contain_text('Klar ·',timeout=20000)
+  for before,after in [(recurring_bank,registration),(registration,recurring_bank)]:
+   before()
+   after()
+   expect(spotify).to_have_count(1)
+   expect(spotify).to_contain_text('Bank + e-post')
+   expect(spotify).to_contain_text('Högre än')
+   expect(spotify).to_contain_text('Beräknad nästa')
+   expect(spotify).to_contain_text('Möjligt registreringsmejl')
+   expect(p.locator('#sync-feedback')).to_contain_text('samordnats')
+   expect(p.locator('.joint-total')).to_have_count(1)
+   expect(p.locator('.joint-total')).to_contain_text('129,00')
+   assert not spotify.locator('textarea').count()
+   p.locator('#clear').tap()
+   assert not p.locator('.joint-total').count()
   assert not errors,errors
   print(engine.name,'simulerad OAuth och e-post OK',flush=True)
   browser.close()

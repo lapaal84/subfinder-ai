@@ -429,7 +429,7 @@ async function search(data,signal){
   job=null;
 }
 self.onmessage=async({data})=>{
-  if(data.type==='version'){postMessage({type:'version',version:'0.7.1'});return}
+  if(data.type==='version'){postMessage({type:'version',version:'0.7.2'});return}
   if(data.type==='permit'){
     if(waiting?.id===data.id)waiting.grant();
     return;
