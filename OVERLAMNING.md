@@ -6,4 +6,4 @@ Main 0.7.3 (587813f), PR #9 sammanfogad. Gren codex/performance-0.7.4. Fysiskt i
 
 Läs [AGENTS.md](AGENTS.md) och följ rutinen där. [Projektminnet](PROJEKTMEMORY.md) länkar kod, historik och testlogg. För kostnader, börja i [problem](KANDA-PROBLEM.md) och [beslut](BESLUT.md).
 
-Etapp 6 klar. Nästa steg är slutliga webbläsarprov och prestandajämförelse.
+Etapp 7 klar. Nästa steg är slutrapport, överlämning och PR.

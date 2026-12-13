@@ -117,3 +117,17 @@ Vid utvecklingsprovet användes inga verkliga Gmail-konton, inloggade betalporta
 ## 0.7.3 · fysisk iPad 2026-12-13
 
 Anonymiserad användarrapport. Två Gmail-konton, fem års djupsökning. Åtkomsten löpte ut vid första observerade avbrottet med 4 555 lästa mejl. Delresultaten fanns kvar och båda kontona återanslöts. Ett konto slutförde med 6 029 lästa mejl. På det andra startades av misstag en ny grundlig sökning. Ett samordnat kort och 13 separata serier fanns kvar. Delvis godkänt. Fortsättning på båda kontona kunde inte verifieras. Minst en timme för cirka 6 000 mejl är användarens uppskattning utan instrumentering. Behövs tydligare återanslutning och omstartsskydd.
+
+## 0.7.4 · 2026-12-13 · syntetiskt och simulerat på Linux
+
+| Metod | Förväntan | Utfall och åtgärd |
+|---|---|---|
+| Node 24, varje tests/*.cjs | Behåll 129 tidigare tester och skydda nya kö-, avbrotts- och återbruksfall | Godkänt 139/139. Analys 14, Hunter 40, precision 43, kö 18, säkerhet 5 och serier 19. Tidigare test för rättvis kö visade att kostnadsfria köbiljetter behövde behålla sitt startavstånd. Korrigerat. |
+| [Kötester](tests/test_queue.cjs) | 12 500 mejl, parallellitet, begränsning per konto och gemensamt, dagligt stopp, 403, 429, Retry-After, 401, ändrad historik och avbrott | Godkänt. Oordnade svar återupptas utan dubblering. Numeriskt test-ID noll återanvändes först inte. Normalisering till sträng och nytt test. |
+| [E-posttest](tests/test_mail.py), Chromium 156 och WebKit 26.5, simulerad OAuth och Gmail | Flera konton, snabb, grundlig och djup, perioder, båda importordningarna, sökposition och bevarade resultat | Godkänt. Fel konto avvisades. Rätt konto fortsatte. Dialogens fyra val, flikbyte med simulerat nätfel, återupptagning, mätare, manuell delning och utkast provades. Ett tvetydigt testval begränsades till exakt knapptext. |
+| [Bankprov](tests/test_app.py), samma motorer vid 320, 390 och 820 px | Handelsbanken, CSV/XLSX/ZIP, svensk tolkning, manuella val och säkerhetsgränser | Godkänt för alla sex kombinationer. Offlineomladdning i Chromium. |
+| [Uppgradering](tests/test_upgrade.py) | Avvisa blandade filer och behåll gammal cache tills ny är komplett | Godkänt i Chromium från 0.6.1, 0.6.2, 0.6.3, 0.7, 0.7.1, 0.7.2 och 0.7.3. Båda motorer vid 390 och 820 px för startfel. |
+| [Prestandaprov](PRESTANDA-0.7.4.md), syntetiskt nät och verklig lokal bearbetning | Jämför samma data i båda versionerna. Kontrollera antal och falska träffar | Godkänt för syntetiskt facit. Vid 6 000 nya mejl över två konton minskade simulerad tid från 76,53 till 32,13 minuter. 15 minuter nås inte kallt. Tillfälliga minnestoppar ökade i de största proven. |
+| Projektkontroll, reproducerbar försegling, jämförelse mot 587813f | SRI, CSP, offlinepaket, versionsnummer, OAuth, inga nya lagringsgränssnitt, giltiga dokumentlänkar | Godkänt. Ingen fakturering aktiverad. Publika Google-regler och CORS-preflight granskade. |
+
+Fysisk iPad och iPhone, verklig Gmail, inloggad batch, iOS-minnestryck, faktisk OS-frysning av arbetare och installation på hemskärm återstår. Flikbyte och stopp i simulering visar inte att iOS kan fortsätta i bakgrunden.

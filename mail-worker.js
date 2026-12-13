@@ -181,7 +181,7 @@ async function gmail(a,job,signal,visit,progress){
       checkCursor(job,job.url);
       const page=await request(a,job.url,signal);
       job.urls.add(job.url);
-      job.page=[...new Set((page.messages||[]).map(x=>x.id))].filter(id=>!job.seen.has(id));
+      job.page=[...new Set((page.messages||[]).map(x=>String(x.id)))].filter(id=>!job.seen.has(id));
       job.found=job.seen.size+job.page.length;
       job.exact=!page.nextPageToken;
       job.offset=0;

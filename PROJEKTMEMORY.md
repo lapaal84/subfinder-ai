@@ -63,3 +63,4 @@ Bas 587813f, PR #9 sammanfogad. [iPad-provet](TESTRESULTAT.md) gav uppskattnings
 - 4. Glesare automatiska uppdateringar och högst 25 synliga e-postkort per sida. Node och projektkontroll godkända.
 - 5. Kontospecifik återanslutning med bevarade träffar, cache och sökposition. Node och projektkontroll godkända.
 - 6. Omstartsbekräftelse, fortsatt visning av tidigare träffar och sökstatistik. Node och projektkontroll godkända.
+- 7. 139 Node-tester och webbläsarprov godkända, mätvärden och minnesrisk dokumenterade. Node och projektkontroll godkända.

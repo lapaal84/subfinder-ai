@@ -285,3 +285,58 @@ test('Överlappande period, ny listning och explicit omstart',async()=>{
   await sim.send({...start,force:true});
   assert.equal(reads,2);
 });
+test('För gammal Gmail-historik ger ny fullhämtning och inga gamla sammanfattningar',async()=>{
+  let detail=0,history=0;
+  const sim=simulate('gmail',async u=>{
+    if(u.pathname.endsWith('/history')){history++;return error(404,'notFound')}
+    if(u.pathname.endsWith('/profile'))return ok({historyId:'20'});
+    if(u.pathname.endsWith('/labels'))return ok({labels:[]});
+    if(u.pathname.endsWith('/messages'))return ok({messages:[{id:'a'}]});
+    detail++;return ok({internalDate:Date.now(),payload:{headers:[]}});
+  });
+  vm.runInNewContext("account.history='1'",sim.env);
+  for(const mode of ['fast','full'])await sim.send({type:'search',mode,from:0});
+  assert.equal(history,1);assert.equal(detail,2);assert.equal(sim.events.at(-1).reused,0);
+});
+
+test('Projektets startavstånd och högst åtta aktiva, andra konton går vidare',()=>{
+  const env={};vm.runInNewContext(source('mail-queue.js'),env);
+  let t=0,timer;
+  const q=env.createMailQueue(()=>t,(fn,ms)=>timer={fn,ms},()=>timer=null);
+  const served=[];
+  const owners=Array.from({length:10},(_,i)=>({worker:{postMessage(){served.push({i,t})}}}));
+  owners.forEach((owner,id)=>q.handle(owner,{type:'enqueue',id,cost:60,parallel:true}));
+  const go=()=>{t+=timer.ms;timer.fn()};
+  while(served.length<8)go();
+  assert.equal(served.length,8);
+  q.handle(owners[0],{type:'release',id:0,delay:60000,project:true});
+  while(served.length===8)go();
+  assert.ok(served[8].t-served[7].t>=60000);
+  for(let i=1;i<served.length;i++)assert.ok(served[i].t-served[i-1].t>=40);
+});
+test('En långsam anslutning sänker parallelliteten till ett anrop',()=>{
+  const env={};vm.runInNewContext(source('mail-queue.js'),env);
+  let t=0,timer,granted=0;
+  const q=env.createMailQueue(()=>t,(fn,ms)=>timer={fn,ms},()=>timer=null);
+  const owner={worker:{postMessage(){granted++}}};
+  for(let id=0;id<10;id++)q.handle(owner,{type:'enqueue',id,cost:60,parallel:true});
+  const release=id=>q.handle(owner,{type:'release',id,success:true});
+  const until=n=>{while(granted<n){t+=timer.ms;timer.fn()}};
+  for(let id=0;id<6;id++){until(id+1);release(id)}
+  until(8);t+=3000;release(6);assert.ok(!timer);
+  release(7);assert.equal(granted,9);
+});
+test('ID noll och motsvarande sträng återanvänds även efter nätavbrott',async()=>{
+  let detail=0,broken=true;
+  const sim=simulate('gmail',async u=>{
+    if(u.pathname.endsWith('/labels'))return ok({labels:[]});
+    if(u.pathname.endsWith('/messages'))return ok({messages:[{id:0},{id:'0'},{id:1}]});
+    if(u.pathname.endsWith('/1')&&broken){broken=false;throw new TypeError('offline')}
+    detail++;return ok({internalDate:Date.now(),payload:{headers:[]}});
+  });
+  const start={type:'search',mode:'full',from:0};
+  await sim.send(start);assert.equal(sim.events.at(-1).type,'error');
+  await sim.send({type:'resume'});await sim.send(start);
+  assert.equal(sim.events.at(-1).reused,2);
+  assert.equal(detail,2);
+});

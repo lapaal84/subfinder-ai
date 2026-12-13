@@ -222,7 +222,7 @@ function startEmail(queue,release){
       progress.textContent=message+(stats?' · '+stats:'');
       meter.hidden=!a.period;
       if(!a.partial||a.estimate){
-        meter.max=Math.max(1,a.estimate||0,a.count+(a.partial?1:0));
+        meter.max=Math.max(1,a.estimate||0,a.partial?Math.ceil(a.count/0.99)+1:a.count);
         meter.value=a.partial?a.count:meter.max;
       }else meter.removeAttribute('value');
     };
@@ -263,7 +263,7 @@ function startEmail(queue,release){
         }
         renderMail();
         run.textContent=a.period?'Ny sökning':'Sök';
-        a.show(resume.hidden?'Ansluten':'Ofullständig – återuppta samma sökning');
+        a.show(resume.hidden?(a.period&&!a.partial?'Ansluten · klar':'Ansluten'):'Ofullständig – återuppta samma sökning');
         return;
       }
       if(type==='deleted'){
