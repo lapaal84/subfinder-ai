@@ -110,6 +110,7 @@ function startEmail(queue,release){
     if(!document.hidden&&dirty&&!results.contains(document.activeElement))renderMail();
   });
   function remove(a,preserve=false){
+    if(!preserve&&vault&&a.name&&a.provider==='gmail'){state(vault);schedule(true)}
     clearTimeout(a.probe);a.worker.terminate();
     queue.remove(a);
     a.hits.clear();
@@ -235,6 +236,8 @@ function startEmail(queue,release){
       if(!accounts.has(a)||queue.handle(a,data))return;
       const {type,count,skipped,hit}=data;
       if(type==='ready'){
+        if(vault&&provider==='gmail'&&!expected&&profiles.has(data.name)&&
+           ![...accounts].some(b=>b!==a&&b.name===data.name&&b.provider===provider))offline(profiles.get(data.name));
         const previous=[...accounts].find(b=>b!==a&&b.provider===provider&&b.name===data.name);
         if(expected&&expected!==previous){
           remove(a,true);
@@ -274,7 +277,11 @@ function startEmail(queue,release){
         for(const [id,h] of data.cache.summaries)remember(a,id,h);
         schedule(true);return;
       }
-      if(type==='negative'){remember(a,data.id,null);return}
+      if(type==='negative'){remember(a,data.id,null);a.hits.delete(data.id);return}
+      if(type==='uncached'){
+        if(vault){vault.records.get(a.name)?.delete(data.id);compact=true;schedule()}
+        return;
+      }
       if(type==='invalidate'){
         vault?.records.delete(a.name);compact=true;a.hits.clear();a.incoming?.clear();
         schedule();refreshSoon();return;
@@ -976,8 +983,9 @@ function startEmail(queue,release){
     if(!vault.records.has(a.name))vault.records.set(a.name,new Map());
     const map=vault.records.get(a.name);
     if(map.has(id)&&map.get(id)===hit)return;
-    map.set(id,hit);
-    updates.push([a.name,id,hit]);
+    const record=SmartMemory.minimal(hit);
+    map.set(id,record);
+    updates.push([a.name,id,record]);
     schedule(updates.length>=100);
   }
   function schedule(now=false){
@@ -1026,7 +1034,7 @@ function startEmail(queue,release){
   function lock(){
     vault=null;updates=[];failedSave=changed=compact=false;profiles.clear();
     clearTimeout(writeTimer);writeTimer=null;
-    mem('pass').value='';mem('bank').checked=false;
+    mem('pass').value='';mem('bank').checked=false;mem('error').textContent='';
     clear();reset();showMemory();
   }
   function offline(profile){
@@ -1101,16 +1109,22 @@ function startEmail(queue,release){
     if(!mem('state'))return;
     const unavailable=()=>mem('state').textContent='Lokalt minne saknas eller är blockerat. Använd sessionsläget.';
     if(typeof SmartMemory==='undefined'||!crypto.subtle){unavailable();return}
+    const changes=new BroadcastChannel('smart:'+location.pathname.replace(/index\.html$/,''));
+    changes.onmessage=()=>{if(vault)lock();probe()};
     const probe=()=>SmartMemory.inspect().then(id=>{if(!vault){revision=id;showMemory()}}).catch(unavailable);
     probe();
     mem('create').onclick=()=>enter('create');
     mem('open').onclick=()=>enter('open');
     mem('file').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)enter('import',file)};
     mem('bank').onchange=mem('delay').onchange=()=>schedule(true);
-    mem('lock').onclick=async()=>{await flush();lock();probe()};
+    mem('lock').onclick=async()=>{
+      mem('active').hidden=true;
+      for(const a of accounts)a.worker.terminate();
+      await flush();lock();probe();
+    };
     mem('delete').onclick=async()=>{
       if(!confirm('Radera hela minnet på enheten och tömma arbetsvyn? Kopior i Filer påverkas inte.'))return;
-      try{await flush();await SmartMemory.erase(revision);revision=undefined;lock();mem('error').textContent='Minnet är raderat.'}
+      try{await flush();await SmartMemory.erase(revision);revision=undefined;lock();changes.postMessage('erase');mem('error').textContent='Minnet är raderat.'}
       catch{mem('error').textContent='Radering misslyckades. Kontrollera andra flikar och ladda om.'}
     };
     mem('forget').onclick=async()=>{
@@ -1119,7 +1133,7 @@ function startEmail(queue,release){
       for(const a of accounts)if(a.name===name)remove(a);
       profiles.delete(name);vault.records.delete(name);choices.clear();
       for(const m of edits.values())if(m.account===name)m.account='';
-      compact=changed=true;await flush();
+      compact=changed=true;await flush();if(!failedSave)changes.postMessage('erase');
     };
     for(const id of ['continue','sync'])mem(id).onclick=()=>{
       const a=[...accounts].find(a=>a.provider==='gmail'&&a.name===mem('owner').value);
@@ -1141,6 +1155,8 @@ function startEmail(queue,release){
     }
     for(const event of ['pointerdown','keydown','touchstart'])document.addEventListener(event,()=>{checkTime();lastActivity=Date.now()},true);
     setInterval(checkTime,5000);
+    // Fånga även sparade delresultat när statusraden uppdateras glest.
+    setInterval(()=>{if(vault&&[...accounts].some(a=>a.busy&&a.provider==='gmail'))schedule(true)},15000);
     document.addEventListener('visibilitychange',()=>{checkTime();if(document.hidden)flush();else probe()});
     window.addEventListener('pagehide',()=>{if(vault)lock();mem('pass').value=''});
     window.addEventListener('pageshow',probe);

@@ -81,13 +81,24 @@ const SmartMemory=(()=>{
     });
   }
   const erase=id=>commit(id,null,[],true);
+  // Spara bara analysens fält. Nya fält i arbetaren kräver ett aktivt beslut.
+  const allowed=new Set(('gmailId service provider domain event cents time day folder risk aligned recurring period next '+
+    'receipt registration detected processor fields links generic unresolved conflicts kind reason blocked proof paid fee sequence').split(' '));
+  function minimal(hit){
+    if(!hit)return hit;
+    const out={};
+    for(const k of allowed)if(Object.hasOwn(hit,k))out[k]=hit[k];
+    if(out.folder)out.folder=out.folder.replace(/(?:\d[ -]?){13,19}|(?:password|lösenord|engångskod|otp|cvc|cvv|token|säkerhetskod).*/ig,'…');
+    return out;
+  }
   async function unlock(bundle,phrase){
     const {head,parts}=bundle;
-    check(head.format===format&&Array.isArray(parts)&&parts.length<=100000);
+    if(head.format!==format)throw Error('version');
+    check(Array.isArray(parts)&&parts.length<=100000);
     const key=await derive(phrase,head.salt);
     const meta=await open(key,head);
     if(meta.schema!==schema||meta.cursor!==cursor||meta.rules!==rules)throw Error('version');
-    check(meta.ids.length===parts.length&&new Set(meta.ids).size===parts.length);
+    check(Array.isArray(meta.ids)&&meta.ids.length===parts.length&&new Set(meta.ids).size===parts.length);
     const byId=new Map(parts.map(p=>[p.id,p]));
     const records=new Map();
     for(const id of meta.ids){
@@ -108,8 +119,17 @@ const SmartMemory=(()=>{
     const owners=new Set();
     for(const a of meta.accounts){
       check(typeof a.name==='string'&&!owners.has(a.name)&&Array.isArray(a.visible));
+      check(!a.spec||Number.isFinite(a.spec.from)&&Number.isFinite(a.spec.days)&&typeof a.spec.mode==='string');
+      check(!a.targets||Array.isArray(a.targets)&&a.targets.every(Number.isInteger));
+      check(!a.history||typeof a.history==='string');
       owners.add(a.name);
       for(const id of a.visible)check(records.get(a.name)?.get(id));
+    }
+    check(!meta.delay||['5','15','60'].includes(meta.delay));
+    for(const entry of meta.choices)check(Array.isArray(entry)&&entry.length===2&&entry.every(x=>typeof x==='string'));
+    for(const item of meta.bank){
+      check(meta.keep&&typeof item.k==='string'&&Array.isArray(item.g)&&item.g.length>=2&&Number.isFinite(item.coverage));
+      check(item.g.every(x=>Number.isFinite(x.t)&&Number.isFinite(x.a)));
     }
     for(const owner of records.keys())check(owners.has(owner));
     return {key,salt:head.salt,rev:head.id,headBytes:JSON.stringify(head).length,meta,records,bytes:JSON.stringify(bundle).length};
@@ -138,5 +158,5 @@ const SmartMemory=(()=>{
     await commit(undefined,head,bundle.parts.map(fields));
     return s;
   }
-  return {create,save,read,inspect,erase,unlock,restore,seal,open};
+  return {minimal,create,save,read,inspect,erase,unlock,restore,seal,open};
 })();

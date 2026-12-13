@@ -19,6 +19,15 @@ def exercise(p,engine,add):
     row.get_by_text('Sök',exact=True).click()
     expect(row).to_contain_text('Komplett',timeout=30000)
     expect(m('state')).to_contain_text('8 sparade')
+    # En syntetisk härledd serie, utan uppladdning av kontoutdrag.
+    p.evaluate("""()=>{
+      const end=Math.floor(Date.now()/86400000);
+      const g=[-60,-30,0].map(x=>({t:end+x,a:9900,n:'DemoStudio'}));
+      const c=classify('demostudio',g,end);
+      window.dispatchEvent(new CustomEvent('bank-analysis',{detail:{series:[{...c,coverage:end}],transactions:[]}}));
+    }""")
+    m('bank').check()
+    p.wait_for_function("async secret=>(await SmartMemory.unlock(await SmartMemory.read(),secret)).meta.bank.length===1",arg=phrase)
     p.reload()
     expect(m('state')).to_contain_text('låst')
     expand()
@@ -27,6 +36,7 @@ def exercise(p,engine,add):
     expect(m('error')).to_contain_text('lösenfras')
     unlock()
     expect(p.locator('#mail-results')).to_contain_text('Spotify')
+    assert m('bank').is_checked()
     with p.expect_popup() as popup:m('sync').click()
     popup.value.locator('#login').tap()
     expect(row).to_contain_text('Återanvända 8',timeout=30000)
@@ -45,8 +55,19 @@ def exercise(p,engine,add):
     m('lock').click()
     expect(m('active')).to_be_hidden()
     assert 'example.invalid' not in p.locator('body').text_content()
+    unlock()
+    other=p.context.new_page()
+    other.goto(p.url)
+    other.locator('#mem-controls summary').click()
+    other.locator('#mem-pass').fill(phrase)
+    other.locator('#mem-open').click()
+    expect(other.locator('#mem-state')).to_contain_text('upplåst')
+    p.evaluate("()=>{const t=Date.now();Date.now=()=>t+3600001;document.dispatchEvent(new Event('visibilitychange'))}")
+    expect(m('active')).to_be_hidden()
     m('delete').click()
     expect(m('state')).to_contain_text('Avaktiverat')
+    expect(other.locator('#mem-active')).to_be_hidden()
+    other.close()
     print(engine,'sparning, omladdning, synkronisering, lås, kopia och radering OK',flush=True)
     for n in (1000,6000,15000,50000):
         print(engine,n,p.evaluate("""async n=>{
@@ -66,6 +87,10 @@ def exercise(p,engine,add):
           try{await m.save(s,state,rows.slice(0,1))}catch{aborted=true}
           IDBObjectStore.prototype.put=put;
           if(!aborted||(await m.read()).parts.length!==bundle.parts.length)throw Error('atomic');
+          IDBObjectStore.prototype.put=function(){throw new DOMException('full','QuotaExceededError')};
+          try{await m.save(s,state,[]);throw Error('quota')}catch(e){if(e.name!=='QuotaExceededError')throw e}
+          IDBObjectStore.prototype.put=put;
+          if(await m.inspect()!==s.rev)throw Error('quota overwrite');
           await m.erase(s.rev);
           return [v.bytes,Math.round(end-start),Math.round(finish-end),performance.memory?.usedJSHeapSize];
         }""",n),flush=True)

@@ -357,3 +357,19 @@ test('Smart Memory sparar negativa ID:n och flyttar inte historik vid fel',async
   assert.equal(sim.events.at(-1).history,'9');
   assert.ok(sim.events.some(e=>e.type==='negative'&&e.id==='a'));
 });
+test('Återöppnat minne, ny etikett, borttagning och nytt mejl',async()=>{
+  const fetched=[];
+  const sim=simulate('gmail',async u=>{
+    if(u.pathname.endsWith('/history')){
+      assert.equal(u.searchParams.get('startHistoryId'),'3');
+      return ok({history:[{messagesDeleted:[{message:{id:'b'}}],labelsRemoved:[{message:{id:'c'}}]}],historyId:'6'});
+    }
+    if(u.pathname.endsWith('/labels'))return ok({labels:[]});
+    if(u.pathname.endsWith('/messages'))return ok({messages:['a','c','d'].map(id=>({id}))});
+    fetched.push(u.pathname.split('/').at(-1));return ok({internalDate:Date.now(),payload:{headers:[]}});
+  });
+  await sim.send({type:'restore',cache:{history:'3',summaries:new Map(['a','b','c'].map(id=>[id,null]))}});
+  await sim.send({type:'search',remember:true,mode:'full',from:0});
+  assert.deepEqual(fetched,['c','d']);assert.equal(sim.events.at(-1).history,'6');
+  assert.equal(vm.runInNewContext("summaries.has('b')",sim.env),false);
+});

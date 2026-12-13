@@ -22,3 +22,15 @@ test('Fel lösenfras, schema, regelversion och saknad del av säkerhetskopia',as
   await assert.rejects(m.unlock(data,phrase()));await assert.rejects(m.unlock(await bundle(2),text),/version/);
   await assert.rejects(m.unlock({...data,parts:[]},text));
 });
+test('Tillåt bara strukturerad analys, maskera känsliga mappnamn',()=>{
+  const h=m.minimal({service:'Test',folder:'OTP demo',payload:{},body:'demo',access_token:'demo',attachment:'demo'});
+  assert.deepEqual(Object.keys(h),['service','folder']);
+  assert.equal(h.folder,'…');
+});
+test('Avvisa okänd databas och sökposition före import',async()=>{
+  const text=phrase(),{key,salt}=await m.create(text);
+  for(const [schema,cursor] of [[2,1],[1,2]]){
+    const header=await m.seal(key,{schema,cursor,rules:1});
+    await assert.rejects(m.unlock({head:{...header,salt,format:'SF-GCM-1'},parts:[]},text),/version/);
+  }
+});

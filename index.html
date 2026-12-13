@@ -154,7 +154,7 @@ dialog button{width:100%;margin-top:8px}
 <p>Hitta abonnemang och få hjälp att säga upp dem. Inget skickas eller avslutas automatiskt. Valfritt och endast med läsbehörighet. Kräver internet och registrerade OAuth-klienter.</p>
 <details><summary>Vad läses och sparas?</summary>
 <p>Vi hämtar meddelanden från hela den tillgängliga brevlådan, även arkiv, skräppost, papperskorg, skickat, kampanjer och egna mappar. Analysen sker på enheten. Inga bilagor öppnas. Stora sökningar kan ta lång tid.</p>
-<p>Kunduppgifter, utkast, konton, träffar och åtkomst finns som standard bara i arbetsminnet. Utkast rensas vid ny sökning eller bortkoppling. Urklipp hanteras av din enhet. Koppla från för att rensa ett konto. Återkalla behörigheter hos leverantören för att ta bort själva samtycket.</p></details>
+<p>Kunduppgifter, utkast, konton, träffar och åtkomst finns som standard bara i arbetsminnet. Utkast rensas vid ny sökning eller bortkoppling. Urklipp hanteras av din enhet. Koppla från tar bort kontot ur vyn. Radera sparade analyser separat i Smart Memory. Återkalla behörigheter hos leverantören för att ta bort själva samtycket.</p></details>
 <div class="actions"><button id="mail-gmail">+ Gmail</button><button id="mail-ms">+ Microsoft</button></div>
 <p role="status" id="mail-start">E-postmodulen har inte startat. Om texten står kvar, öppna appen i Safari med JavaScript och internet aktiverade.</p>
 <p role="status" id="mail-note"></p>
@@ -735,6 +735,6 @@ if('serviceWorker' in navigator&&window.isSecureContext&&location.protocol!=='fi
 }
 </script>
 <script defer src="./mail-queue.js?v=0.7.5" integrity="sha256-y/E1nefnE2Sh4JvwqVsUXCubvo9KTSS4/5GBSh/dkt0="></script>
-<script defer src="./memory.js?v=0.7.5" integrity="sha256-FcuukQDAFRySbOxIzlCoNzA0PUpBcoqQUXYvtfMMLG8="></script>
-<script defer src="./email.js?v=0.7.5" integrity="sha256-6335sWH+7eR7zCJCCQx9z1k0lQuBDLoK7EPkQRY0QxU="></script>
+<script defer src="./memory.js?v=0.7.5" integrity="sha256-VDCqds1QwMAAVeFvE4G+cMq8qDEKa9ic5Mxb6JNggIA="></script>
+<script defer src="./email.js?v=0.7.5" integrity="sha256-ZcJfTgLBYQql/BEv9nzxGr8Xj1xTcUy6JUvj6bYnG2Q="></script>
 </html>

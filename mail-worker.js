@@ -515,7 +515,10 @@ async function search(data,signal){
     if(m.gmailId){
       if(hit)hit.gmailId=m.gmailId;
       if(!m.incomplete)summaries.set(m.gmailId,hit||null);
-      else summaries.delete(m.gmailId);
+      else{
+        summaries.delete(m.gmailId);
+        if(job.remember)postMessage({type:'uncached',id:m.gmailId});
+      }
       if(job.remember&&!hit&&!m.incomplete)postMessage({type:'negative',id:m.gmailId});
     }
     job.count++;
