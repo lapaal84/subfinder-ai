@@ -46,3 +46,4 @@ Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-wo
 - 2. Förmedlaralias, separata avtalsnycklar och lokala referenser. Node-sviter och projektkontroll godkända.
 - 2b. Syntaxkontroll av inbäddad bankkod och korrigerat radslut. Node-sviter och projektkontroll godkända.
 - 3. Riktad Gmail-sökning med eget tidsval, delresultat och återbruk per konto. Node-sviter och projektkontroll godkända.
+- 4. Apple-kvitton, portalvägledning och villkorade utkast. Node-sviter och projektkontroll godkända.

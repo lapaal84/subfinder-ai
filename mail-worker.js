@@ -298,7 +298,7 @@ const brands=[
   ['Amazon Prime','amazon.com'],['GitHub Copilot','github.com'],['Notion','notion.so'],
   ['Duolingo','duolingo.com'],['1Password','1password.com'],['Strava','strava.com']
 ];
-const providers=/\b(paypal|klarna|stripe|paddle|ccbill|adyen|segpay|fastspring|epoch|verotel|vtsup|apple|google)\b/i;
+const providers=/\b(paypal|klarna|stripe|paddle|ccbill|adyen|segpay|fastspring|epoch|verotel|apple|google)\b/i;
 const domainOf=sender=>(sender.match(/@([a-z0-9.-]+)>?\s*$/i)?.[1]||'').toLowerCase();
 // Positiv lista över fältnamn och värdeformat. Inget fritt textutdrag till huvudfliken.
 const identifiers=[
@@ -496,7 +496,7 @@ function reviewMessage(m){
   if(sensitive.test(raw))return;
   const ctx=contextOf(raw,m.folder);
   const domain=domainOf(m.sender);
-  const hostCandidate=domain.match(/(?:^|\.)(paypal|klarna|stripe|paddle|ccbill|segpay|adyen|vtsup|fastspring|epoch|verotel|vtsup|apple|google)\.(?:com|net|eu|se)$/)?.[1];
+  const hostCandidate=domain.match(/(?:^|\.)(paypal|klarna|stripe|paddle|ccbill|segpay|adyen|vtsup|fastspring|epoch|verotel|apple|google)\.(?:com|net|eu|se)$/)?.[1];
   const host=hostCandidate&&['paypal.com','klarna.com','klarna.se','stripe.com','paddle.com','paddle.net',
     'ccbill.com','segpay.com','segpay.eu','adyen.com','fastspring.com','epoch.com','verotel.com','vtsup.com','apple.com','google.com']
     .some(root=>domain===root||domain.endsWith('.'+root))?hostCandidate:null;
@@ -565,6 +565,15 @@ function reviewMessage(m){
   else if(h.registration) [kind,reason]=['Konto','Registrering utan bevis på betalt avtal'];
   else if(!ctx.conditional&&(h.event==='Prishöjning'||recurring&&h.period)) [kind,reason]=['Möjligt','Indikation utan styrkt avtal'];
   else [kind,reason]=['Otillräckligt','Villkor, nekande eller för få signaler'];
+  if(host==='apple'){
+    const products=clean.match(/(?:^|\n)\s*(?:product|produkt|app|item)\s*:/gim)||[];
+    if(products.length>1||/family sharing|familjedelning|combined (?:charge|payment)|samlingsdebitering|flera köp/i.test(clean)){
+      h.unresolved=true;h.service='Apple · flera möjliga köp';
+      [kind,reason]=['Okänd betalning','Kontrollera delade eller samlade köp i köphistoriken'];
+    }else if(!recurring&&/in.app purchase|game purchase|spelköp|köp i app/i.test(clean)){
+      [kind,reason]=['Engångsköp','App- eller spelköp utan abonnemangsstöd'];
+    }
+  }
   if(h.risk)[kind,reason]=['Otillräckligt','Osäker källa'];
   const blocked=excluded.includes(kind);
   if(kind==='Konto'){h.registration=true;h.event='Registrering'}

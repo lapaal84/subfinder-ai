@@ -451,6 +451,29 @@ function startEmail(queue,release){
     results.append(el('small','Belagda perioder per valuta. Bankanalysen ovan är en jämförelse och ingår redan där underlaget räcker.'),
       el('small','Osäker eller okänd kostnad · '+rows.filter(r=>!r.filtered&&!r.annual&&r.status!=='Avslutat').length+' utanför summan.'));
   }
+  function bankHelp(c,id){
+    const d=descriptor(c.last.n);
+    const box=panel(id+'help','Hantera eller avsluta abonnemang');
+    box.append(el('p','Kontrollera mottagare, kvitto och rätt konto i Lösenord. Att stoppa betalningen avslutar inte avtalet. Begär skriftligt slutdatum och kontrollera nästa utdrag.'));
+    if(d.provider==='apple')box.append(el('p','Jämför ordernummer och datum för appar, spel, iCloud, Apple Music och TV+. Familjeköp och flera kvitton kan ha en gemensam debitering.'));
+    const site=helpSites.get(d.provider);
+    if(site){
+      box.append(el('small',site[0]));
+      for(const [label,host,path] of site.slice(1)){
+        const url=officialLink(host,path);
+        if(!url)continue;
+        const link=el('a',label+' · '+host);
+        link.href=url;link.target='_blank';link.rel='noopener noreferrer';box.append(link);
+      }
+    }
+    const draft=bankDraft(c);
+    if(draft){
+      const area=el('textarea','');area.rows=9;area.value=drafts.get(id)||draft;
+      area.oninput=()=>drafts.set(id,area.value);
+      box.append(el('p','Granska mottagare och utkast. Inget skickas.'),area,copyButton(()=>area.value));
+    }else box.append(el('small','Identifiera först tjänsten. Ange namnet och bekräfta ett faktiskt abonnemang för ett utkast.'));
+    return box;
+  }
   function renderMail(){
     results.replaceChildren();
     const items=[];
@@ -557,6 +580,7 @@ function startEmail(queue,release){
         proof.append(el('b','Bank + e-post · '+c.period),el('span','Senaste betalning · '+iso(c.last.t)+' · '+money(c.last.a)),
           el('span','Beräknad nästa efter utdraget · '+c.next));
         const previous=c.g.slice(0,-1).reverse().find(x=>x.a!==c.last.a);
+        if(movement(c))proof.append(el('small',movement(c)));
         if(previous)proof.append(el('span',(previous.a<c.last.a?'Högre':'Lägre')+' än '+money(previous.a)+' den '+iso(previous.t)));
         proof.append(el('small',(signal.reference?'Gemensam betalningsreferens':signal.dates?'Datum och belopp stämmer med serien':'Tjänstens namn eller domän stämmer med serien')+
           '. Kopplingen gäller tjänsten. Kontrollera själv vilket konto som betalar.'));
@@ -673,6 +697,8 @@ function startEmail(queue,release){
 startEmail.version='0.7.3';
 // Endast fasta destinationer. Ingen del av en URL hämtas ur ett meddelande.
 const helpSites=new Map([
+  ['ccbill',['Kontrollera säljaren hos CCBill. Leta efter kundsupport och sökning efter köp.',
+    ['Identifiera betalning · support','support.ccbill.com','/']]],
   ['verotel',['Kontrollera betalningen hos Verotels faktureringssupport. Att stoppa en betalning avslutar inte i sig avtalet med säljaren.',
     ['Faktureringshjälp','www.vtsup.com','/en/']]],
   ['epoch',['Sök efter faktureringshjälp hos Epoch. Kontrollera uppsägningen hos säljaren även om betalningen stoppas.',
@@ -684,7 +710,7 @@ const helpSites=new Map([
   ['Proton',['Granska plan och lagringsutrymme innan du byter till en kostnadsfri plan.',
     ['Logga in','account.proton.me','/'],['Hjälp','proton.me','/support']]],
   ['segpay',['Kontrollera transaktionen och identifiera säljaren innan du kontaktar supporten.',
-    ['Betalningshjälp','cs.segpay.com','/']]],
+    ['Startsida · sök support','segpay.com','/']]],
   ['Viaplay',['Öppna Mitt konto och välj ditt paket. Kontrollera om paketet betalas via en operatör.',
     ['Mitt konto','viaplay.se','/account'],['Kundtjänst','help.viaplay.com','/sv/']]],
   ['Storytel',['Logga in på webbplatsen och öppna kontots abonnemang. Kontrollera vem som står för faktureringen.',
@@ -719,9 +745,9 @@ const helpSites=new Map([
   ['Dropbox',['Öppna kontots plan och välj att nedgradera. Kontrollera lagringsgränsen.',
     ['Konto','www.dropbox.com','/account/plan'],['Återställ lösenord','www.dropbox.com','/forgot']]],
   ['apple',['Öppna Inställningar på iPhone eller iPad, tryck på ditt namn och sedan Abonnemang.',
-    ['Abonnemang','apps.apple.com','/account/subscriptions'],['Kundtjänst','support.apple.com','/sv-se/118428']]],
+    ['Köphistorik','support.apple.com','/sv-se/118212'],['Hantera abonnemang · vägledning','support.apple.com','/sv-se/118428']]],
   ['google',['Välj rätt Google-konto under Betalningar och prenumerationer i Google Play.',
-    ['Prenumerationer','play.google.com','/store/account/subscriptions']]],
+    ['Hjälp med prenumerationer','support.google.com','/googleplay/answer/7018481?hl=sv'],['Prenumerationer','play.google.com','/store/account/subscriptions']]],
   ['paypal',['Kontrollera säljaren under automatiska betalningar. Säg även upp avtalet hos säljaren.',
     ['Automatiska betalningar','www.paypal.com','/myaccount/autopay/']]]
 ]);
@@ -921,6 +947,7 @@ function seriesEvidence(c,entries){
   let direct=false,via=false,reference=false,conflict=false;
   for(const {h,account} of entries){
     if(h.risk||h.blocked||h.unresolved||h.generic)continue;
+    if(h.provider==='apple'&&!h.recurring&&!h.registration)continue;
     const provider=canon(h.provider);
     const mediated=provider&&words.includes(' '+provider+' ');
     const target=company(mediated?words.replace(' '+provider+' ',' '):c.k);
@@ -942,6 +969,13 @@ function seriesEvidence(c,entries){
     if(h.fee&&!h.fee.future){
       if(h.fee.factor&&h.fee.factor!==c.rate)conflict=true;
       const near=c.g.filter(x=>Math.abs(x.t-h.day)<=4);
+      if(h.fee.currency!=='SEK'){
+        const row=near.find(x=>{
+          const price=originalPrice(x.n);
+          return price&&price.currency===h.fee.currency&&price.cents===h.fee.cents;
+        });
+        if(row)dates.add(row.t);
+      }
       if(h.fee.currency==='SEK'&&near.length){
         const row=near.find(x=>x.a===h.fee.cents);
         if(row)dates.add(row.t);
@@ -1089,4 +1123,9 @@ function related(c,h){
     return Math.abs(x.t-h.day)<=4&&h.fee&&
       (h.fee.currency==='SEK'&&x.a===h.fee.cents||f&&f.currency===h.fee.currency&&f.cents===h.fee.cents);
   });
+}
+
+function bankDraft(c){
+  if(!c.manual?.name||c.manual.kind!=='Sannolikt'||expenseType(c.k)||c.old||c.g.length<2)return '';
+  return cancellationText(c.manual.name,{});
 }

@@ -29,3 +29,15 @@ for(const [n,p] of [['VTSUP.com','verotel'],['Verotel','verotel'],['Epoch.com','
   test('5–8 '+n,()=>assert.equal(parse(n).provider,p));
 test('9 Kort kod är ledtråd',()=>{const d=parse('CCBill*STU');assert.equal(d.hint,'STU');assert.ok(!d.seller)});
 test('41 Känslig text',()=>assert.equal(ui.safeDescription('1'.repeat(16)+'Password: test'),'……'));
+function mail(body,sender='@apple.com',day=90){
+  return w.reviewMessage({body,sender,subject:'',date:day*86400000,folder:'Inkorg'});
+}
+test('19 Apple separata appar',()=>assert.equal(ui.groupSubscriptions(['Alpha','Beta'].map(n=>({account:'a',h:mail('Product: '+n+'\nSubscription confirmed monthly 99 SEK')}))).size,2));
+test('20 Spelköp',()=>assert.equal(mail('Receipt game purchase 99 SEK').kind,'Engångsköp'));
+test('21 Samlingsköp',()=>assert.equal(mail('Product: Alpha\nProduct: Beta\nSubscription confirmed monthly 99 SEK').kind,'Okänd betalning'));
+test('31 Gratis',()=>assert.equal(mail('Gratis medlemskap').kind,'Gratis medlemskap'));
+test('32 Reklam',()=>assert.ok(!mail('Skaffa Premium för 99 kr/månad').fee));
+test('33 Okänd',()=>assert.ok(!ui.bankDraft(series('APPLE.COM/BILL'))));
+test('34 Utkast',()=>assert.match(ui.bankDraft({...series(),manual:{name:'Studio',kind:'Sannolikt'}}),/upp mitt abonnemang på Studio/));
+test('35 Fel domän',()=>assert.ok(!ui.officialLink('support.apple.com.invalid','/sv-se/118212')));
+test('36 Portal',()=>assert.equal(ui.officialLink('www.vtsup.com','/en/'),'https://www.vtsup.com/en/'));
