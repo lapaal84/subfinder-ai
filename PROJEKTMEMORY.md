@@ -66,3 +66,8 @@ Bas 587813f, PR #9 sammanfogad. [iPad-provet](TESTRESULTAT.md) gav uppskattnings
 - 7. 139 Node-tester och webbläsarprov godkända, mätvärden och minnesrisk dokumenterade. Node och projektkontroll godkända.
 - 8. [Granskning](GRANSKNING-0.7.4.md), [prestanda](PRESTANDA-0.7.4.md), [testlogg](TESTRESULTAT.md) och [överlämning](OVERLAMNING.md). För fortsatt arbete läs createMailQueue i mail-queue.js, changes och gmail i mail-worker.js samt choose, start, connect och refreshSoon i email.js. Testdata och körsätt i prestandarapporten.
 - [PR #10](https://github.com/lapaal84/subfinder-ai/pull/10) öppnad för granskning mot 0.7.3. Avvakta godkännande.
+
+## 0.7.5 · Smart Memory
+
+Bas 9010f77. [Kvotkontroll](TESTRESULTAT.md) visar 15 000 respektive 6 000 per användare, faktisk tillämpning okänd. Ingen ändring av kön.
+- 0. Läst projektminnet och granskat kvoter, användardataregler och synkronisering. Node och projektkontroll godkända.

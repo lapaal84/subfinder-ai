@@ -131,3 +131,7 @@ Anonymiserad användarrapport. Två Gmail-konton, fem års djupsökning. Åtkoms
 | Projektkontroll, reproducerbar försegling, jämförelse mot 587813f | SRI, CSP, offlinepaket, versionsnummer, OAuth, inga nya lagringsgränssnitt, giltiga dokumentlänkar | Godkänt. Ingen fakturering aktiverad. Publika Google-regler och CORS-preflight granskade. |
 
 Fysisk iPad och iPhone, verklig Gmail, inloggad batch, iOS-minnestryck, faktisk OS-frysning av arbetare och installation på hemskärm återstår. Flikbyte och stopp i simulering visar inte att iOS kan fortsätta i bakgrunden.
+
+## 0.7.4 · användarrapporterad Google Cloud-kontroll
+
+Tidigare och ny projektkvot var båda 1 200 000 enheter/minut. Tidigare användarkvot 15 000, ny 6 000 per minut. Formuläret för den nya gränsen tillät högst 6 000. Ingen ändring genomfördes och ingen fakturering aktiverades. Godkänt som observation av visade gränser. Faktiskt tillämpat kvotsystem är fortfarande okänt. Behåll 0.7.4:s försiktiga takt.
