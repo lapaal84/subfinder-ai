@@ -113,7 +113,7 @@ def exercise(p,engine,add,set_account):
     set_account('archive')
     with p.expect_popup() as popup:m('continue').click()
     popup.value.locator('#login').tap()
-    expect(p.locator('.mail-account')).to_contain_text('Komplett',timeout=90000)
+    expect(p.locator('.mail-account').filter(has_text='Komplett')).to_have_count(1,timeout=90000)
     expect(p.locator('.mail-account')).to_contain_text('Nyanalyserade 50')
     expect(p.locator('.mail-account')).to_contain_text('Återanvända 6000')
     expect(m('state')).to_contain_text('6050 sparade')

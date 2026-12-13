@@ -40,6 +40,22 @@ function retryPolicy(status,error,header,attempt){
   return {delay:Math.ceil(delay),limited,project:limited&&
     !/user.?rate|per user/i.test(reasons)&&/rateLimitExceeded|per project|dailyLimitExceeded/i.test(reasons)};
 }
+// Endast kända direktiv från lyckade svar. Skicka aldrig URL, ID eller råa huvuden.
+const cachePolicy=new Map();
+function inspectCachePolicy(u,response){
+  if(u.origin!=='https://gmail.googleapis.com'||!response.headers?.get)return;
+  const method=u.pathname.includes('/messages/')?'messages.get':
+    u.pathname.endsWith('/messages')?'messages.list':
+    u.pathname.endsWith('/profile')?'getProfile':
+    u.pathname.endsWith('/history')?'history.list':'labels.list';
+  const header=response.headers.get('Cache-Control');
+  const flags=(header||'').toLowerCase().split(',').map(x=>x.trim())
+    .filter(x=>/^(?:no-store|no-cache|private|public|must-revalidate|max-age=\d{1,10})$/.test(x));
+  const value=flags.join(', ')||(header?'övriga direktiv':'saknas eller ej synligt');
+  if(cachePolicy.get(method)===value)return;
+  cachePolicy.set(method,value);
+  postMessage({type:'cache-policy',method,value});
+}
 async function request(account,url,signal,options={}){
   const u=new URL(url);
   const base=account.provider==='gmail'?GMAIL:GRAPH;
@@ -67,6 +83,7 @@ async function request(account,url,signal,options={}){
           ...(account.provider==='ms'?{Prefer:'outlook.body-content-type="text"'}:{})
         }});
       if(response.ok){
+        inspectCachePolicy(u,response);
         const result=await response.json();
         release.success=true;
         return result;

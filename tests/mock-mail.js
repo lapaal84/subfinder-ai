@@ -50,6 +50,7 @@ self.fetch=async (input,opts)=>{
         return answer({messages:[{id:0},{id:1}],resultSizeEstimate:2});
       }
       if(token==='range'&&!u.searchParams.get('q')?.startsWith('after:'))throw Error('range');
+      if(token==='denied')return new Response('{}',{status:403});
       if(token==='quota')return new Response('{}',{status:429,headers:{'Retry-After':'600'}});
       if(token==='slow')return new Promise((_,reject)=>opts.signal.addEventListener('abort',()=>reject(opts.signal.reason)));
       if(token==='expired')return new Response('{}',{status:401});

@@ -34,3 +34,21 @@ test('Avvisa okänd databas och sökposition före import',async()=>{
     await assert.rejects(m.unlock({head:{...header,salt,format:'SF-BANK-1'},parts:[]},text),/version/);
   }
 });
+test('Produktionsgräns blockerar även negativa Gmail-ID, markörer och val före skrivning',async()=>{
+  assert.equal(m.allowMail,false);
+  assert.ok(Object.isFrozen(m));
+  const state={accounts:[],choices:[],bank:[]};
+  const s=await m.create(phrase());
+  await assert.rejects(m.save(s,state,[['a','id',null]]),/invalid/);
+  for(const entry of [{accounts:[{name:'a'}]},{choices:[['a','b']]},{history:'7'},
+    {keep:true,bank:[{k:'a',coverage:3,g:[{a:5,t:1},{a:5,t:2}],manual:{kind:'Okänd',name:'test',account:'a'}}]}])
+    await assert.rejects(m.save(s,{...state,...entry},[]),/invalid/);
+});
+test('Gamla kopior, labbkopior och ommärkta krypterade mejldata avvisas innan import',async()=>{
+  const text=phrase(),{key,salt}=await m.create(text);
+  for(const format of ['SF-GCM-1','SF-LAB-1'])await assert.rejects(m.restore({head:{format},parts:[]},text),/version/);
+  const a=await m.seal(key,[['a','id',null]]);
+  const meta={schema:1,rules:1,cursor:1,ids:[a.id],choices:[],accounts:[],bank:[]};
+  const head={...await m.seal(key,meta),salt,format:'SF-BANK-1'};
+  await assert.rejects(m.restore({head,parts:[a]},text),/invalid/);
+});

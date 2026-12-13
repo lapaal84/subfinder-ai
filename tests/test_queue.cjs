@@ -373,3 +373,15 @@ test('Återöppnat minne, ny etikett, borttagning och nytt mejl',async()=>{
   assert.deepEqual(fetched,['c','d']);assert.equal(sim.events.at(-1).history,'6');
   assert.equal(vm.runInNewContext("summaries.has('b')",sim.env),false);
 });
+test('Diagnostik visar direktiv men inga mejl-ID, okända fält eller URL:er',async()=>{
+  const sim=simulate('gmail',async u=>({
+    ...ok(u.pathname.endsWith('/labels')?{labels:[]}:u.pathname.endsWith('/messages')?
+      {messages:[{id:'synthetic'}]}:{internalDate:Date.now(),payload:{headers:[]}}),
+    headers:{get:()=> 'private, max-age=0, no-cache, x-secret=example'}
+  }));
+  await sim.send({type:'search',mode:'full',from:0});
+  const result=sim.events.filter(e=>e.type==='cache-policy');
+  assert.deepEqual(result.map(e=>e.method),['labels.list','messages.list','messages.get']);
+  for(const entry of result)assert.equal(entry.value,'private, max-age=0, no-cache');
+  assert.doesNotMatch(JSON.stringify(result),/synthetic|example|https/);
+});

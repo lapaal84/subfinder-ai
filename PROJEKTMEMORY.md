@@ -81,3 +81,4 @@ Bas 9010f77. [Kvotkontroll](TESTRESULTAT.md) visar 15 000 respektive 6 000 per a
 
 [PR #11](https://github.com/lapaal84/subfinder-ai/pull/11) är ett öppet utkast för 0.7.5.
 - 7. Villkorsgranskning 2026-12-13. Efter granskning av Googles API-villkor §5 och Workspace-policyn spärrades Gmail-minne inklusive äldre kopior. Aktuellt format SF-BANK-1. 146 Node-fall och projektkontroll godkända. Nästa steg är särskild provning av lagringsgränsen.
+- 8. [Google-granskning](GOOGLE-POLICY-0.7.5.md). Lokala standarddirektiv i Diagnostik, inga riktiga 200-svar verifierade. 149 Node-fall och POLICY_TEST godkända i båda motorerna. Tidigare beständigt mejlminne endast i syntetisk testkopia.

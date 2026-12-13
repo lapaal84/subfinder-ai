@@ -3,6 +3,7 @@ function startEmail(queue,release){
   const byId=id=>document.getElementById(id);
   const mailMemory=typeof SmartMemory!=='undefined'&&SmartMemory.allowMail===true;
   const accounts=new Set();
+  const cacheInfo=new Map();
   const pending=new Set();
   const names={gmail:'Gmail',ms:'Microsoft'};
   const note=byId('mail-note');
@@ -236,6 +237,11 @@ function startEmail(queue,release){
     function update({data}){
       if(!accounts.has(a)||queue.handle(a,data))return;
       const {type,count,skipped,hit}=data;
+      if(type==='cache-policy'){
+        cacheInfo.set(data.method,data.value);
+        byId('diag-policy').textContent=Array.from(cacheInfo,([k,v])=>k+' · '+v).join(' | ');
+        return;
+      }
       if(type==='ready'){
         if(vault&&provider==='gmail'&&!expected&&profiles.has(data.name)&&
            ![...accounts].some(b=>b!==a&&b.name===data.name&&b.provider===provider))offline(profiles.get(data.name));
@@ -949,7 +955,8 @@ function startEmail(queue,release){
     for(const close of pending)close();
     clearTimeout(refresh);refresh=null;
     for(const a of accounts){clearTimeout(a.probe);a.worker.terminate();queue.remove(a);a.hits.clear();a.row.remove()}
-    accounts.clear();
+    accounts.clear();cacheInfo.clear();
+    if(byId('diag-policy'))byId('diag-policy').textContent='Inga svar';
     note.textContent='';
     renderMail();
   }
