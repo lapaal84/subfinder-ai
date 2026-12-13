@@ -43,6 +43,6 @@ Lägg till en egen adapter med identity och scan i mail-worker.js och en separat
 
 ## 0.7.5 · fortsatt sökning
 
-Använd Återanslut och fortsätt och välj samma konto. Google-profilen kontrolleras före återställning. Vid manuell återanslutning med + Gmail finns separat Återuppta. Ingen tyst förnyelse eller beständig token. Gmail history.list använder befintlig läsbehörighet. Behåll Standard utan betald kvot. Se [kvoter och kontroll av projektinställningar](PRESTANDA-0.7.4.md).
+Inom samma session, använd Återanslut och fortsätt och välj samma konto. Google-profilen kontrolleras före återställning. Vid manuell återanslutning med + Gmail finns separat Återuppta. Ingen tyst förnyelse eller beständig token. Gmail history.list använder befintlig läsbehörighet. Behåll Standard utan betald kvot. Se [kvoter och kontroll av projektinställningar](PRESTANDA-0.7.4.md).
 
-Smart Memory sparar aldrig behörigheter. Före publicering ska användardataregler, integritetspolicy, lagring och export granskas enligt [Smart Memory](SMART-MEMORY.md).
+Smart Memory sparar aldrig åtkomsttoken. Gmail-lagring och export är avstängda. Se [policybeslutet](GOOGLE-POLICY-0.7.5.md) om återkallelse, datarensning, integritetsadress, domän och kvarstående verifiering före publik användning.

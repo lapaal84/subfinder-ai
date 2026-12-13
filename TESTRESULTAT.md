@@ -141,3 +141,11 @@ Tidigare och ny projektkvot var båda 1 200 000 enheter/minut. Tidigare använda
 - Linux, Node 24. Förväntat bibehållna 139 fall och sju nya skyddsfall. 146 godkända. Under utveckling rättades ordningen på rapporterade borttagningar och mätverktygets behandling av återförsök och virtuell tid.
 - Playwright Chromium 156 och WebKit 26.5, syntetiska konton. Efter stängd flik förväntades 6 000 återanvända och 50 nyanalyserade mejl. Båda visade rätt antal och 6 050 sparade. Krypterad återställning, automatlås, separat bankval, flera flikar och säkert avbrott vid simulerat databasfel godkända.
 - Import, e-post, offline, startfel, åtta uppgraderingar, dokumentlänkar och integritetsskydd godkända enligt [granskningen](GRANSKNING-0.7.5.md). [Mätningar](PRESTANDA-0.7.5.md) skiljer lokal tid från simulerad transport. Inga fysiska enhetsprov eller riktiga Gmail-anrop genomförda för denna version.
+
+## 0.7.5 · slutlig granskning 2026-12-13
+
+- Linux, Node 24. Samtliga 146 tidigare fall behållna. Tre nya tester verifierar blockering av Gmail-skrivningar, skydd mot äldre, experimentella och otillåtna säkerhetskopior samt begränsad Cache-Control-diagnostik. 149 av 149 godkända.
+- Chromium 156 och WebKit 26.5, syntetisk Gmail och riktig lokal databas. POLICY_TEST=1 python tests/test_mail.py verifierade produktionsspärren. Efter sökning, export och omladdning fanns endast den valda bankserien. Förväntad rensning av ett konto vid 403, bibehållet annat konto, kontrollerad diagnostik, nekad äldre import och tom databas efter avvisning godkända.
+- Ordinarie webbsviter för bankimport och e-post i båda motorerna godkända. Nio uppgraderingar inklusive tidigare utkast 49f0102 till nytt cachepaket i Chromium, även offline och felaktig uppdatering godkända. Projektkontroll och hashverifiering godkända.
+- Separat SMART_TEST=1 gäller labbkopia med mockad transport. En tvetydig testselektor vid återanslutning träffade tillfälligt två rader. Testet väntar nu på slutförd rad. Omprov godkänt i båda motorerna. Resultatet 6 000 plus 50 gäller bara denna försöksversion efter stängning.
+- Fem oautentiserade HTTP-prov gav 401 utan Cache-Control och Expires. Lyckade autentiserade svar, faktisk återkallelse, publicerad OAuth-konfiguration och fysiska Apple-enheter är ej verifierade. Se [policyunderlag](GOOGLE-POLICY-0.7.5.md).

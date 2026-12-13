@@ -36,3 +36,7 @@ Alternativ anges där de framgår av kraven. Historiska diskussioner utöver und
 - Separat godkännande i uppdraget för frivilligt krypterat analysminne. Sessionsläge är standard. Separat val för härledda bankserier minskar exponeringen. Klarlägg Google-villkor före publicering och vid ändrad lagring.
 - Web Crypto och IndexedDB, revisionskontroll och krypterat manifest. Alternativet att skriva ett enda stort objekt vid varje uppdatering ger onödigt arbete. Ompröva delstorlek och minnesåtgång efter fysisk mätning.
 - Ny inventering av ID:n efter omstart återanvänder analyser och undviker beständiga sidtoken. Tom historik efter 404 kräver ny hämtning. Vid ändrade regler krävs uttrycklig kompatibilitetsbedömning. Se [format och gränser](SMART-MEMORY.md).
+
+## 0.7.5 · beslut efter integritetsgranskning 2026-12-13
+
+Detta ersätter tidigare beslut om beständig Gmail-analys. Endast bankserier med separat aktivt val och manuella namn och klassificeringar för dessa får lagras i SF-BANK-1. Avtalsuppgifter, manuella val på mejlkort och Gmail-ID:n får inte gå till bankminnet. En generell tidsgräns kunde inte beläggas. Ingen sjudagarsregel antas. Inga äldre Gmail-kopior importeras. Ompröva efter skriftligt klarlagda villkor, förnyad säkerhetsgranskning och godkännande. Alternativ med [Takeout och källor](GOOGLE-POLICY-0.7.5.md).

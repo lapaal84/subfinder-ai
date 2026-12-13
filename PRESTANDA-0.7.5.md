@@ -1,5 +1,7 @@
 # Smart Memory · reproducerbara mätningar
 
+**Laboratorieunderlag.** Efter [villkorsgranskningen](GOOGLE-POLICY-0.7.5.md) är beständigt Gmail-minne avstängt. Alla mätningar över sessionsgränser gäller en separat försöksversion. Den vanliga appen kräver ny Gmail-genomgång efter stängning.
+
 2026-12-13. Endast syntetiska data. Inga uppmätta Gmail-tider eller resultat från fysiska enheter.
 
 ## Transport och återbruk

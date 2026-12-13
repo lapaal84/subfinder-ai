@@ -38,7 +38,8 @@
 
 ## 0.7.5 · Smart Memory
 
-- P0 före publicering. Verifiera Google-regler för härledda ID:n, lokal lagringstid och export samt offentlig integritetsinformation. Ingen bekräftad dispens. Se [säkerhetsgränser](SMART-MEMORY.md).
+- P0 före publicering. Beständig Gmail-lagring spärrad inklusive kopior. Verifiera återkallelse, samtyckeskonfiguration och Google-regler för härledda ID:n, lokal lagringstid och export samt offentlig integritetsinformation. Ingen bekräftad dispens. Se [säkerhetsgränser](SMART-MEMORY.md).
 - P1. iOS kan pausa arbete och radera lagring. Verifiera i Safari, privat läge och hemskärmsläge. Testa låg lagring, lås, stängning och återställning med Filer. Simulerad kvotbrist och avbrott i tests/smart_browser.py.
 - P1. Stora positiva datamängder kan ge höga minnestoppar vid inläsning och export. Ingen delvis import. Behåll kopior under 128 MiB. Förlorad fras kan inte återställas.
-- P2. Oförändrade ID:n listas igen. Markörfel 404 medför ny genomgång. tests/test_queue.cjs skyddar mot återbruk av ändrade mejl. Utan sparade bankserier krävs nytt urval vid riktad sökning. Normaliserade serier kan ge annan matchning än originalutdraget. Manuell klassificering av e-post återställs gemensamt vid kontoradering.
+- P2. Återbruk av ID:n fungerar inom sessionen. En ny flik kräver ny sökning. 404 medför ny genomgång. Bankmatchning med förenklade serier kan skilja sig från originalutdraget.
+- P1. 401 skiljer inte säkert utgången åtkomst från återkallelse. Automatisk återkallelse och direkt avisering saknas. Läs [Google-granskningen](GOOGLE-POLICY-0.7.5.md).
