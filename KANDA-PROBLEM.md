@@ -14,3 +14,10 @@
 - P2, kvarstår. Flera avtal utan identifierare kan sammanfalla. Samma tjänst med olika stavning kan förekomma flera gånger. Delade referenser och samma belopp ger ingen säker identitet. Fall 23, 24 och 33–35. Full samordning planeras till 0.8.
 - P2, kvarstår. Försiktig filtrering kan missa riktiga avtal, särskilt vid blandad kreditinformation, villkorsspråk eller säkerhetstext. Granska filtrerade träffar. Okända språk och valutaväxling stöds inte generellt. [Webbläsartestet](tests/test_mail.py) skyddar återställning och redigering.
 - P2, kvarstår. Enhetsurklipp, fysisk Safari, hemskärmsappens OAuth-återgång och externa sidors aktuella funktion behöver kontrolleras per utgåva.
+
+## 0.7.2 · samordning
+
+- P1, observerat på fysisk iPad i 0.7.1. Banken fann en återkommande betalning men mejlkortet saknade kostnad. Verifierad begränsning var att mejlanalysen saknade bankens periodmodell. 0.7.2 skickar lokalt hela serier. Exakt utfall för den verkliga tjänsten återstår. [Serietester](tests/test_series.cjs) och [båda importordningarna](tests/test_mail.py) skyddar beteendet.
+- P1, öppet. Identiska belopp och tjänstenamn kan inte bevisa kontoinnehav. Otydliga alternativ hålls separat. Försiktig avstämning kan underskatta kostnaden när separata avtal ser likadana ut.
+- P2, rättat under 0.7.2. Saknat tidigare kvitto kunde ge undantag. Skyddas av [analystestet](tests/test_analysis.cjs) med två brevlådor.
+- P2, öppet. Epochs startsida gav HTTP 403 vid automatiserad kontroll. Ingen verifierad direktlänk till uppsägning. Verifiera manuellt före eventuell utökning.

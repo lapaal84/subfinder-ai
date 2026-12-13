@@ -2,7 +2,7 @@
 
 ## Ursprung och nuläge
 
-Från lokal granskning av återkommande bankbetalningar till kombinerad sökning efter glömda abonnemang och hjälp att säga upp dem. Verifierbar historik börjar med 0.3.1 i index.html. Se [versioner, rapporter och PR](CHANGELOG.md). Main 0.7 har fungerande Gmail-sökning på fysisk iPad enligt [anonymiserade resultat](TESTRESULTAT.md). Den överskattar vissa kostnader. 0.7.1 utvecklas på separat gren för högre precision. Följ [överlämningen](OVERLAMNING.md) och [planen](ROADMAP.md).
+Från lokal granskning av återkommande bankbetalningar till kombinerad sökning efter glömda abonnemang och hjälp att säga upp dem. Verifierbar historik börjar med 0.3.1 i index.html. Se [versioner, rapporter och PR](CHANGELOG.md). Main 0.7.1 har fungerande Gmail-sökning på fysisk iPad enligt [anonymiserade resultat](TESTRESULTAT.md). 0.7.2 samordnar bankserier och mejl på separat gren. Följ [överlämningen](OVERLAMNING.md) och [planen](ROADMAP.md).
 
 ## Karta för riktad läsning
 
@@ -24,6 +24,17 @@ Från lokal granskning av återkommande bankbetalningar till kombinerad sökning
 
 ## Underhåll efter 0.7.1
 
-Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-worker.js. För summering och bankmatchning se assess, currencyTotals och matchAll i email.js. För sammanblandning se groupSubscriptions, suggestMerchants och draftFields. Testa först med [syntetiska precisionsfall](tests/test_precision.cjs). Vid uppdateringar kontrollera även [projektets integritet](tests/test_project.py). Senaste fysiska observationer gäller 0.7 och 0.6.3. Prioritera enhetskontroll innan större utbyggnad.
+Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-worker.js. För summering och bankmatchning se assess, currencyTotals och matchAll i email.js. För sammanblandning se groupSubscriptions, suggestMerchants och draftFields. Testa först med [syntetiska precisionsfall](tests/test_precision.cjs). Vid uppdateringar kontrollera även [projektets integritet](tests/test_project.py).
 
-[PR #7](https://github.com/lapaal84/subfinder-ai/pull/7) är öppen för 0.7.1. Main ligger kvar på 0.7 vid överlämningen.
+[PR #7](https://github.com/lapaal84/subfinder-ai/pull/7) sammanfogades till main som 79a09df.
+
+## 0.7.2 · codex/subfinder-0.7.2
+
+- 0. [Fysisk iPad 2026-12-13](TESTRESULTAT.md) med 0.7.1, två Gmail-konton och 365 dagars snabbsökning. 1 010 lästa, inga rapporterade API-fel. Handelsbanken fungerade. Prioritera rätt koppling och kostnad framför fler kandidater. 0.7.1 skickade enskilda rader till mejlanalysen, utan bankens periodmodell.
+- 1. Medlemskap, konton, förbrukning och förmedlare. Node-sviter och projektkontroll godkända.
+- 2. Avstäm hela betalningsserier med ömsesidigt entydig koppling. Node-sviter och projektkontroll godkända.
+- 3. Gemensam översikt och analysbesked, båda importordningarna godkända i Chromium och WebKit. Node-sviter och projektkontroll godkända.
+- 4. Kontroll av prisstöd, ålder och identitet samt slutlig regression i Chromium och WebKit. Node-sviter och projektkontroll godkända.
+- 5. [Granskningsrapport](GRANSKNING-0.7.2.md) och överlämning. Se [beslut](BESLUT.md) och [öppna frågor](KANDA-PROBLEM.md). För serier börja i classify och publishBank i index.html, därpå seriesEvidence, reconcile och overview i email.js. Testa med [seriefallen](tests/test_series.cjs). Läsbehörighet, klient-ID och kö bevarade.
+
+[PR #8](https://github.com/lapaal84/subfinder-ai/pull/8) är öppen för granskning. Publicerad version vid överlämning är 0.7.1.

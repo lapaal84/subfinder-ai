@@ -196,7 +196,7 @@ with sync_playwright() as pw:
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
    series('Nextory',[99,100,101])
    if engine==pw.chromium:
-    assert sorted(p.evaluate('caches.keys()'))==['another-app','subfinder:'+url+':0.7.1']
+    assert sorted(p.evaluate('caches.keys()'))==['another-app','subfinder:'+url+':0.7.2']
     paths=p.evaluate('async()=> (await (await caches.open((await caches.keys()).find(k=>k.startsWith("subfinder:")))).keys()).map(r=>r.url.split("?")[0])')
     assert sorted(paths)==sorted(url+x for x in assets if x!='sw.js'),paths
     p.context.set_offline(True)

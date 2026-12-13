@@ -50,4 +50,48 @@ Playwright på Linux, Chromium 156 och WebKit 26.5 med pekskärmsemulering. Anv�
 | python tests/test_upgrade.py | Behåll gammal cache vid fel, aktivera korrekt paket och starta offline | Godkänt i Chromium från 0.6.1, 0.6.2, 0.6.3 och 0.7. Inga gamla filer i nya paketet |
 | Samma uppgraderingstest med saknad kö, ändrat skript, saknat kanalstöd och uteblivet popupsvar | Synligt fel och fungerande bankdemo | Godkänt vid 390 och 820 px i båda motorerna, 16 kombinationer |
 
-**Ej genomfört för 0.7.1** Fysisk iPad eller iPhone, riktiga OAuth-konton, kontroll av ursprungliga mejl, riktiga leverantörers inloggade sidor eller uppsägningar. Ingen slutsats om verklig träffprocent.
+**Ej genomfört vid den ursprungliga utvecklingskörningen av 0.7.1** Fysisk iPad eller iPhone, riktiga OAuth-konton, kontroll av ursprungliga mejl, riktiga leverantörers inloggade sidor eller uppsägningar. Ingen slutsats om verklig träffprocent.
+
+## 0.7.1 · 2026-12-13 · verklig iPad, rapporterat av användaren
+
+Två Gmail-konton, 365 dagars snabbsökning. Förväntan var fungerande sökning, import och användbar kostnad när en återkommande serie redan finns i banken. Sökning och import godkända. 1 010 lästa mejl, inga rapporterade API-fel. Handelsbankens import fungerade.
+
+| Räknare i 0.7.1 | Utfall |
+|---|---:|
+| Aktiva och sannolika | 0 |
+| Möjliga | 12 |
+| Avslutade | 9 |
+| Provperioder | 1 |
+| Okända betalningar | 14 |
+| Reklammejl | 190 |
+| Engångsköp | 1 |
+| Osäkra träffar | 874 |
+| Identifierade kunduppgifter | 9 |
+| Med uppsägningshjälp | 14 |
+
+Underkänd samordning i ett observerat fall. Bankanalysen hittade serien, medan mejlkortet visade möjlig tjänst med okänd kostnad. Räknarna har olika enheter och överlappar. Inga originaldata granskades. Åtgärd i 0.7.2 är lokal serieavstämning och förklarade räknare.
+
+## 0.7.2 · 2026-12-13 · syntetiska tester på Linux
+
+Inga riktiga bankfiler, kunduppgifter eller brevlådor. Node kördes efter varje etapp. Utgångsläget var 69 fall. Etapp 1 gav 78, etapp 2 och 3 gav 84 och slutkörningen gav 88 godkända fall.
+
+| Metod | Förväntan | Utfall, problem och åtgärd |
+|---|---|---|
+| node tests/test_series.cjs | Korrekt seriekostnad, avgränsning av avtal, identiteter och förmedlare | 19/19 godkända. Omfattar bland annat höjt pris, två konton, två avtal, sammanfallande belopp, äldre serie, medlemskap, bonus, el, gratisalternativ, registeruppgifter och utkastsspärr |
+| node tests/test_analysis.cjs | Äldre regler och två sökperioder ska fortsätta fungera | 14/14 godkända efter rättning. Testet av två brevlådor fångade läsning av saknat tidigare kvitto. Frånvaro av kvitto hanteras nu utan undantag |
+| node tests/test_precision.cjs | Reklampris, kredit och osäkert intervall ska inte ge årsbelopp. Alla tidigare precisionsfall ska fungera | 43/43 godkända. Inga förväntningar sänktes |
+| node tests/test_queue.cjs och node tests/test_security.cjs | 12 500 syntetiska mejl, kvoter, pauser, återupptagning och skydd mot nätfiske | 7/7 respektive 5/5 godkända. Inga ändrade behörigheter |
+| python tests/test_project.py och lokal kodjämförelse mot 79a09df | Projektminne, lokala länkar, skripthashar, cache och skyddade inställningar ska stämma | Godkänt. Gmail-ID och nätpolicy bevarade. OAuth och kö identiska utöver version |
+
+### 0.7.2 · 2026-12-13 · webbläsarsimulering med Playwright på Linux
+
+| Metod | Förväntan | Resultat och åtgärd |
+|---|---|---|
+| python tests/test_mail.py i Chromium 156 och WebKit 26.5 | Simulerad OAuth, två Gmail-konton, 30 och 365 dagar, snabb och grundlig sökning, kvotpaus, kontorensning, kopiering och utkast | Godkänt i båda motorerna. Urklippet var simulerat |
+| Samma körning, två nya importordningar | Registrering utan belopp och en bankserie med prishöjning ska ge ett kort, samma senaste kostnad, ett totalbelopp, prognos och synligt besked vid tryck på Analysera | Båda ordningarna godkända i båda motorerna. Ingen automatisk ifyllning av ett betalande konto |
+| python tests/test_app.py | Handelsbanken, XLSX, ZIP, CSV, svenska format och bankens jämförelsevy | Sex kombinationer godkända i Chromium och WebKit vid 320, 390 och 820 pixlar |
+| python tests/test_upgrade.py | Felaktig uppdatering ska avvisas före verifierad offlineinstallation | Chromium godkänt från 0.6.1, 0.6.2, 0.6.3, 0.7 och 0.7.1. Startfel och fortsatt bankanalys godkända vid 390 och 820 pixlar i båda motorerna |
+
+Kontroll av publika hjälpdomäner utan användardata gav fungerande hänvisning från Verotel till www.vtsup.com. Epoch svarade med HTTP 403. Endast startsidan har lagts till. Den inloggade hjälpen är inte verifierad.
+
+Ingen fysisk iPad, iPhone, riktig Gmail-inloggning eller privat betalningsserie har testats med 0.7.2. Det rapporterade felet från 0.7.1 behöver kontrolleras på enhet.

@@ -10,7 +10,8 @@ const fakeGmail=[
   ['Label_1','Prishöjning Viaplay','Ny avgift','x@viaplay.com'],
   ['SENT','Invoice Canva','Subscription invoice','me@example.invalid'],
   ['INBOX','Subscription confirmed: Netflix via PayPal','Netflix subscription active 149 SEK','noreply@fake.invalid'],
-  ['INBOX','Inget av intresse','Här kommer rapporten','x@example.invalid']
+  ['INBOX','Inget av intresse','Här kommer rapporten','x@example.invalid'],
+  ['INBOX','Welcome to Spotify','Account created','@spotify.com']
 ];
 self.fetch=async (input,opts)=>{
   const u=new URL(input),path=u.pathname;
@@ -25,6 +26,7 @@ self.fetch=async (input,opts)=>{
     if(path.endsWith('/labels'))return answer({labels:[{id:'Label_1',name:'Mina kvitton'}]});
     if(path.endsWith('/messages')){
       if(u.searchParams.get('includeSpamTrash')!=='true')throw Error('spam');
+      if(token==='series')return answer({messages:[{id:8}]});
       if(token==='reauth')throw Error('Omläsning av sidan efter ny inloggning');
       if(['resume','renew'].includes(token)){
         if(listed||u.searchParams.get('q').includes('subscription'))throw Error('Fel position eller läge');
