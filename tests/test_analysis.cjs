@@ -72,7 +72,7 @@ test('Utkast inkluderar inte obehöriga fält',()=>{
   assert.doesNotMatch(text,/secret|fake/);
 });
 test('Period, uppskattning och senaste säkra händelse',()=>{
-  const active=read('Subscription confirmed. Monthly 129 SEK');
+  const active=worker.reviewMessage({date:Date.now(),folder:'Inkorg',subject:'Spotify',sender:'@spotify.com',body:'Subscription confirmed. Monthly 129 SEK'});
   const end=read('Cancellation confirmed');
   const assess=(...events)=>ui.assess(events.map(h=>({h})),active.day);
   assert.equal(assess(active).annual,154800);

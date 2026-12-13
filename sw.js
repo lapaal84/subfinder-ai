@@ -1,13 +1,13 @@
 // Endast verifierade, statiska filer. OAuth och meddelanden går aldrig via cachen.
-const version='0.7';
+const version='0.7.1';
 const scope=self.registration.scope;
 const prefix='subfinder:'+scope+':';
 const cacheName=prefix+version;
 const hashes={
-  'index.html':'hz2W/7pQsmyhaWlzIqMAan1qZGNJwB1qFIfp8sMOy1g=',
-  'email.js':'fu4e5v3gZOSnxu0AXIAicv1xLq7gKX8krSosEViXe4Q=',
-  'mail-queue.js':'e4bGZ+eANXM13LprJ4CVmPoTktKRhDesS+PNXmlDmf4=',
-  'mail-worker.js':'bdOCq2JZrgh0YSn5A+WNlZMTuCtzQ5HWvVuMAaL/CDY=',
+  'index.html':'oFsNFENfoOHJxcS52/9KeK4mKUGiFvOLF2yzS/dRHy0=',
+  'email.js':'K4uz1v9PSAx5HjF/uaOmbQK/niuVryl50iuaD833+0k=',
+  'mail-queue.js':'wj+TwdzzKwIbjaE2TtYY6mX680LD2R6NBoPouVWgmqo=',
+  'mail-worker.js':'oD/BcPZQKzOLUmxoepEQVb0TW7RJNR1yOJxBUol9GW0=',
   'manifest.webmanifest':'129LeaDlBU9gLKvkxiptpJt0gZX3Ej3b1uMK9yceT90=',
   'icon-192.png':'e40ucFQDWgu7ZEmRHtMKiVw8ZDeB823FwZQGfIpJVcM=',
   'icon-512.png':'dvCab4CUkgxbn+J/Dbh/xrCZRvUWSFAutVnN4Z6SRyc=',

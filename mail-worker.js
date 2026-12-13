@@ -89,6 +89,7 @@ async function request(account,url,signal,options={}){
 function plain(html){
   return html.slice(0,200000).split(/<\/?(?:script|style)\b[^<>]{0,2048}>/i)
     .filter((_,i)=>i%2===0).join(' ')
+    .replace(/:?\s*<\/t[hd]>\s*<t[hd]\b[^<>]{0,200}>/gi,': ')
     .replace(/<(?:br\b[^<>]{0,80}|\/(?:div|p|tr|li))>/gi,'\n')
     .replace(/<[^<>]{0,2048}>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&');
 }
@@ -288,9 +289,9 @@ const domainOf=sender=>(sender.match(/@([a-z0-9.-]+)>?\s*$/i)?.[1]||'').toLowerC
 // Positiv lista över fältnamn och värdeformat. Inget fritt textutdrag till huvudfliken.
 const identifiers=[
   ['Användarnamn',/^(?:användarnamn|username|user name|login name)$/i],
-  ['Registrerad e-post',/^(?:registrerad e-post(?:adress)?|e-post(?:adress)?|registered (?:email|e-mail)(?: address)?|account email|email address|email)$/i],
-  ['Kundnummer',/^(?:kund|customer|client)$/i],
-  ['Ordernummer',/^(?:order|beställnings)$/i],
+  ['Registrerad e-post',/^(?:registrerad e-post(?:adress)?|registered (?:email|e-mail)(?: address)?|account email|kontots e-post)$/i],
+  ['Kundnummer',/^(?:kund|customer|client|kunden)$/i],
+  ['Ordernummer',/^(?:order|beställnings|bestell)$/i],
   ['Prenumerationsnummer',/^(?:prenumerations?|abonnemangs?|subscription)$/i],
   ['Medlemsnummer',/^(?:medlems?|member|membership)$/i],
   ['Transaktionsnummer',/^(?:transaktions?|transaction|payment)$/i],
@@ -298,27 +299,36 @@ const identifiers=[
   ['Bindningstid',/^(?:bindningstid|commitment period|minimum term)$/i],
   ['Uppsägningstid',/^(?:uppsägningstid|notice period)$/i],
   ['Kundtjänst',/^(?:kundtjänst|support|customer service|kontakt|contact)(?: email| e-post)?$/i],
+  ['Fakturanummer',/^(?:faktura|invoice|rechnung)$/i],
+  ['Betalningsreferens',/^(?:betalningsreferens|payment reference|ocr|referens)$/i],
+  ['Avtalets slutdatum',/^(?:avtalets slutdatum|slutdatum|contract end date|end date)$/i],
+  ['Nästa förnyelsedatum',/^(?:nästa förnyelsedatum|nästa förnyelse|next renewal date|next billing date)$/i],
+  ['Uppsägningsavgift',/^(?:uppsägningsavgift|cancellation fee|termination fee)$/i],
   ['Telefon',/^(?:telefon(?:nummer)?|tel|phone|support phone)$/i]
 ];
 const sensitive=/\bpassword|lösenord|passcode|engångs(?:kod|lösen)|one.time (?:code|pin|pass)|\b(?:otp|pin|2fa|mfa|token|reset)\b|säkerhetskod|verifieringskod|verification code|security code|återställ|inloggningskod|sign.in code/i;
-function detailsFrom(body){
+function detailsFrom(body,conflicts=[]){
   const values={};
   for(const line of body.slice(0,32000).split(/[\r\n|;]+/).slice(0,500)){
     if(line.length>160||sensitive.test(line))continue;
     const pair=line.match(/^\s*([\p{L} -]{2,44}?)\s*([:#])\s*(.{2,90}?)\s*$/u);
     if(!pair)continue;
-    const label=pair[1].trim();
+    const label=pair[1].trim().replace(/-id$/i,' ID');
     const stem=label.replace(/\s*(?:nummer|nr|number|id|no)$/i,'');
     const field=identifiers.find(([,re])=>re.test(label)||re.test(stem))?.[0];
-    if(!field||values[field])continue;
+    if(!field||conflicts.includes(field))continue;
     const value=pair[3];
     if(field.endsWith('nummer')&&label===stem&&pair[2]!=='#')continue;
     const email=/^[a-z0-9._+-]{1,60}@[a-z0-9.-]{1,60}\.[a-z]{2,20}$/i.test(value);
-    const valid=field.endsWith('tid')?/^(?:ingen|none|\d{1,3}\s*(?:dag(?:ar)?|mån(?:ad(?:er)?)?|veck(?:a|or)|år|days?|weeks?|months?|years?))$/i.test(value):
+    const valid=field.endsWith('datum')?/^\d{4}-\d\d-\d\d$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().startsWith(value):
+      field==='Uppsägningsavgift'?/^\d{1,6}(?:[.,]\d\d)?\s*(?:kr|sek|eur|usd|gbp)$/i.test(value):
+      field.endsWith('tid')?/^(?:ingen|none|\d{1,3}\s*(?:dag(?:ar)?|mån(?:ad(?:er)?)?|veck(?:a|or)|år|days?|weeks?|months?|years?))$/i.test(value):
       field==='Telefon'?/^\+?[\d ()-]{7,24}$/.test(value):
       field==='Kundtjänst'||field==='Registrerad e-post'?email:
       field==='Användarnamn'&&email||/^[\p{L}\d][\p{L}\d._-]{1,39}$/u.test(value);
-    if(valid)values[field]=value;
+    if(!valid)continue;
+    if(values[field]&&values[field]!==value){delete values[field];conflicts.push(field)}
+    else values[field]=value;
   }
   return values;
 }
@@ -327,13 +337,14 @@ function analyse(m){
   if(!Number.isFinite(m.date)||m.date<0||m.date>Date.now()+86400000)return;
   const raw=m.subject.slice(0,512)+'\n'+m.body.slice(0,80000);
   if(sensitive.test(raw))return;
-  const text=raw.replace(/\s+/g,' ');
+  const context=contextOf(raw,m.folder);
+  const text=context.usable.join(' ').replace(/\s+/g,' ');
   const detected=events.filter(([,re])=>re.test(text)).map(([label])=>label);
   if(detected.includes('Avslut')&&/\b(?:not|never|unless|will be|if|inte|ej|om du)\b.{0,14}(?:cancel[l]?ed|expired|uppsagt|sagts upp|avslutats)/i.test(text)){
     detected.splice(detected.indexOf('Avslut'),1);
   }
-  const event=detected[0];
-  if(!event)return;
+  const event=detected[0]||(context.conditional?'Villkor':'');
+  if(!event&&!context.conditional)return;
   const domain=domainOf(m.sender);
   const contains=(s,name)=>(' '+s.toLowerCase().replace(/[^\p{L}\p{N}+]+/gu,' ')+' ').includes(' '+name.toLowerCase()+' ');
   const subject=m.subject.slice(0,512);
@@ -408,9 +419,9 @@ async function search(data,signal){
   }else if(!job)fail('missing');
   const progress=()=>postMessage({type:'progress',...stats()});
   const visit=m=>{
-    const hit=analyse(m);
+    const hit=reviewMessage(m);
     job.count++;
-    if(hit)postMessage({type:'hit',hit});
+    if(hit){hit.sequence=job.count;postMessage({type:'hit',hit})}
     if(job.count===1||job.count%5===0)progress();
   };
   await adapters[account.provider].scan(account,job,signal,visit,progress);
@@ -418,7 +429,7 @@ async function search(data,signal){
   job=null;
 }
 self.onmessage=async({data})=>{
-  if(data.type==='version'){postMessage({type:'version',version:'0.7'});return}
+  if(data.type==='version'){postMessage({type:'version',version:'0.7.1'});return}
   if(data.type==='permit'){
     if(waiting?.id===data.id)waiting.grant();
     return;
@@ -440,3 +451,145 @@ self.onmessage=async({data})=>{
       ...stats(),checkpoint:expired?job:undefined});
   }finally{controller=null}
 };
+
+// Bedöm delar av mejlet var för sig så att ett erbjudande i sidfoten
+// varken prissätter eller tar bort en riktig bekräftelse.
+const advert=/limited offer|erbjuds|kampanjpris|upp till \d|bjuder på|skaffa nu|bli medlem|teckna (?:nu|ett|en)|nyhetsbrev|newsletter|rabatt|kampanj|erbjudande|special offer|discount|skaffa|uppgradera|upgrade (?:your|to)|sign up|subscribe now|prova gratis|testa gratis|få .{0,26}gratis|start (?:your |a )?free trial|try .{0,20}free|limited time|just nu|spara \d|% off|ordinarie pris/i;
+const conditional=/\b(?:om du|om ditt|om din|skulle|kan du|kan komma|inte|ej|inget|ingen|if you|if your|could|might|not|never|unless|would|no active)\b/i;
+const personal=/din[a]? (?:pågående )?(?:provperiod|prenumeration|årsavgift|månadsavgift)|ditt .{0,22}(?:abonnemang|medlemskap)|your .{0,20}(?:subscription|membership|trial)|subscription (?:is )?(?:active|confirmed|started|renewed)|(?:abonnemang|prenumeration).{0,20}(?:förnyats|bekräftat|startat)|trial (?:has )?started|provperiod.{0,12}startat|debiterat|charged|payment received|betalning mottagen|tack för din betalning|uppsägningsbekräftelse|cancellation confirm|har sagts upp|prenumerationsbekräftelse|abonnemangsbekräftelse/i;
+function contextOf(raw,folder){
+  const parts=raw.replace(/[ \t]+/g,' ').split(/[\n\r!?;]+|[.]\s+|\s+(?:men|but)\s+/i).map(s=>s.trim()).filter(Boolean);
+  const promo=parts.some(s=>advert.test(s));
+  const usable=parts.filter(s=>!conditional.test(s)&&!advert.test(s));
+  const proof=usable.some(s=>personal.test(s));
+  const category=folder.includes('Kampanjer');
+  const transactional=usable.some(s=>/kvitto|receipt|payment|faktura|invoice|bekräftelse|confirmation|förnyats|renewed/i.test(s));
+  const marketing=(promo&&!proof&&!transactional)||(category&&!proof&&!transactional&&/gratis|premium|free trial|prova|offer/i.test(raw));
+  return {marketing,proof,category,transactional,usable,promo,conditional:parts.some(s=>conditional.test(s))};
+}
+
+const instalment=/delbetal|avbetal|pay in \d|instal+ment|köp nu.{0,12}betala sen/i;
+const credit=/kredit(?:gräns|belopp|utrymme|kort|erbjudande|limit)?\b|kreditavtal|låne|(?:^|\s)lån\b|total skuld|credit (?:limit|offer|balance)|\bloan\b|ränta|skuldsaldo/i;
+const once=/engångsköp|engångsbetalning|one[- ]time (?:purchase|payment)|non[- ]recurring|ej återkommande/i;
+const excluded=['Reklam','Engångsköp','Avbetalning','Kredit','Faktura','Okänd betalning','Otillräckligt'];
+function reviewMessage(m){
+  if(!Number.isFinite(m.date)||m.date<0||m.date>Date.now()+86400000)return;
+  const raw=m.subject.slice(0,512)+'\n'+m.body.slice(0,80000);
+  if(sensitive.test(raw))return;
+  const ctx=contextOf(raw,m.folder);
+  const domain=domainOf(m.sender);
+  const hostCandidate=domain.match(/(?:^|\.)(paypal|klarna|stripe|paddle|ccbill|segpay|adyen|fastspring|apple|google)\.(?:com|net|eu|se)$/)?.[1];
+  const host=hostCandidate&&['paypal.com','klarna.com','klarna.se','stripe.com','paddle.com','paddle.net',
+    'ccbill.com','segpay.com','segpay.eu','adyen.com','fastspring.com','apple.com','google.com']
+    .some(root=>domain===root||domain.endsWith('.'+root))?hostCandidate:null;
+  const clean=ctx.usable.join('\n');
+  const base=analyse(m);
+  if(!base&&!ctx.marketing&&!once.test(raw)&&!credit.test(raw)&&!instalment.test(raw)&&
+     !/subscription|abonnemang|prenumeration|medlemskap|receipt|kvitto|invoice|faktura|debiterat|charged|betalning|bekräftelse|order confirmation|förnyat|avtal|trial|provperiod/i.test(raw))return;
+  const h=base||{domain,service:domain||'Okänd avsändare',time:m.date,day:Math.floor(m.date/86400000),
+    folder:m.folder.slice(0,350),risk:!!(m.risk||!domain||/verify your|bankid|urgent action/i.test(raw)),
+    detected:[],fields:{},event:'Övrigt',next:'',period:0,cents:0,links:m.links||/https?:/i.test(raw)};
+  h.provider=host||h.provider;
+  h.processor=!!host;
+  const merchant=clean.match(/(?:^|[\n|;])\s*(?:merchant|seller|säljare|leverantör|service name|produkt(?:namn)?|product(?: name)?|företag|butik|tjänst(?:eleverantör)?)\s*:\s*([\p{L}\d][\p{L}\d +&-]{1,39})(?=\s*(?:[|;,\n]|$))/imu)?.[1]?.trim();
+  if(hostCandidate&&!host)h.risk=true;
+  const own=host&&new RegExp('\\b'+host+' (?:plus|premium|one|music|tv\\+|membership|abonnemang)\\b','i').exec(clean);
+  if(host){
+    const named=brands.find(([name])=>(merchant||m.subject).toLowerCase().includes(name.toLowerCase()));
+    h.service=merchant||own?.[0]||named?.[0]||('Okänd betalning via '+host);
+    h.unresolved=!merchant&&!own&&!named;
+  }else if(merchant&&!h.aligned)h.service=merchant;
+  const recurring=/abonnemang|prenumeration|medlemskap|subscription|membership|recurring|förnyats|betalningsplan för premium/i.test(clean);
+  h.conflicts=[];
+  const fields=h.risk?{}:detailsFrom(clean,h.conflicts);
+  if(fields['Nästa förnyelsedatum'])h.next=fields['Nästa förnyelsedatum'];
+  if(merchant&&!h.risk)fields['Tjänsteleverantör']=merchant;
+  const contract=fields.Prenumerationsnummer||fields.Avtalsnummer||fields.Medlemsnummer;
+  if(!host&&brands.some(([name,root])=>name.toLowerCase()===h.service.toLowerCase()&&domain!==root&&!domain.endsWith('.'+root)))h.risk=true;
+  const paid=/debiterat|dragits|charged|payment received|betalning mottagen|du har betalat|paid\b|förnyats|renewed|kvitto|receipt/i.test(clean);
+  const upcoming=/förnyas|nästa debitering|renews|next billing|next renewal/i.test(clean);
+  const trial=/din (?:gratis )?provperiod|provperiod(?:en)? (?:har )?(?:startat|avslutas|slutar)|your (?:free )?trial|trial (?:has )?(?:started|ends)/i.test(clean);
+  const ended=h.event==='Avslut';
+  const confirmed=h.detected.includes('Bekräftelse')||/avtalsbekräftelse|subscription confirmation|membership confirmed/i.test(clean);
+  const proof=!!(trial||ended||contract||confirmed||paid&&recurring||
+    ctx.proof&&(upcoming||/förnyat|prishöjning|nytt pris|price (?:change|increase)|aktivt? abonnemang|active subscription/i.test(clean)));
+  if(!h.next&&(trial||upcoming))h.next=writtenDate(clean,m.date);
+  let kind,reason;
+  if(instalment.test(raw)) [kind,reason]=['Avbetalning','Delbetalning eller avbetalningsplan'];
+  else if(credit.test(raw)) [kind,reason]=['Kredit','Kredit, lån eller skuld'];
+  else if(once.test(raw)) [kind,reason]=['Engångsköp','Uttryckligen ett enstaka köp'];
+  else if(ctx.marketing) [kind,reason]=['Reklam','Erbjudande utan personlig bekräftelse'];
+  else if(h.unresolved) [kind,reason]=['Okänd betalning','Förmedlare utan identifierad säljare'];
+  else if(ended) [kind,reason]=['Avslutat','Uppsägningsbesked'];
+  else if(trial) [kind,reason]=['Provperiod','Personlig provperiod med start eller slut'];
+  else if(upcoming&&proof&&!paid) [kind,reason]=['Förnyelse','Personligt förnyelsebesked'];
+  else if((recurring||contract)&&proof) [kind,reason]=['Abonnemang',paid?'Betalning med abonnemangssignal':'Personlig abonnemangssignal'];
+  else if(!recurring&&/faktura|invoice/i.test(clean)) [kind,reason]=['Faktura','Faktura utan återkommande avtal'];
+  else if(!recurring&&paid) [kind,reason]=['Okänd betalning','Kvitto utan abonnemangsstöd'];
+  else if(!ctx.conditional&&(h.event==='Prishöjning'||h.registration||recurring&&h.period)) [kind,reason]=['Möjligt','Indikation utan styrkt avtal'];
+  else [kind,reason]=['Otillräckligt','Villkor, nekande eller för få signaler'];
+  if(h.risk)[kind,reason]=['Otillräckligt','Osäker källa'];
+  const blocked=excluded.includes(kind);
+  Object.assign(h,{kind,reason:reason+(ctx.category?' · Gmail Kampanjer':''),blocked,proof,paid,recurring,
+    fields:blocked&&!['Faktura','Okänd betalning'].includes(kind)?{}:fields,detected:h.detected.length?h.detected:[kind]});
+  h.fee=pricing(ctx,h);
+  h.cents=h.fee?.cents||0;
+  if(blocked)Object.assign(h,{period:0,next:''});
+  return h;
+}
+
+function billingPeriod(s){
+  const cycles=[
+    [52,'vecka',/veckovis|veckoavgift|per vecka|\/vecka|weekly|per week|\/week/i],
+    [4,'kvartal',/kvartalsvis|kvartalsavgift|per kvartal|\/kvartal|quarterly|every three months/i],
+    [12,'månad',/månads(?:vis|avgift|betalning|abonnemang)|per månad|varje månad|\/mån|monthly|per month|\/month/i],
+    [1,'år',/års(?:vis|avgift|betalning|abonnemang|prenumeration)|per år|varje år|\/år|annually|annual\b|yearly|per year|\/year/i]
+  ].filter(([, ,re])=>re.test(s));
+  if(cycles.length===1)return {factor:cycles[0][0],label:cycles[0][1]};
+}
+function figures(line){
+  const out=[];
+  if(/\d[.,]\d{3}(?:[.,]\d{2})?\s*(?:kr|sek|eur|usd|gbp|nok|dkk)/i.test(line))return out;
+  const cleaned=line.replace(/(\d)[ \u00a0\u202f](?=\d{3}(?:[.,]\d\d)?\s*(?:kr|sek|eur|usd|gbp|nok|dkk)\b)/gi,'$1');
+  for(const m of cleaned.matchAll(/(?:\b(SEK|EUR|GBP|USD|DKK|NOK)|([€£]))\s*(\d{1,7}(?:[.,]\d{1,2})?)(?![\d.,]\d)|(?:^|[^\d.,])(\d{1,7}(?:[.,]\d{1,2})?)\s*(kr|SEK|EUR|GBP|USD|DKK|NOK|€|£)(?!\w)/gi)){
+    const unit=(m[1]||m[2]||m[5]).toUpperCase();
+    const currency=({KR:'SEK','€':'EUR','£':'GBP'})[unit]||unit;
+    out.push({currency,cents:Math.round(Number((m[3]||m[4]).replace(',','.'))*100)});
+  }
+  return out;
+}
+function pricing(ctx,h){
+  if(h.blocked||!h.proof||h.risk||['Avslutat','Provperiod'].includes(h.kind))return;
+  const charges=[],other=[];
+  for(const part of ctx.usable){
+    if(/faktura(?:belopp|total)|totalt|total due|balance|skuld|avgift för uppsägning|uppsägningsavgift|cancellation fee|ordinarie|regular price|sparar|discount|rabatt|från endast|up to|upp till|frakt|moms|tax\b/i.test(part))continue;
+    const change=/prishöjning|priset höjs|nytt pris|price (?:increase|change)|new price/i.test(part);
+    const line=change?part.split(/\s(?:till|to)\s/i).at(-1):part;
+    const nums=figures(line);
+    if(!nums.length)continue;
+    if(nums.length!==1)return;
+    const cycle=billingPeriod(line);
+    const charge=/debiterat|paid\b|charged|dragits|betalning mottagen|subscription fee|abonnemangsavgift|månadsavgift|årsavgift|förnyats/i.test(line);
+    if(!cycle&&!charge&&!h.paid&&!h.detected.includes('Bekräftelse'))continue;
+    if((ctx.promo||ctx.conditional)&&!(/debiterat|charged|dragits|betalning mottagen|förnyats|renewed|payment received/i.test(line)))continue;
+    if(/(^|\s)(?:saldo|utrymme|beloppsgräns|fakturans totalbelopp|total|subtotal|kvar att betala|att betala|skuld)\b/i.test(line))continue;
+    const fee={...nums[0],...cycle,charge,future:change||h.kind==='Förnyelse'||/kommer att|will be|nästa pris/i.test(line)};
+    (charge?charges:other).push(fee);
+  }
+  const options=charges.length?charges:other;
+  if(options.length!==1||!options[0].cents)return;
+  return options[0];
+}
+
+function writtenDate(text,time){
+  const months='januari februari mars april maj juni juli augusti september oktober november december'.split(' ');
+  const match=text.toLowerCase().match(/(?:förnyas|avslutas|slutar|upphör|löper ut|nästa debitering)\s+(?:den )?(\d\d?)\s+([a-z]+)(?:\s+(\d{4}))?/);
+  if(!match)return '';
+  const month=months.indexOf(match[2]);
+  if(month<0)return '';
+  const y=Number(match[3])||new Date(time).getUTCFullYear();
+  const day=Number(match[1]);
+  const date=new Date(Date.UTC(y,month,day));
+  if(!match[3]&&date.getTime()+86400000<time)date.setUTCFullYear(y+1);
+  return date.getUTCMonth()===month&&date.getUTCDate()===day?date.toISOString().slice(0,10):'';
+}
