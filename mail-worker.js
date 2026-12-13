@@ -40,6 +40,22 @@ function retryPolicy(status,error,header,attempt){
   return {delay:Math.ceil(delay),limited,project:limited&&
     !/user.?rate|per user/i.test(reasons)&&/rateLimitExceeded|per project|dailyLimitExceeded/i.test(reasons)};
 }
+// Endast kända direktiv från lyckade svar. Skicka aldrig URL, ID eller råa huvuden.
+const cachePolicy=new Map();
+function inspectCachePolicy(u,response){
+  if(u.origin!=='https://gmail.googleapis.com'||!response.headers?.get)return;
+  const method=u.pathname.includes('/messages/')?'messages.get':
+    u.pathname.endsWith('/messages')?'messages.list':
+    u.pathname.endsWith('/profile')?'getProfile':
+    u.pathname.endsWith('/history')?'history.list':'labels.list';
+  const header=response.headers.get('Cache-Control');
+  const flags=(header||'').toLowerCase().split(',').map(x=>x.trim())
+    .filter(x=>/^(?:no-store|no-cache|private|public|must-revalidate|max-age=\d{1,10})$/.test(x));
+  const value=flags.join(', ')||(header?'övriga direktiv':'saknas eller ej synligt');
+  if(cachePolicy.get(method)===value)return;
+  cachePolicy.set(method,value);
+  postMessage({type:'cache-policy',method,value});
+}
 async function request(account,url,signal,options={}){
   const u=new URL(url);
   const base=account.provider==='gmail'?GMAIL:GRAPH;
@@ -67,6 +83,7 @@ async function request(account,url,signal,options={}){
           ...(account.provider==='ms'?{Prefer:'outlook.body-content-type="text"'}:{})
         }});
       if(response.ok){
+        inspectCachePolicy(u,response);
         const result=await response.json();
         release.success=true;
         return result;
@@ -139,32 +156,36 @@ function checkCursor(job,url){
 }
 // Varje worker ägs av ett konto. Ändrade etiketter kan ändra risknivån.
 // Lista alltid om urvalet. Återanvänd bara fullständiga, oförändrade analyser.
-async function changes(a,signal){
+async function changes(a,signal,task){
   if(!a.history||!summaries.size)return;
   const params=new URLSearchParams({startHistoryId:a.history,maxResults:500,
-    fields:'nextPageToken,historyId,history(messages/id,messagesDeleted/message/id)'});
+    fields:'nextPageToken,historyId,history(messages/id,messagesDeleted/message/id,messagesAdded/message/id,labelsAdded/message/id,labelsRemoved/message/id)'});
   const pages=new Set();
   try{
     for(;;){
       const page=await request(a,GMAIL+'/history?'+params,signal);
-      const deleted=[];
+      const deleted=new Set();
       for(const row of page.history||[]){
-        for(const m of row.messages||[])summaries.delete(m.id);
-        for(const {message} of row.messagesDeleted||[]){summaries.delete(message.id);deleted.push(message.id)}
+        for(const {message} of row.messagesDeleted||[])deleted.add(String(message.id));
+        for(const m of row.messages||[])deleted.add(String(m.id));
+        for(const field of ['messagesAdded','labelsAdded','labelsRemoved'])
+          for(const change of row[field]||[])deleted.add(String(change.message.id));
       }
-      if(deleted.length)postMessage({type:'deleted',ids:deleted});
-      if(!page.nextPageToken){a.history=page.historyId||a.history;return}
+      for(const id of deleted)summaries.delete(id);
+      if(deleted.size)postMessage({type:'deleted',ids:[...deleted]});
+      if(!page.nextPageToken){task.nextHistory=page.historyId||a.history;return}
       if(pages.has(page.nextPageToken))fail('pagination');
       pages.add(page.nextPageToken);params.set('pageToken',page.nextPageToken);
     }
   }catch(e){
     if(e.message!=='missing')throw e;
     summaries.clear();
-    a.history=(await request(a,GMAIL+'/profile',signal)).historyId;
+    postMessage({type:'invalidate'});
+    task.nextHistory=(await request(a,GMAIL+'/profile',signal)).historyId;
   }
 }
 async function gmail(a,job,signal,visit,progress){
-  if(!job.url)await changes(a,signal);
+  if(!job.url)await changes(a,signal,job);
   if(!a.labels)a.labels=new Map((await request(a,GMAIL+'/labels',signal)).labels.map(l=>[l.id,l.name]));
   if(!job.url){
     const query=[];
@@ -200,7 +221,7 @@ async function gmail(a,job,signal,visit,progress){
     async function read(id){
         if(!job.force&&summaries.has(id)){
           const hit=summaries.get(id);
-          if(hit&&hit.time>=job.from)postMessage({type:'hit',hit});
+          if(hit&&hit.time>=job.from)postMessage({type:'hit',hit,cached:true});
           if(!hit||hit.time>=job.from){job.count++;job.reused++}
           job.seen.add(id);
           if(job.reused%100===0){
@@ -494,16 +515,16 @@ async function connect(data,signal){
   if(!name)fail('identity');
   account=a;
   expiry=setTimeout(()=>{if(controller){controller.abort();account.token='';account.expires=0;return}const cache=sessionState();forget();postMessage({type:'expired',...stats(),checkpoint:job,cache})},Math.max(0,a.expires-Date.now()));
-  postMessage({type:'ready',name});
+  postMessage({type:'ready',name,history:a.history});
 }
 let job;
 function stats(){
   return job?{count:job.count,reused:job.reused,estimate:job.estimate,skipped:job.skipped,
-    found:job.found,exact:job.exact,wait:job.wait,network:job.network}:{};
+    remaining:job.remember?job.page?.filter(id=>!job.seen.has(id)):undefined,found:job.found,exact:job.exact,wait:job.wait,network:job.network}:{};
 }
 async function search(data,signal){
   if(data.type==='search'){
-    job={force:!!data.force,reused:0,parallel:data.parallel||1,network:0,wait:0,providers:data.providers||[],mode:data.mode,from:data.from,count:0,skipped:0,seen:new Set(),urls:new Set()};
+    job={remember:data.remember,force:!!data.force,reused:0,parallel:data.parallel||1,network:0,wait:0,providers:data.providers||[],mode:data.mode,from:data.from,count:0,skipped:0,seen:new Set(),urls:new Set()};
   }else if(!job)fail('missing');
   const progress=()=>postMessage({type:'progress',...stats()});
   const visit=m=>{
@@ -511,21 +532,30 @@ async function search(data,signal){
     if(m.gmailId){
       if(hit)hit.gmailId=m.gmailId;
       if(!m.incomplete)summaries.set(m.gmailId,hit||null);
-      else summaries.delete(m.gmailId);
+      else{
+        summaries.delete(m.gmailId);
+        if(job.remember)postMessage({type:'uncached',id:m.gmailId});
+      }
+      if(job.remember&&!hit&&!m.incomplete)postMessage({type:'negative',id:m.gmailId});
     }
     job.count++;
-    if(hit){hit.sequence=job.count;postMessage({type:'hit',hit})}
+    if(hit){hit.sequence=job.count;postMessage({type:'hit',hit,incomplete:m.incomplete})}
     if(job.count===1||job.count%20===0||Date.now()-(job.progressAt||0)>=4500){job.progressAt=Date.now();progress()}
   };
   await adapters[account.provider].scan(account,job,signal,visit,progress);
-  postMessage({type:'done',...stats()});
+  if(!job.skipped&&job.nextHistory)account.history=job.nextHistory;
+  postMessage({type:'done',history:account.history,...stats()});
   job=null;
 }
 self.onmessage=async({data})=>{
-  if(data.type==='version'){postMessage({type:'version',version:'0.7.4'});return}
+  if(data.type==='version'){postMessage({type:'version',version:'0.7.5'});return}
   if(data.type==='permit'){
     waiting.get(data.id)?.();
     return;
+  }
+  if(data.type==='remember'&&account?.provider==='gmail'){
+    if(job)job.remember=true;
+    postMessage({type:'snapshot',cache:sessionState()});return;
   }
   if(data.type==='cancel'){controller?.abort();return}
   if(controller)return;

@@ -9,11 +9,18 @@ from playwright.sync_api import sync_playwright,expect
 root=Path(__file__).resolve().parents[1]
 tmp=tempfile.TemporaryDirectory()
 os.chdir(tmp.name)
-for f in ['index.html','email.js','mail-queue.js','oauth.html','oauth.js','mail-worker.js','manifest.webmanifest','icon-192.png','icon-512.png','touch.png']:
+for f in ['index.html','email.js','memory.js','mail-queue.js','oauth.html','oauth.js','mail-worker.js','manifest.webmanifest','icon-192.png','icon-512.png','touch.png']:
  shutil.copy(root/f,f)
 html=Path('index.html')
 import re
 html.write_text(re.sub(r'(client-id" content=")[^"]*',r'\g<1>synthetic',html.read_text()))
+if os.getenv("SMART_TEST"):
+ # Endast separat testkopia med syntetiskt klient-ID, mockad transport och egen SRI.
+ import base64,hashlib
+ module=Path("memory.js")
+ module.write_text(module.read_text().replace("const allowMail=false;", "const allowMail=true;"))
+ digest=base64.b64encode(hashlib.sha256(module.read_bytes()).digest()).decode()
+ html.write_text(re.sub(r'(memory.js\?v=[0-9.]+" integrity="sha256-)[^"]+',lambda m:m[1]+digest,html.read_text()))
 worker=Path('mail-worker.js')
 worker.write_text((root/'tests/mock-mail.js').read_text()+'\n'+worker.read_text())
 class Handler(SimpleHTTPRequestHandler):
@@ -64,6 +71,67 @@ with sync_playwright() as pw:
    row=p.locator('.mail-account').filter(has_text=(address or name)+'@example.invalid')
    expect(row).to_have_count(1)
    return row
+  if os.getenv('POLICY_TEST'):
+   from uuid import uuid4
+   secret=str(uuid4())
+   def m(k):return p.locator('#mem-'+k)
+   p.locator('#mem-controls summary').click()
+   m('pass').fill(secret)
+   m('create').click()
+   expect(m('state')).to_contain_text('Bankminne')
+   expect(m('gmail')).to_be_hidden()
+   live=add('gmail','memory')
+   live.get_by_text('Sök',exact=True).click()
+   expect(live).to_contain_text('Komplett',timeout=40000)
+   expect(p.locator('#diag-policy')).to_contain_text('messages.get')
+   expect(p.locator('#mail-results')).to_contain_text('Spotify')
+   p.evaluate("""()=>{
+     const now=Math.floor(Date.now()/86400000);
+     const g=[-60,-30,0].map(x=>({t:now+x,a:9900,n:'DemoStudio'}));
+     const c=classify('demostudio',g,now);
+     window.dispatchEvent(new CustomEvent('bank-analysis',{detail:{series:[{...c,coverage:now}],transactions:[]}}));
+   }""")
+   m('bank').check()
+   p.wait_for_function("async secret=>(await SmartMemory.unlock(await SmartMemory.read(),secret)).meta.bank.length===1",arg=secret)
+   with p.expect_download() as dl:m('export').click()
+   bundle=json.loads(dl.value.path().read_bytes())
+   assert bundle['head']['format']=='SF-BANK-1' and bundle['parts']==[]
+   data=p.evaluate('async ([b,s])=>(await SmartMemory.unlock(b,s)).meta',[bundle,secret])
+   assert data['bank'][0]['k']=='demostudio' and data['accounts']==data['choices']==[]
+   assert all(x not in json.dumps(data) for x in ['@','Spotify','gmailId','history','token'])
+   denied=add('gmail','denied')
+   denied.get_by_text('Sök',exact=True).click()
+   expect(denied).to_have_count(0)
+   expect(p.locator('#mail-note')).to_contain_text('nekade åtkomst')
+   expect(live).to_have_count(1)
+   p.reload()
+   p.locator('#mem-controls summary').click()
+   m('pass').fill(secret)
+   m('open').click()
+   expect(m('state')).to_contain_text('1 serier')
+   expect(p.locator('.mail-account')).to_have_count(0)
+   assert 'Spotify' not in p.locator('#mail-results').text_content()
+   p.on('dialog',lambda d:d.accept())
+   m('delete').click()
+   expect(m('state')).to_contain_text('Avaktiverat')
+   bundle['head']['format']='SF-GCM-1'
+   m('pass').fill(secret)
+   m('file').set_input_files(dict(name='old.sfm',mimeType='application/octet-stream',buffer=json.dumps(bundle).encode()))
+   expect(m('error')).to_contain_text('blockerat')
+   assert not p.evaluate('SmartMemory.inspect()')
+   assert not errors,errors
+   print(engine.name,'Gmail sessionsbundet, bank separat, nekad åtkomst och äldre kopia OK',flush=True)
+   browser.close()
+   continue
+  if os.getenv('SMART_TEST'):
+   from smart_browser import exercise
+   def set_account(name):
+    global user
+    user=name
+   exercise(p,engine.name,add,set_account)
+   assert not errors,errors
+   browser.close()
+   continue
   first=add('gmail','one')
   second=add('gmail','two')
   graph=add('ms','graph')

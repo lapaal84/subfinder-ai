@@ -32,13 +32,13 @@ sw = read('sw.js')
 version = re.search(r"const version='([\d.]+)'",sw)[1]
 for name in ['index.html','email.js','mail-worker.js','mail-queue.js','oauth.html','oauth.js']:
     assert version in read(name),name
-for name,count in [('index.html',2),('oauth.html',1)]:
+for name,count in [('index.html',3),('oauth.html',1)]:
     scripts = re.findall(r'src="\./([a-z-]+\.js)\?v=([\d.]+)" integrity="sha256-([^"]+)"',read(name))
     assert len(scripts)==count
     for script,release,expected in scripts:
         assert release==version and expected==digest(script),script
 assets = dict(re.findall(r"'([\w.-]+)':'([A-Za-z0-9+/]{43}=)'",sw))
-assert set(assets)==set('index.html email.js mail-worker.js mail-queue.js manifest.webmanifest icon-192.png icon-512.png touch.png'.split())
+assert set(assets)==set('index.html memory.js email.js mail-worker.js mail-queue.js manifest.webmanifest icon-192.png icon-512.png touch.png'.split())
 for name,expected in assets.items():
     assert digest(name)==expected,name
 assert "connect-src 'none'" in read('index.html')

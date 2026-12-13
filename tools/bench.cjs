@@ -6,9 +6,9 @@ const source=f=>ref==='WORK'?fs.readFileSync(f,'utf8'):cp.execFileSync('git',['s
 const worker=source('mail-worker.js'),queue=source('mail-queue.js'),ui={URL};
 vm.runInNewContext(source('email.js'),ui);
 const fixed=Date.UTC(2026,11,13);
-async function run(size,users){
+async function run(size,users,cache,scenario='första'){
   global.gc?.();
-  let time=0,live=0,peak=0,done=0,wait=0,units=0,calls=0,bytes=0,net=0,list=0,decode=0,html=0,analysis=0,events=0,reads=0,errors=0;
+  let gets=0,time=0,live=0,peak=0,done=0,wait=0,units=0,calls=0,bytes=0,net=0,list=0,decode=0,html=0,analysis=0,events=0,reads=0,errors=0;
   let memory=process.memoryUsage().heapUsed;
   const start=memory,items=[],tasks=new Set(),pending=new Map();
   const schedule=(fn,ms)=>{const t={fn,at:time+ms};tasks.add(t);return t};
@@ -36,13 +36,13 @@ async function run(size,users){
       },
       fetch:u=>new Promise(resolve=>{
         const path=u.pathname,id=+path.split('/').pop();
-        calls++;peak=Math.max(peak,++live);
+        if(Number.isFinite(id))gets++;calls++;peak=Math.max(peak,++live);
         const delay=Number.isFinite(id)?200+(id*73%1101):300;
         if(!Number.isFinite(id))list+=delay;
         net+=delay;
         schedule(()=>{
           live--;
-          if(id>0&&id%2000===0&&!failed.has(id)){
+          if((!process.env.SMART||scenario==='första')&&id>0&&id%2000===0&&!failed.has(id)){
             failed.add(id);errors++;
             resolve({ok:false,status:id%4000?429:403,headers:{get:()=>'2'},json:async()=>({error:{status:'RESOURCE_EXHAUSTED'}})});return;
           }
@@ -70,6 +70,7 @@ async function run(size,users){
         return value;
       };
     }
+    if(cache)await scope.self.onmessage({data:{type:'restore',cache:structuredClone(cache)}});
     workers.push(scope);
     jobs.push(scope.self.onmessage({data:{type:'search',mode:'full',from:0,parallel:Number(cap)||2}}));
   }
@@ -86,6 +87,27 @@ async function run(size,users){
   }
   await drain();
   if(reads!==size)throw Error('missade mejl');
+  if(process.env.SMART){
+    let baseTime=0;const snapshot=()=>structuredClone(workers[0].sessionState());
+    function print(label){
+      if(reads!==size||gets-errors!==size-(cache?.summaries.size||0))throw Error('fel antal hämtade');
+      console.log([size,label,((time-baseTime)/1000).toFixed(2),calls,gets,units,items.length].join('|'));
+    }
+    print(scenario);
+    if(cache)return;
+    const all=snapshot();
+    cache=all;
+    items.length=0;baseTime=time;done=reads=errors=calls=gets=units=0;jobs.length=0;
+    jobs.push(workers[0].self.onmessage({data:{type:'search',mode:'full',from:0,parallel:2}}));
+    await drain();print('upprepad');
+    await run(size,1,all,'omladdad');
+    await run(size,1,all,'återöppnad');
+    const half=snapshot();
+    for(const id of half.summaries.keys())if(+id>=size/2)half.summaries.delete(id);
+    await run(size,1,half,'halvvägs');
+    await run(size+50,1,all,'nya');
+    return;
+  }
   const bank=Array.from({length:14},(_,j)=>({k:'test'+j,g:[{n:'test',t:1,a:500}],last:{t:1,a:500},rate:12}));
   if(process.env.WARM){
     const t=time,u=units,c=calls,b=bytes;
@@ -107,6 +129,11 @@ async function run(size,users){
   console.log([size,users,(time/60000).toFixed(2),(size*1000/time).toFixed(2),calls,units,(bytes/1e6).toFixed(2),Math.round(wait/1000),list/1000,Math.round(net/1000),errors,peak,events,...[decode-html,html,analysis,match-startUI,end-match,(Math.max(memory,process.memoryUsage().heapUsed)-start)/1e6].map(Math.round),hits.length-fp,size/100-hits.length+fp,fp,r.groups.size].join('|'));
 }
 (async()=>{
+  if(process.env.SMART){
+    console.log('antal|läge|sekunder|anrop|get|enheter|träffar');
+    for(const n of [1000,6000,15000,50000])await run(n,1);
+    return;
+  }
   if(process.env.RETAIN)console.log('N konton levande_MB');
   else if(process.env.WARM)console.log('N|konton|sekunder|anrop|enheter|byte|träffar');
   else console.log('N|konton|min|mejl/s|anrop|enheter|MB|kö s|list+etikett s|nät s|fel|max|workerposter|MIME ms|HTML ms|klass ms|bank ms|grupp+serie ms|heap MB|TP|FN|FP|grupper');

@@ -1,6 +1,6 @@
-# Email Hunter 0.7.4 – konfiguration och behörigheter
+# Email Hunter 0.7.5 – konfiguration och behörigheter
 
-**0.7.4 har testats med simuleringar.** Projektets befintliga publika Gmail-klient-ID är bevarat. Kontrollera tillåtna ursprung för din installation. Bankanalysen fungerar utan dem. Exempeldata och tester loggar inte in någonstans. Aktivera bara leverantörer som du har registrerat och fått tillstånd för.
+**0.7.5 har testats med simuleringar.** Projektets befintliga publika Gmail-klient-ID är bevarat. Kontrollera tillåtna ursprung för din installation. Bankanalysen fungerar utan dem. Exempeldata och tester loggar inte in någonstans. Aktivera bara leverantörer som du har registrerat och fått tillstånd för.
 
 ## Förbered en separat testinstallation
 
@@ -41,6 +41,8 @@ Sätt gärna frame-ancestors 'none' via HTTP för appens HTML, Cache-Control: no
 
 Lägg till en egen adapter med identity och scan i mail-worker.js och en separat granskad behörighetsväg i OAuth-flödet. Ändra nätverkslistan och lägg till tester först efter granskning av leverantörens officiella stöd för webbläsare, OAuth, CORS och läsåtkomst. Dessa två leverantörer är inte aktiverade. Begär aldrig IMAP-lösenord eller appspecifika lösenord. En eventuell serverbrygga kräver ett nytt integritetsbeslut och ingår inte här.
 
-## 0.7.4 · fortsatt sökning
+## 0.7.5 · fortsatt sökning
 
-Använd Återanslut och fortsätt och välj samma konto. Google-profilen kontrolleras före återställning. Vid manuell återanslutning med + Gmail finns separat Återuppta. Ingen tyst förnyelse eller beständig token. Gmail history.list använder befintlig läsbehörighet. Behåll Standard utan betald kvot. Se [kvoter och kontroll av projektinställningar](PRESTANDA-0.7.4.md).
+Inom samma session, använd Återanslut och fortsätt och välj samma konto. Google-profilen kontrolleras före återställning. Vid manuell återanslutning med + Gmail finns separat Återuppta. Ingen tyst förnyelse eller beständig token. Gmail history.list använder befintlig läsbehörighet. Behåll Standard utan betald kvot. Se [kvoter och kontroll av projektinställningar](PRESTANDA-0.7.4.md).
+
+Smart Memory sparar aldrig åtkomsttoken. Gmail-lagring och export är avstängda. Se [policybeslutet](GOOGLE-POLICY-0.7.5.md) om återkallelse, datarensning, integritetsadress, domän och kvarstående verifiering före publik användning.

@@ -9,7 +9,7 @@ root=Path(__file__).resolve().parents[1]
 tmp=tempfile.TemporaryDirectory()
 os.chdir(tmp.name)
 import fixtures
-assets=['index.html','email.js','mail-queue.js','mail-worker.js','manifest.webmanifest','sw.js','icon-192.png','icon-512.png','touch.png']
+assets=['index.html','email.js','memory.js','mail-queue.js','mail-worker.js','manifest.webmanifest','sw.js','icon-192.png','icon-512.png','touch.png']
 site=Path('subfinder-ai')
 site.mkdir()
 for name in assets:shutil.copy(root/name,site/name)
@@ -18,7 +18,7 @@ for tag in ['script','style']:
  data=html.split('<'+tag+'>')[1].split('</'+tag+'>')[0].encode()
  digest=base64.b64encode(hashlib.sha256(data).digest()).decode()
  assert "'sha256-"+digest+"'" in re.search(tag+r"-src [^;]+",html)[0]
-for asset in ['email.js','mail-queue.js']:
+for asset in ['email.js','memory.js','mail-queue.js']:
  sri=base64.b64encode(hashlib.sha256((site/asset).read_bytes()).digest()).decode()
  assert 'integrity="sha256-'+sri+'"' in html
 assert "connect-src 'none'" in html
@@ -196,7 +196,7 @@ with sync_playwright() as pw:
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
    series('Nextory',[99,100,101])
    if engine==pw.chromium:
-    assert sorted(p.evaluate('caches.keys()'))==['another-app','subfinder:'+url+':0.7.4']
+    assert sorted(p.evaluate('caches.keys()'))==['another-app','subfinder:'+url+':0.7.5-bank1']
     paths=p.evaluate('async()=> (await (await caches.open((await caches.keys()).find(k=>k.startsWith("subfinder:")))).keys()).map(r=>r.url.split("?")[0])')
     assert sorted(paths)==sorted(url+x for x in assets if x!='sw.js'),paths
     p.context.set_offline(True)

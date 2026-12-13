@@ -340,3 +340,48 @@ test('ID noll och motsvarande sträng återanvänds även efter nätavbrott',asy
   assert.equal(sim.events.at(-1).reused,2);
   assert.equal(detail,2);
 });
+test('Smart Memory sparar negativa ID:n och flyttar inte historik vid fel',async()=>{
+  let failed=true;
+  const sim=simulate('gmail',async u=>{
+    if(u.pathname.endsWith('/history'))return ok({history:[{labelsAdded:[{message:{id:'a'}}]}],historyId:'9'});
+    if(u.pathname.endsWith('/labels'))return ok({labels:[]});
+    if(u.pathname.endsWith('/messages'))return ok({messages:[{id:'a'}]});
+    if(failed){failed=false;throw new TypeError('offline')}
+    return ok({internalDate:Date.now(),payload:{headers:[]}});
+  });
+  vm.runInNewContext("account.history='1';summaries.set('a',null)",sim.env);
+  await sim.send({type:'search',remember:true,mode:'full',from:0});
+  assert.equal(vm.runInNewContext('account.history',sim.env),'1');
+  assert.equal(sim.events.at(-1).remaining[0],'a');
+  await sim.send({type:'resume'});
+  assert.equal(sim.events.at(-1).history,'9');
+  assert.ok(sim.events.some(e=>e.type==='negative'&&e.id==='a'));
+});
+test('Återöppnat minne, ny etikett, borttagning och nytt mejl',async()=>{
+  const fetched=[];
+  const sim=simulate('gmail',async u=>{
+    if(u.pathname.endsWith('/history')){
+      assert.equal(u.searchParams.get('startHistoryId'),'3');
+      return ok({history:[{messagesDeleted:[{message:{id:'b'}}],labelsRemoved:[{message:{id:'c'}}]}],historyId:'6'});
+    }
+    if(u.pathname.endsWith('/labels'))return ok({labels:[]});
+    if(u.pathname.endsWith('/messages'))return ok({messages:['a','c','d'].map(id=>({id}))});
+    fetched.push(u.pathname.split('/').at(-1));return ok({internalDate:Date.now(),payload:{headers:[]}});
+  });
+  await sim.send({type:'restore',cache:{history:'3',summaries:new Map(['a','b','c'].map(id=>[id,null]))}});
+  await sim.send({type:'search',remember:true,mode:'full',from:0});
+  assert.deepEqual(fetched,['c','d']);assert.equal(sim.events.at(-1).history,'6');
+  assert.equal(vm.runInNewContext("summaries.has('b')",sim.env),false);
+});
+test('Diagnostik visar direktiv men inga mejl-ID, okända fält eller URL:er',async()=>{
+  const sim=simulate('gmail',async u=>({
+    ...ok(u.pathname.endsWith('/labels')?{labels:[]}:u.pathname.endsWith('/messages')?
+      {messages:[{id:'synthetic'}]}:{internalDate:Date.now(),payload:{headers:[]}}),
+    headers:{get:()=> 'private, max-age=0, no-cache, x-secret=example'}
+  }));
+  await sim.send({type:'search',mode:'full',from:0});
+  const result=sim.events.filter(e=>e.type==='cache-policy');
+  assert.deepEqual(result.map(e=>e.method),['labels.list','messages.list','messages.get']);
+  for(const entry of result)assert.equal(entry.value,'private, max-age=0, no-cache');
+  assert.doesNotMatch(JSON.stringify(result),/synthetic|example|https/);
+});
