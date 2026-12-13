@@ -64,6 +64,12 @@ with sync_playwright() as pw:
    row=p.locator('.mail-account').filter(has_text=(address or name)+'@example.invalid')
    expect(row).to_have_count(1)
    return row
+  if os.getenv('SMART_TEST'):
+   from smart_browser import exercise
+   exercise(p,engine.name,add)
+   assert not errors,errors
+   browser.close()
+   continue
   first=add('gmail','one')
   second=add('gmail','two')
   graph=add('ms','graph')

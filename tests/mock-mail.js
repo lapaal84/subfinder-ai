@@ -22,7 +22,8 @@ self.fetch=async (input,opts)=>{
   }
   const token=opts.headers.Authorization.slice(7);
   if(u.host==='gmail.googleapis.com'){
-    if(path.endsWith('/profile'))return answer({emailAddress:(token==='reauth'?'renew':token)+'@example.invalid'});
+    if(path.endsWith('/profile'))return answer({historyId:token==='memory'?'1':undefined,emailAddress:(token==='reauth'?'renew':token)+'@example.invalid'});
+    if(path.endsWith('/history')&&token==='memory')return answer({historyId:'2'});
     if(path.endsWith('/labels'))return answer({labels:[{id:'Label_1',name:'Mina kvitton'}]});
     if(path.endsWith('/messages')){
       if(u.searchParams.get('includeSpamTrash')!=='true')throw Error('spam');
