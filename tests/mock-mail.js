@@ -27,6 +27,7 @@ self.fetch=async (input,opts)=>{
     if(path.endsWith('/messages')){
       if(u.searchParams.get('includeSpamTrash')!=='true')throw Error('spam');
       if(token==='extra'){if(!u.searchParams.get('q').includes('ccbill'))throw Error('Missing provider');return answer({messages:[]})}
+      if(token==='flaky')return answer({messages:[{id:0},{id:1}],resultSizeEstimate:2});
       if(token==='series')return answer({messages:[{id:8}]});
       if(token==='reauth')throw Error('Omläsning av sidan efter ny inloggning');
       if(['resume','renew'].includes(token)){
@@ -46,6 +47,7 @@ self.fetch=async (input,opts)=>{
       blocked=true;
       return new Promise((_,reject)=>opts.signal.addEventListener('abort',()=>reject(opts.signal.reason)));
     }
+    if(token==='flaky'&&path.endsWith('/1')&&!blocked){blocked=true;throw new TypeError('offline')}
     if(path.endsWith('/1')&&token==='renew')return new Response('{}',{status:401});
     if(path.endsWith('/0')&&token==='reauth')throw Error('Omläsning av första mejlet');
     const [label,subject,text,sender]=fakeGmail[Number(path.split('/').pop())];

@@ -6,25 +6,27 @@ const TOKEN='https://login.microsoftonline.com/common/oauth2/v2.0/token';
 const scopes='https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/User.Read';
 const fail=message=>{throw new Error(message)};
 // Bara kostnad och löpnummer går till den gemensamma kön i huvudfliken.
-let ticket=0,waiting;
+let ticket=0;
+const waiting=new Map();
 function permit(cost,signal){
   signal.throwIfAborted();
   const id=++ticket;
   return new Promise((resolve,reject)=>{
     const stop=()=>{
-      waiting=null;
-      postMessage({type:'release'});
+      waiting.delete(id);
+      postMessage({type:'release',id});
       reject(signal.reason);
     };
     signal.addEventListener('abort',stop,{once:true});
-    waiting={id,grant(){signal.removeEventListener('abort',stop);waiting=null;resolve()}};
-    postMessage({type:'enqueue',cost,id});
+    waiting.set(id,()=>{signal.removeEventListener('abort',stop);waiting.delete(id);resolve(id)});
+    postMessage({type:'enqueue',cost,id,parallel:!!job?.parallel});
   });
 }
 function quotaUnits(u){
   if(u.origin!=='https://gmail.googleapis.com')return 0;
+  if(u.pathname.endsWith('/history'))return 2;
   if(u.pathname.endsWith('/messages'))return 5;
-  if(u.pathname.includes('/messages/'))return 60;
+  if(u.pathname.includes('/messages/'))return ['metadata','minimal'].includes(u.searchParams.get('format'))?20:60;
   return 1;
 }
 function retryPolicy(status,error,header,attempt){
@@ -46,8 +48,11 @@ async function request(account,url,signal,options={}){
     fail('address');
   for(let attempt=0;;attempt++){
     if(!options.body && Date.now()>=account.expires)fail('expired');
-    await permit(quotaUnits(u),signal);
-    const release={type:'release'};
+    const queued=Date.now();
+    const id=await permit(quotaUnits(u),signal);
+    const sent=Date.now();
+    if(job)job.wait+=sent-queued;
+    const release={type:'release',id};
     // Även en hängande anslutning måste lämna tillbaka den gemensamma platsen.
     const network=new AbortController();
     const abort=()=>network.abort();
@@ -69,15 +74,22 @@ async function request(account,url,signal,options={}){
       if(response.status===401)fail('expired');
       if(response.status===404)fail('missing');
       const error=await response.json().catch(()=>({}));
+      if(response.status===403&&/daily.?limit/i.test(JSON.stringify(error))){
+        release.project=true;release.delay=60000;fail('daily');
+      }
       const policy=retryPolicy(response.status,error.error,response.headers.get('Retry-After'),attempt);
       if(!policy||options.body)fail(response.status===403?'permission':'api');
       release.delay=policy.delay;
       release.project=account.provider==='gmail'&&policy.project;
       const until=Date.now()+policy.delay;
-      postMessage({type:'backoff',until});
+      postMessage({type:'backoff',until,limited:policy.limited,...stats()});
       if(attempt>=5||policy.delay>120000)fail(policy.limited?'quota':'api');
       // Nästa försök går sist i kön. Andra konton slipper vänta på detta konto.
+    }catch(error){
+      if(!signal.aborted&&(network.signal.aborted||error.name==='TypeError'))release.network=true;
+      throw error;
     }finally{
+      if(job)job.network+=Date.now()-sent;
       clearTimeout(timeout);
       signal.removeEventListener('abort',abort);
       postMessage(release);
@@ -104,7 +116,9 @@ function gmailBody(part,depth=0,flags={}){
   }
   if(!['text/plain','text/html'].includes(part.mimeType)||!part.body?.data)return '';
   const data=part.body.data.slice(0,240000).replace(/-/g,'+').replace(/_/g,'/');
-  const raw=new TextDecoder().decode(Uint8Array.from(atob(data),c=>c.charCodeAt(0)));
+  const binary=atob(data),bytes=new Uint8Array(binary.length);
+  for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i);
+  const raw=new TextDecoder().decode(bytes);
   if(part.mimeType==='text/html'&&/<a\b/i.test(raw))flags.links=true;
   return part.mimeType==='text/html'?plain(raw):raw;
 }
@@ -123,7 +137,34 @@ function hunterQuery(names){
 function checkCursor(job,url){
   if(job.urls.has(url))fail('pagination');
 }
+// Varje worker ägs av ett konto. Ändrade etiketter kan ändra risknivån.
+// Lista alltid om urvalet. Återanvänd bara fullständiga, oförändrade analyser.
+async function changes(a,signal){
+  if(!a.history||!summaries.size)return;
+  const params=new URLSearchParams({startHistoryId:a.history,maxResults:500,
+    fields:'nextPageToken,historyId,history(messages/id,messagesDeleted/message/id)'});
+  const pages=new Set();
+  try{
+    for(;;){
+      const page=await request(a,GMAIL+'/history?'+params,signal);
+      const deleted=[];
+      for(const row of page.history||[]){
+        for(const m of row.messages||[])summaries.delete(m.id);
+        for(const {message} of row.messagesDeleted||[]){summaries.delete(message.id);deleted.push(message.id)}
+      }
+      if(deleted.length)postMessage({type:'deleted',ids:deleted});
+      if(!page.nextPageToken){a.history=page.historyId||a.history;return}
+      if(pages.has(page.nextPageToken))fail('pagination');
+      pages.add(page.nextPageToken);params.set('pageToken',page.nextPageToken);
+    }
+  }catch(e){
+    if(e.message!=='missing')throw e;
+    summaries.clear();
+    a.history=(await request(a,GMAIL+'/profile',signal)).historyId;
+  }
+}
 async function gmail(a,job,signal,visit,progress){
+  if(!job.url)await changes(a,signal);
   if(!a.labels)a.labels=new Map((await request(a,GMAIL+'/labels',signal)).labels.map(l=>[l.id,l.name]));
   if(!job.url){
     const query=[];
@@ -140,24 +181,37 @@ async function gmail(a,job,signal,visit,progress){
       checkCursor(job,job.url);
       const page=await request(a,job.url,signal);
       job.urls.add(job.url);
-      job.page=(page.messages||[]).map(x=>x.id);
+      job.page=[...new Set((page.messages||[]).map(x=>String(x.id)))].filter(id=>!job.seen.has(id));
+      job.found=job.seen.size+job.page.length;
+      job.exact=!page.nextPageToken;
       job.offset=0;
       job.next=page.nextPageToken;
       if(job.urls.size===1)job.estimate=page.resultSizeEstimate;
       progress();
     }
-    while(job.offset<job.page.length){
-      signal.throwIfAborted();
-      const id=job.page[job.offset];
-      if(!job.seen.has(id)){
-        if(job.mode==='deep'&&summaries.has(id)){
+    // Behåll sidan tills alla ID:n är klara. Vid avbrott är seen facit,
+    // även om senare svar levererades före ett tidigare.
+    const batch=new AbortController();
+    const stop=()=>batch.abort();
+    signal.throwIfAborted();
+    signal.addEventListener('abort',stop,{once:true});
+    let failure;
+    const reserved=new Set();
+    async function read(id){
+        if(!job.force&&summaries.has(id)){
           const hit=summaries.get(id);
           if(hit&&hit.time>=job.from)postMessage({type:'hit',hit});
-          job.count++;job.seen.add(id);job.offset++;continue;
+          if(!hit||hit.time>=job.from){job.count++;job.reused++}
+          job.seen.add(id);
+          if(job.reused%100===0){
+            progress();
+            await new Promise(resolve=>setTimeout(resolve,0));
+          }
+          return;
         }
         let m;
         try{
-          m=await request(a,GMAIL+'/messages/'+encodeURIComponent(id)+'?format=full&fields=internalDate,labelIds,snippet,payload',signal);
+          m=await request(a,GMAIL+'/messages/'+encodeURIComponent(id)+'?format=full&fields=internalDate,labelIds,snippet,payload',batch.signal);
         }catch(e){if(e.message!=='missing')throw e;job.skipped++}
         if(m){
           const ids=m.labelIds||[];
@@ -167,16 +221,27 @@ async function gmail(a,job,signal,visit,progress){
             if(!ids.some(id=>['INBOX','SPAM','TRASH','SENT'].includes(id)))folders.unshift('Arkiv');
             let body='';
             const flags={};
-            try{body=gmailBody(m.payload,0,flags)}catch{job.skipped++}
-            visit({gmailId:id,links:flags.links,date:+m.internalDate,subject:header('subject'),sender:header('from'),body:body||m.snippet||'',
+            try{body=gmailBody(m.payload,0,flags)}catch{job.skipped++;flags.incomplete=true}
+            visit({incomplete:flags.incomplete,gmailId:id,links:flags.links,date:+m.internalDate,subject:header('subject'),sender:header('from'),body:body||m.snippet||'',
               folder:folders.join(' / '),risk:ids.some(id=>['SPAM','TRASH','SENT'].includes(id))||
               /(?:dmarc|spf|dkim)=(?:fail|softfail)/i.test(header('authentication-results'))});
           }
         }
         job.seen.add(id);
-      }
-      job.offset++;
     }
+    async function lane(){
+      while(!batch.signal.aborted&&job.offset<job.page.length){
+        const id=job.page[job.offset++];
+        if(job.seen.has(id)||reserved.has(id))continue;
+        reserved.add(id);
+        try{await read(id)}
+        catch(e){failure??=e;stop();return}
+      }
+    }
+    try{
+      await Promise.all(Array.from({length:Math.min(job.parallel,8)},lane));
+      if(failure||signal.aborted){job.offset=0;throw failure||signal.reason}
+    }finally{signal.removeEventListener('abort',stop)}
     if(!job.next)break;
     const url=new URL(job.url);
     url.searchParams.set('pageToken',job.next);
@@ -252,7 +317,11 @@ async function graph(a,job,signal,visit,progress){
 }
 // Endast leverantörer som har en officiell, implementerad adapter kan väljas.
 const adapters={
-  gmail:{scan:gmail,identity:async(a,s)=>(await request(a,GMAIL+'/profile',s)).emailAddress},
+  gmail:{scan:gmail,identity:async(a,s)=>{
+    const profile=await request(a,GMAIL+'/profile',s);
+    a.history=profile.historyId;
+    return profile.emailAddress;
+  }},
   ms:{scan:graph,identity:async(a,s)=>{
     const me=await request(a,GRAPH+'?$select=mail,userPrincipalName',s);
     return me.mail||me.userPrincipalName;
@@ -394,6 +463,10 @@ function analyse(m){
 }
 
 let account,controller,expiry;
+function sessionState(){
+  // Avsiktligt bara analysdata och historikmarkör, aldrig kontots åtkomst.
+  return {summaries,history:account?.history};
+}
 function forget(){
   clearTimeout(expiry);
   controller?.abort();
@@ -420,36 +493,38 @@ async function connect(data,signal){
   const name=await adapters[provider].identity(a,signal);
   if(!name)fail('identity');
   account=a;
-  expiry=setTimeout(()=>{forget();if(!controller)postMessage({type:'expired',...stats(),checkpoint:job})},Math.max(0,a.expires-Date.now()));
+  expiry=setTimeout(()=>{if(controller){controller.abort();account.token='';account.expires=0;return}const cache=sessionState();forget();postMessage({type:'expired',...stats(),checkpoint:job,cache})},Math.max(0,a.expires-Date.now()));
   postMessage({type:'ready',name});
 }
 let job;
 function stats(){
-  return job?{count:job.count,estimate:job.estimate,skipped:job.skipped}:{};
+  return job?{count:job.count,reused:job.reused,estimate:job.estimate,skipped:job.skipped,
+    found:job.found,exact:job.exact,wait:job.wait,network:job.network}:{};
 }
 async function search(data,signal){
   if(data.type==='search'){
-    job={providers:data.providers||[],mode:data.mode,from:data.from,count:0,skipped:0,seen:new Set(),urls:new Set()};
+    job={force:!!data.force,reused:0,parallel:data.parallel||1,network:0,wait:0,providers:data.providers||[],mode:data.mode,from:data.from,count:0,skipped:0,seen:new Set(),urls:new Set()};
   }else if(!job)fail('missing');
   const progress=()=>postMessage({type:'progress',...stats()});
   const visit=m=>{
     const hit=reviewMessage(m);
     if(m.gmailId){
       if(hit)hit.gmailId=m.gmailId;
-      summaries.set(m.gmailId,hit||null);
+      if(!m.incomplete)summaries.set(m.gmailId,hit||null);
+      else summaries.delete(m.gmailId);
     }
     job.count++;
     if(hit){hit.sequence=job.count;postMessage({type:'hit',hit})}
-    if(job.count===1||job.count%5===0)progress();
+    if(job.count===1||job.count%20===0||Date.now()-(job.progressAt||0)>=4500){job.progressAt=Date.now();progress()}
   };
   await adapters[account.provider].scan(account,job,signal,visit,progress);
   postMessage({type:'done',...stats()});
   job=null;
 }
 self.onmessage=async({data})=>{
-  if(data.type==='version'){postMessage({type:'version',version:'0.7.3'});return}
+  if(data.type==='version'){postMessage({type:'version',version:'0.7.4'});return}
   if(data.type==='permit'){
-    if(waiting?.id===data.id)waiting.grant();
+    waiting.get(data.id)?.();
     return;
   }
   if(data.type==='cancel'){controller?.abort();return}
@@ -458,15 +533,22 @@ self.onmessage=async({data})=>{
   const {signal}=controller;
   try{
     if(data.type==='connect')await connect(data,signal);
-    else if(data.type==='restore'&&account){job=data.job}
+    else if(data.type==='restore'&&account){
+      job=data.job;
+      if(data.cache){
+        for(const [id,hit] of data.cache.summaries)summaries.set(id,hit);
+        account.history=data.cache.history||account.history;
+      }
+    }
     else if(['search','resume'].includes(data.type)&&account)await search(data,signal);
     else fail('expired');
   }catch(error){
-    const expired=error.message==='expired'||(!account&&!!job);
+    const expired=error.message==='expired'||account?.expires===0||(!account&&!!job);
+    const cache=expired?sessionState():undefined;
     if(expired)forget();
     postMessage({type:expired?'expired':signal.aborted?'cancelled':
-      ['quota','permission'].includes(error.message)?error.message:'error',
-      ...stats(),checkpoint:expired?job:undefined});
+      ['quota','permission','daily'].includes(error.message)?error.message:'error',
+      ...stats(),cache,checkpoint:expired?job:undefined});
   }finally{controller=null}
 };
 

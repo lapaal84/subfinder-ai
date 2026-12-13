@@ -28,3 +28,10 @@
 - P2, öppet. Djupsökning med förmedlarfilter kan missa separata välkomstmejl. Breda sökord utan förmedlare kan ge hög kvotåtgång. Prova vanlig grundlig sökning vid behov. [Kötest](tests/test_queue.cjs).
 - P2, öppet. Segpay och Epoch gav HTTP 403 vid kontroll. Inloggade funktioner har inte verifierats. [Portalkontroll](GRANSKNING-0.7.3.md).
 - P2, korrigerat på grenen. Manuell klassificering var svår att välja via etikett. Explicita etiketter provade i [båda webbläsarmotorerna](tests/test_mail.py).
+
+## 0.7.4 · prestanda
+
+- P1, observerat fysiskt i 0.7.3. Vid utgången behörighet kunde användaren av misstag starta om med fel läge. Rättat flöde på grenen med profilkontroll, direkt fortsättning och dialog. [Simulerat i två motorer](tests/test_mail.py). Verifiera fysisk popup och PWA.
+- P1, öppet. Lång sökning kan kräva flera återanslutningar. 6 000 nya fullsvar ryms inte på 15 minuter med ett eller två konton under standardkvoten. Exakt kvot för aktuellt projekt och orsaker till verklig total tid ej verifierade. [Mätningar](PRESTANDA-0.7.4.md).
+- P1, öppet. Tillfälliga minnestoppar i Node ökade vid 50 000 mejl. På iOS kan bakgrundspaus, minnestryck eller omladdning förstöra sessionsdata. Ingen beständig återställning.
+- P2, öppet. En ny fråga listar om urvalet. Ändringar som inträffar under pågående sökning kan kräva ny körning. Historik 404 ger kall omläsning. [Återbruk och felvägar](tests/test_queue.cjs).

@@ -23,3 +23,10 @@ Alternativ anges där de framgår av kraven. Historiska diskussioner utöver und
 - Använd samma kö och kontospecifika meddelande-ID:n. Strukturerade resultat kan återbrukas i arbetsminnet. En ny arbetare kan behöva göra om anrop. Ompröva minneskostnaden vid stora fysiska brevlådor.
 - Behåll separat jämförelse och använd utdragets slut för tidsbedömning. En automatisk slutsats om uppsägning vid utebliven betalning är osäker. Utvärdera intervallgränser när representativa syntetiska fall finns.
 - Uppdelning och manuella kontoval gäller i minnet. Avstå från automatisk sammanslagning och från externa betalnings-API:er. Ompröva integration endast vid separat godkännande och säkerhetsgranskning. [Portalunderlag](GRANSKNING-0.7.3.md).
+
+## 0.7.4 · mätstyrd optimering
+
+- Högst två parallella Gmail-anrop per konto efter stabil start. Fyra och åtta gav försumbar ytterligare vinst. Behåll avstånd per konto och gemensam kö. Ompröva efter fysisk latensmätning eller ändrade Google-kvoter.
+- Individuella anrop. Batch ger samma kvotkostnad och mer komplicerad avbrottshantering. Förhandskontroll av samtliga rubriker kostar extra vid fullständig analys. Ompröva bara vid belagd vinst och separat CORS-, fel- och minnesprov.
+- Fullständiga sammanfattningar inom kontoarbetarens livstid, återställda vid samma verifierade profil. Lista om ID:n och kontrollera ändringar med history.list. Bevarar alla lägen utan nya behörigheter. Vid hög minnesbelastning utvärdera begränsad cache före beständig lagring.
+- Manuell OAuth genom användartryck. Visa tidigare resultat tills ny körning är komplett. Ingen permanent token eller tyst omstart. Ompröva först vid annan godkänd integritetsmodell. Se [underlaget](PRESTANDA-0.7.4.md).

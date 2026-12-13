@@ -1,5 +1,5 @@
 'use strict';
-const version='0.7.3';
+const version='0.7.4';
 // Separat flik utan opener. Microsofts kod och OAuth-state kommer i fragmentet.
 const params=new URLSearchParams(location.hash.slice(1));
 history.replaceState(null,'',location.pathname);
