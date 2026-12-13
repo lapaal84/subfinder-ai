@@ -1,4 +1,4 @@
-<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102e49"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-KY3eJd9SgEmrDgGkxMgnFl6uqb8N5NYbuExVVbLMFFU='; style-src 'sha256-DKj4O9u1NuQ3uY+rJ6d1MxsoSSncBNvdqLywymzRbNA='; worker-src 'self'; manifest-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102e49"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-teEo4tMhzrDsw+pdGmJRg/IXKLSSlXtvNRx9CY63D9U='; style-src 'sha256-DKj4O9u1NuQ3uY+rJ6d1MxsoSSncBNvdqLywymzRbNA='; worker-src 'self'; manifest-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./touch.png">
@@ -444,11 +444,11 @@ function bankAnalysis(groups=new Map()){
   if(exclude.test(k)||transfers.some(pattern=>pattern.test(k))||shop.test(k))continue;
   for(const {t,a,n} of g)rows.push({k,t,a,n});
  }
- if(source==='Exempeldata (påhittad)'){publishBank([],[]);return}
  publishBank(rows,groups.size?candidates:[]);
 }
 let importedRows=[];
 function publishBank(transactions,series){
+ if(source==='Exempeldata (påhittad)'){transactions=[];series=[]}
  importedRows=transactions;
  window.dispatchEvent(new CustomEvent('bank-analysis',{detail:{transactions,series}}));
 }
@@ -476,8 +476,8 @@ function scan(){
  bankAnalysis(groups);
  candidates.sort((a,b)=>a.category-b.category||b.annual-a.annual);
  $('status').textContent=source+' · '+used+' utgifter · '+skip+' övriga belopp · '+bad+' ogiltiga rader · '+duplicates+' möjliga dubbletter. Kontrollera kolumner och tecken.';render();
- $('scan-feedback').textContent='Analys klar · '+used+' utgifter · '+candidates.length+' betalningsserier. '+$('sync-feedback').textContent;
- $('to-common').hidden=!mailReady||!candidates.length;
+ $('scan-feedback').textContent='Analys klar · '+used+' utgifter · '+candidates.length+' betalningsserier.';
+ $('to-common').hidden=!mailReady||!candidates.length||!importedRows.length;
 }
 function el(tag,txt){let e=document.createElement(tag);e.textContent=txt;return e}
 function totals(){
@@ -616,7 +616,7 @@ $('file').onchange=async e=>{let f=e.target.files[0];if(!f)return;reset();let id
 $('mapping').onchange=()=>{$('scan-feedback').textContent='';$('to-common').hidden=true;bankAnalysis();candidates=[];render();$('status').textContent='Tryck på Analysera för att använda ändringarna.'};$('scan').onclick=()=>{
  scan();
  const b=$('scan');
- b.textContent='Analyserat ✓';
+ b.textContent=$('scan-feedback').textContent.startsWith('Analys klar')?'Analyserat ✓':'Kontrollera val';
  clearTimeout(b.feedback);
  b.feedback=setTimeout(()=>{b.textContent='Analysera'},1800);
 };$('clear').onclick=reset;window.addEventListener('pagehide',reset);
@@ -693,5 +693,5 @@ if('serviceWorker' in navigator&&window.isSecureContext&&location.protocol!=='fi
 }
 </script>
 <script defer src="./mail-queue.js?v=0.7.2" integrity="sha256-A5rZfVhf6Bu6mMiTgz2SwXsQEN4EfoatvF3Va5D3PJY="></script>
-<script defer src="./email.js?v=0.7.2" integrity="sha256-jau6jVJQJXzyXRRQGTrMglykrcr8qbKvfeECMmpsZ1I="></script>
+<script defer src="./email.js?v=0.7.2" integrity="sha256-APdsQNclm2pBkhgW09K9gQwjQywZkh7dq/H0ku0dLV8="></script>
 </html>

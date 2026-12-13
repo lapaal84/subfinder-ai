@@ -34,3 +34,4 @@ Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-wo
 - 1. Medlemskap, konton, förbrukning och förmedlare. Node-sviter och projektkontroll godkända.
 - 2. Avstäm hela betalningsserier med ömsesidigt entydig koppling. Node-sviter och projektkontroll godkända.
 - 3. Gemensam översikt och analysbesked, båda importordningarna godkända i Chromium och WebKit. Node-sviter och projektkontroll godkända.
+- 4. Kontroll av prisstöd, ålder och identitet samt slutlig regression i Chromium och WebKit. Node-sviter och projektkontroll godkända.

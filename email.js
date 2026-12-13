@@ -407,7 +407,7 @@ function startEmail(queue,release){
     const count=k=>rows.filter(r=>r.status===k).length;
     const overview=el('div','');
     overview.className='mail-overview';
-    const counted=unmatched.filter(c=>c.include&&c.reliable&&!c.old);
+    const counted=unmatched.filter(c=>c.countInOverview);
     const stats=[
       ['Unika abonnemangskort',count('Aktivt')+count('Sannolikt')+counted.length],
       ['Samordnade kort',rows.filter(r=>r.group.bank).length],
@@ -452,7 +452,6 @@ function startEmail(queue,release){
       entries.sort((a,b)=>b.h.time-a.h.time);
       const latest=entries[0].h;
       const choice=choices.get(id);
-
       const status=choice||(latest.blocked?latest.kind:!group.bank&&entries.every(e=>e.h.kind==='Konto')?'Konto':result.status);
       const filtered=!['Aktivt','Sannolikt','Möjligt','Provperiod','Förnyelse','Avslutat'].includes(status);
       const set=value=>{
@@ -484,7 +483,7 @@ function startEmail(queue,release){
     if(combined.unmatched.length){
       const other=panel('separate-bank','Separata bankserier ('+combined.unmatched.length+')');
       for(const c of combined.unmatched){
-        const included=c.include&&c.reliable&&!c.old;
+        const included=c.countInOverview;
         other.append(el('p',c.last.n+' · '+c.period+' · '+iso(c.last.t)+' · '+money(c.last.a)),
           el('small',(included?'Medräknad':'Utanför gemensam summa')+' · inget bekräftat mejlkonto. Se bankanalysen.'));
       }
@@ -548,13 +547,18 @@ function startEmail(queue,release){
         card.append(possible);
         if(row.group.overlap)card.append(el('small','Mejlbelopp ingår inte i summan på grund av möjlig dubbelräkning.'));
       }
+      if(row.group.bank&&row.group.result.evidence?.h.fee?.factor){
+        const original=row.group.result.evidence;
+        const stated=original.h.fee;
+        card.append(el('small','Mejl · '+formatFee(stated.cents,stated.currency)+' per '+stated.label+' · '+source(original)+' · ej summerat separat'));
+      }
       if(!filtered&&!choice&&!row.group.bank){
         card.append(el('small',status==='Aktivt'?'Aktuellt avtalsbesked med prisperiod eller betalningsstöd.':
           status==='Sannolikt'?'Personligt avtalsunderlag med period eller avtalsnummer.':
           status==='Möjligt'?'Tillräckligt stöd för aktuell debitering saknas.':'Kontrollera datum och villkor i källan.'));
       }
       if(entries[0].hint)card.append(el('small','Möjlig säljare enligt gemensam referens · '+entries[0].hint));
-      if(filtered&&latest.fields&&Object.keys(latest.fields).length){
+      if(filtered&&status!=='Konto'&&latest.fields&&Object.keys(latest.fields).length){
         const info=panel(id+'info','Obekräftade uppgifter · '+source(entries[0]));
         for(const [k,v] of Object.entries(latest.fields))info.append(el('p',k+' · '+v),copyButton(v));
         card.append(info);
@@ -722,10 +726,22 @@ function assess(entries,today){
     else if(h.kind==='Förnyelse')status='Förnyelse';
     else if(fresh&&(match||h.aligned&&h.period&&h.event==='Bekräftelse'||h.paid&&h.aligned&&h.fee?.factor))status='Aktivt';
     else if(fresh&&h.proof&&(h.fee?.factor||h.fields.Prenumerationsnummer||h.fields.Avtalsnummer))status='Sannolikt';
-    const fee=h.fee;
+    // Ett tidigare kvitto måste självt innehålla både period och pris.
+    // Ett nyare avtal utan ID, med annat konto eller prisändring får inte låna det.
+    const contract=h.fields.Prenumerationsnummer||h.fields.Avtalsnummer;
+    const previous=contract&&!h.fee&&h.kind==='Abonnemang'&&fresh&&
+      !h.detected.includes('Prishöjning')&&safe.find(e=>{
+        const old=e.h;
+        return e.account===evidence.account&&old.day<=h.day&&old.kind==='Abonnemang'&&
+          (old.fields.Prenumerationsnummer||old.fields.Avtalsnummer)===contract&&
+          old.paid&&old.fee?.factor&&!old.fee.future&&
+          (!h.period||h.period*old.fee.factor===12)&&
+          today-old.day<=({52:12,12:45,4:100,1:370}[old.fee.factor]);
+      });
+    const fee=h.fee||previous?.h?.fee;
     if(fee?.factor&&fresh&&status!=='Avslutat'){
-      price=evidence;
-      level=match?'Bankbekräftad kostnad':fee.future?'Uppskattad framtida kostnad':'Personligt abonnemangsunderlag';
+      price=previous||evidence;
+      level=price.match?'Bankbekräftad kostnad':fee.future?'Uppskattad framtida kostnad':'Personligt abonnemangsunderlag';
       if(!fee.future&&['Aktivt','Sannolikt'].includes(status))annual=fee.cents*fee.factor;
     }
   }
@@ -909,8 +925,12 @@ function seriesEvidence(c,entries){
   }
   if(!direct&&!via&&!reference)return null;
   const ambiguous=identities.size>1||accounts.size>1&&!entries.every(e=>e.contract&&e.contract===entries[0].contract);
-  const score=reference?4:dates.size>=2?3:direct&&dates.size?2:direct?1:0;
+  const score=reference&&(direct||via||dates.size)?4:dates.size>=2?3:direct&&dates.size?2:direct?1:0;
   return {score:conflict||ambiguous?0:score,reference,ambiguous,conflict,direct,dates:dates.size};
+}
+function recentSeries(c,today){
+  const age=today-c.last.t;
+  return age>=-1&&age<=({52:12,12:55,4:155,1:410}[c.rate]||0);
 }
 function reconcile(items,series,today){
   const groups=groupSubscriptions(items);
@@ -942,7 +962,7 @@ function reconcile(items,series,today){
     if(!edge||best(options.get(edge.c))!==edge)continue;
     const {c}=edge;
     const {result}=group;
-    if(!c.reliable||c.old||c.state==='ended'||c.state==='hidden'||c.g.length<2||
+    if(!c.reliable||c.old||!recentSeries(c,today)||c.state==='ended'||c.state==='hidden'||c.g.length<2||
        ['Avslutat','Provperiod'].includes(result.status))continue;
     if(!c.initial&&!c.include&&!edge.reference&&edge.dates<2&&!(edge.direct&&result.evidence?.h.proof))continue;
     if(c.initial&&!c.include)continue;
@@ -959,8 +979,12 @@ function reconcile(items,series,today){
     const overlap=group.links.some(edge=>edge.direct||edge.reference||edge.dates);
     if(overlap){
       group.overlap=true;
+      // En tidigare enradsträff får inte övertrumfa motstridiga serieuppgifter.
+      group.result=assess(group.entries.map(e=>({...e,match:null})),today);
       group.result.annual=0;
     }
   }
-  return {groups,unmatched:candidates.filter(c=>!claimed.has(c)&&c.state!=='hidden'&&c.state!=='ended')};
+  const unmatched=candidates.filter(c=>!claimed.has(c)&&c.state!=='hidden'&&c.state!=='ended')
+    .map(c=>({...c,countInOverview:c.include&&c.reliable&&!c.old&&recentSeries(c,today)}));
+  return {groups,unmatched};
 }

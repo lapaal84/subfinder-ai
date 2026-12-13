@@ -94,3 +94,30 @@ test('Reklam och kredit får aldrig ärva seriepris',()=>{
     assert.ok(!g.bank&&!g.result.annual);
   }
 });
+test('Ett tidigare fullständigt kvitto får bara stödja samma konto och avtal',()=>{
+  const latest=entry('Subscription confirmed\nContract ID: TEST-AGREEMENT');
+  const receipt=entry('Subscription payment received monthly 80 SEK\nContract ID: TEST-AGREEMENT');
+  receipt.h.day=today-6;
+  assert.equal(ui.assess([latest,receipt],today).annual,96000);
+  assert.equal(ui.assess([latest,{...receipt,account:'b'}],today).annual,0);
+  receipt.h.fields.Avtalsnummer='TEST-OTHER';
+  assert.equal(ui.assess([latest,receipt],today).annual,0);
+});
+test('Enstaka kvitto i kundklubb är inte en abonnemangsavgift',()=>{
+  assert.equal(read('Kundklubb. Kvitto 300 SEK. Medlemskap.').kind,'Kundklubb');
+});
+test('Historisk serie ger ingen aktuell årsprognos i gemensam summa',()=>{
+  const bank=series();
+  for(const x of bank.g)x.t-=90;
+  const r=ui.reconcile([entry()],[bank],today);
+  assert.ok(!r.unmatched[0].countInOverview);
+  assert.ok(![...r.groups.values()][0].bank);
+});
+test('Samma förmedlare och två priser kräver stöd av hela serien',()=>{
+  const bank=series('PayPal',[6900,6900,6900]);
+  bank.initial=bank.include=false;
+  const items=[0,30].map(days=>({account:'a',h:read('Merchant: Studio\nMonthly subscription payment received 69 SEK','@paypal.com',Date.now()-days*86400000)}));
+  assert.ok(!only(items.slice(0,1),[bank]).bank);
+  assert.equal(only(items,[bank]).result.annual,82800);
+  assert.ok(only(items,[bank]).bank);
+});

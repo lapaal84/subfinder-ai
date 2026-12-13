@@ -525,14 +525,15 @@ function reviewMessage(m){
   const proof=!!(trial||ended||contract||confirmed||paid&&recurring||
     ctx.proof&&(upcoming||/förnyat|prishöjning|nytt pris|price (?:change|increase)|aktivt? abonnemang|active subscription/i.test(clean)));
   if(!h.next&&(trial||upcoming))h.next=writtenDate(clean,m.date);
+  const paidPlan=paid&&/betalt medlemskap|medlemsavgift|paid membership|subscription (?:fee|payment)|abonnemangsavgift/i.test(clean);
   let kind,reason;
   if(instalment.test(raw)) [kind,reason]=['Avbetalning','Delbetalning eller avbetalningsplan'];
   else if(credit.test(raw)) [kind,reason]=['Kredit','Kredit, lån eller skuld'];
   else if(once.test(raw)) [kind,reason]=['Engångsköp','Uttryckligen ett enstaka köp'];
   else if(usage) [kind,reason]=['Förbrukning','Förbrukningsberoende belopp ger ingen fast abonnemangsavgift'];
   else if(free&&!trial) [kind,reason]=['Gratis medlemskap','Avgiftsfritt medlemskap'];
-  else if(club&&!paid) [kind,reason]=['Kundklubb','Kundklubb utan styrkt betalning'];
-  else if(bonus&&!paid) [kind,reason]=['Bonusprogram','Bonusinformation utan styrkt avgift'];
+  else if(club&&!paidPlan) [kind,reason]=['Kundklubb','Kundklubb utan styrkt abonnemangsavgift'];
+  else if(bonus&&!paidPlan) [kind,reason]=['Bonusprogram','Bonusinformation utan styrkt avgift'];
   else if(/nyhetsbrev|newsletter/i.test(raw)&&!paid&&!confirmed&&!ended) [kind,reason]=['Nyhetsbrev','Nyhetsbrev utan betalningsbesked'];
   else if(ctx.marketing) [kind,reason]=['Reklam','Erbjudande utan personlig bekräftelse'];
   else if(h.unresolved) [kind,reason]=['Okänd betalning','Förmedlare utan identifierad säljare'];
