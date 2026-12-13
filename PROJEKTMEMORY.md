@@ -78,3 +78,5 @@ Bas 9010f77. [Kvotkontroll](TESTRESULTAT.md) visar 15 000 respektive 6 000 per a
 - 5. Skärpt fälturval och kontrollerat databasavbrott, kvotfel, flikar, bankval och automatlås. Node och projektkontroll godkända.
 - [memory.js](memory.js) hanterar krypto och lagring. Läs [specifikationen](SMART-MEMORY.md) innan ändringar. I email.js finns setupMemory, state, flush och resumeStored. I mail-worker.js finns changes och gmail. Se [granskningen](GRANSKNING-0.7.5.md) och [mätningarna](PRESTANDA-0.7.5.md). Före publicering måste Google-villkor, lagring och export klarläggas.
 - 6. Verifierat stängd flik, 6 000 plus 50, säkerhet och dokumentation. Node och projektkontroll godkända.
+
+[PR #11](https://github.com/lapaal84/subfinder-ai/pull/11) är ett öppet utkast för 0.7.5.

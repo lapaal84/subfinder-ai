@@ -9,3 +9,5 @@ Läs [AGENTS.md](AGENTS.md) och följ rutinen där. [Projektminnet](PROJEKTMEMOR
 Etapp 6 klar. Nästa steg är PR-granskning av lagringsvillkor och enhetsprov.
 
 Stängd flik med 6 000 analyser och 50 nya godkänd i båda motorerna med simulerad Gmail. Se [Smart Memory](SMART-MEMORY.md), [granskning](GRANSKNING-0.7.5.md) och [prestanda](PRESTANDA-0.7.5.md). Verifiera Google-villkor före publicering. Fysiska prov återstår. Ändra inte main utan godkännande.
+
+[PR #11](https://github.com/lapaal84/subfinder-ai/pull/11) är ett öppet utkast för 0.7.5.
