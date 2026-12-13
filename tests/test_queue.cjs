@@ -340,3 +340,20 @@ test('ID noll och motsvarande sträng återanvänds även efter nätavbrott',asy
   assert.equal(sim.events.at(-1).reused,2);
   assert.equal(detail,2);
 });
+test('Smart Memory sparar negativa ID:n och flyttar inte historik vid fel',async()=>{
+  let failed=true;
+  const sim=simulate('gmail',async u=>{
+    if(u.pathname.endsWith('/history'))return ok({history:[{labelsAdded:[{message:{id:'a'}}]}],historyId:'9'});
+    if(u.pathname.endsWith('/labels'))return ok({labels:[]});
+    if(u.pathname.endsWith('/messages'))return ok({messages:[{id:'a'}]});
+    if(failed){failed=false;throw new TypeError('offline')}
+    return ok({internalDate:Date.now(),payload:{headers:[]}});
+  });
+  vm.runInNewContext("account.history='1';summaries.set('a',null)",sim.env);
+  await sim.send({type:'search',remember:true,mode:'full',from:0});
+  assert.equal(vm.runInNewContext('account.history',sim.env),'1');
+  assert.equal(sim.events.at(-1).remaining[0],'a');
+  await sim.send({type:'resume'});
+  assert.equal(sim.events.at(-1).history,'9');
+  assert.ok(sim.events.some(e=>e.type==='negative'&&e.id==='a'));
+});
