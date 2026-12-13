@@ -32,3 +32,4 @@ Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-wo
 
 - 0. [Fysisk iPad 2026-12-13](TESTRESULTAT.md) med 0.7.1, två Gmail-konton och 365 dagars snabbsökning. 1 010 lästa, inga rapporterade API-fel. Handelsbanken fungerade. Prioritera rätt koppling och kostnad framför fler kandidater. 0.7.1 skickade enskilda rader till mejlanalysen, utan bankens periodmodell.
 - 1. Medlemskap, konton, förbrukning och förmedlare. Node-sviter och projektkontroll godkända.
+- 2. Avstäm hela betalningsserier med ömsesidigt entydig koppling. Node-sviter och projektkontroll godkända.

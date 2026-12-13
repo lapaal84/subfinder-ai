@@ -45,3 +45,52 @@ test('Epoch och Verotel med fasta mål och avtalsuppgifter',()=>{
   assert.equal(ui.officialLink('www.vtsup.com','/en/'),'https://www.vtsup.com/en/');
   assert.equal(ui.officialLink('epoch.com','/'),'https://epoch.com/');
 });
+const today=Math.floor(Date.now()/86400000);
+function series(name='Spotify',prices=[9900,9900,12900]){
+  const g=prices.map((a,i)=>({n:name,a,t:today-30*(prices.length-i-1)}));
+  return {g,last:g.at(-1),rate:12,reliable:true,k:name.toLowerCase(),initial:true,include:true,state:'auto',annual:g.at(-1).a*12};
+}
+function entry(body='Welcome to Spotify',account='a',sender='@spotify.com'){
+  return {account,h:read(body,sender)};
+}
+function only(items,bank){
+  const r=ui.reconcile(items,bank,today);
+  return [...r.groups.values()][0];
+}
+test('Registrering utan mejlbelopp får period och senaste pris från entydig serie',()=>{
+  const g=only([entry()],[series('SPOTIFY AB')]);
+  assert.equal(g.result.status,'Sannolikt');
+  assert.equal(g.result.fee.cents,12900);
+  assert.equal(g.result.annual,154800);
+  assert.ok(!ui.mayDraft(g.entries[0].h));
+});
+test('En serie och två mejl räknas en gång, även med dubblerad bankkälla',()=>{
+  const r=ui.reconcile([entry(),entry('Subscription confirmed monthly 129 SEK')],[series(),series()],today);
+  assert.equal(r.groups.size,1);
+  assert.equal(r.unmatched.length,0);
+  assert.equal([...r.groups.values()][0].result.annual,154800);
+});
+test('Två konton med samma företag utan säker identitet kopplas inte',()=>{
+  const g=only([entry(),entry(undefined,'b')],[series()]);
+  assert.ok(!g.bank&&g.links[0].ambiguous);
+});
+test('Två avtalsnummer hos samma tjänst kräver entydig referens',()=>{
+  const items=['TEST-A','TEST-B'].map(id=>entry('Subscription confirmed\nContract ID: '+id));
+  const bank=series();
+  assert.ok([...ui.reconcile(items,[bank],today).groups.values()].every(g=>!g.bank));
+  bank.g[1].n+=' TEST-B';
+  const gs=[...ui.reconcile(items,[bank],today).groups.values()];
+  assert.ok(!gs[0].bank&&gs[1].bank);
+});
+test('Motsägande kostnad eller fel betalare ger ingen säker koppling',()=>{
+  const h=entry('Subscription confirmed. Charged monthly 89 SEK');
+  assert.ok(!only([h],[series()]).bank);
+  assert.ok(!only([entry()],[series('Spotifyverkstan')]).bank);
+  assert.ok(!only([entry()],[{...series(),old:true}]).bank);
+});
+test('Reklam och kredit får aldrig ärva seriepris',()=>{
+  for(const text of ['Skaffa Premium för 99 kr/månad','Kreditgräns 14000 SEK','Gratis medlemskap']){
+    const g=only([entry(text)],[series()]);
+    assert.ok(!g.bank&&!g.result.annual);
+  }
+});
