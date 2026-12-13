@@ -41,3 +41,13 @@ test('33 Okänd',()=>assert.ok(!ui.bankDraft(series('APPLE.COM/BILL'))));
 test('34 Utkast',()=>assert.match(ui.bankDraft({...series(),manual:{name:'Studio',kind:'Sannolikt'}}),/upp mitt abonnemang på Studio/));
 test('35 Fel domän',()=>assert.ok(!ui.officialLink('support.apple.com.invalid','/sv-se/118212')));
 test('36 Portal',()=>assert.equal(ui.officialLink('www.vtsup.com','/en/'),'https://www.vtsup.com/en/'));
+test('37 Konflikt',()=>{
+  const entries=['TEST-A','TEST-B'].map(id=>({account:'a',h:{fields:{Kundnummer:id},kind:'Abonnemang',proof:true}}));
+  assert.ok(!ui.draftFields(entries,'a').Kundnummer);
+});
+test('38 Fel konto',()=>assert.ok(!ui.canJoin(ui.applyReview(series(),{account:'b'},90),[{account:'a'}],90)));
+test('39 Manuell identifiering',()=>assert.ok(ui.applyReview({...series(),category:2,include:false},{name:'Studio',kind:'Sannolikt'},90).countInOverview));
+test('40 Återställ utan sidoeffekt',()=>{
+  const c=series();assert.ok(!ui.applyReview(c,{kind:'Historisk'},90).countInOverview);
+  assert.ok(ui.applyReview(c,null,90).countInOverview);
+});
