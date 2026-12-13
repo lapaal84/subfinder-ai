@@ -91,10 +91,24 @@ function startEmail(queue,release){
     b.type='button';b.onclick=action;return b;
   }
 
-  let refresh;
+  let refresh,page=0,dirty=0;
+  const partial=button('Visa senaste delresultat',()=>renderMail());
+  partial.hidden=true;
+  results.before(partial);
   function refreshSoon(){
-    if(!refresh)refresh=setTimeout(()=>{refresh=null;renderMail()},1000);
+    dirty++;
+    partial.hidden=false;
+    if(refresh)return;
+    const many=[...accounts].some(a=>a.hits.size>=100);
+    refresh=setTimeout(()=>{
+      refresh=null;
+      if(document.hidden||results.contains(document.activeElement))return;
+      if(!many||dirty>=10)renderMail();
+    },many?20000:3000);
   }
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&dirty&&!results.contains(document.activeElement))renderMail();
+  });
   function remove(a){
     clearTimeout(a.probe);a.worker.terminate();
     queue.remove(a);
@@ -395,7 +409,7 @@ function startEmail(queue,release){
     Reklam:'Bortfiltrerad reklam och kampanjer',Engångsköp:'Engångsköp',Faktura:'Vanliga fakturor',
     Otillräckligt:'Övriga bortfiltrerade träffar'
   };
-  function resetFilters(){for(const k of Object.keys(filters))delete filters[k]}
+  function resetFilters(){page=0;for(const k of Object.keys(filters))delete filters[k]}
   function formatFee(cents,currency){
     return new Intl.NumberFormat('sv-SE',{style:'currency',currency}).format(cents/100);
   }
@@ -413,7 +427,7 @@ function startEmail(queue,release){
       }
       if(options.some(([k])=>k===filters[name]))input.value=filters[name];
       else delete filters[name];
-      input.onchange=()=>{filters[name]=input.value;renderMail()};
+      input.onchange=()=>{filters[name]=input.value;page=0;renderMail()};
       wrap.append(input);bar.append(wrap);
     }
     const list=parts=>[['','Alla'],...[...new Set(parts.filter(Boolean))].sort().map(v=>[v,v])];
@@ -617,6 +631,7 @@ function startEmail(queue,release){
   }
   const collapsed=new Set();
   function renderMail(){
+    clearTimeout(refresh);refresh=null;dirty=0;partial.hidden=true;
     results.replaceChildren();
     const items=[];
     for(const a of accounts){
@@ -781,18 +796,37 @@ function startEmail(queue,release){
       if(latest.links&&latest.blocked)card.append(el('small','Osäkra mejllänkar blockerade.'));
       const why=panel(id+'sources','Visa källor och skäl');
       const more=panel(id+'more','Visa samtliga källor ('+entries.length+')');
-      entries.forEach((entry,i)=>{
+      const appendSource=(entry,i)=>{
         const h=entry.h;
         (i<5?why:more).append(el('p',source(entry)),el('small',h.detected.join(' · ')+' · '+h.reason));
-      });
-      if(entries.length>5)why.append(more);
+      };
+      entries.slice(0,5).forEach(appendSource);
+      if(entries.length>5){
+        const fill=()=>{
+          if(!more.open||more.childElementCount>1)return;
+          entries.slice(5).forEach(e=>appendSource(e,5));
+        };
+        more.addEventListener('toggle',fill);why.append(more);fill();
+      }
       if(row.group.bank)card.append(button('Identifiera abonnemang',()=>investigate([row.group.bank])));
       card.append(why);
       return card;
     }
     const headings=['Aktiva och sannolika abonnemang','Misstänkta bortglömda abonnemang','Provperioder och kommande förnyelser','Avslutade abonnemang'];
     let last='';
-    for(const r of visible.filter(r=>!r.filtered)){
+    const cards=visible.filter(r=>!r.filtered),pages=Math.ceil(cards.length/25);
+    page=Math.max(0,Math.min(page,pages-1));
+    if(pages>1){
+      const nav=el('div','');
+      nav.className='mail-tools';
+      const move=step=>{page+=step;renderMail();byId('mail-pages').scrollIntoView({block:'center'})};
+      nav.id='mail-pages';
+      const back=button('Föregående kort',()=>move(-1)),forward=button('Nästa kort',()=>move(1));
+      back.disabled=!page;forward.disabled=page+1>=pages;
+      nav.append(back,el('span','E-postkort och genvägar · sida '+(page+1)+' av '+pages),forward);
+      results.append(nav);
+    }
+    for(const r of cards.slice(page*25,page*25+25)){
       const heading=headings[r.status==='Avslutat'?3:['Provperiod','Förnyelse'].includes(r.status)?2:r.status==='Möjligt'?1:0];
       if(last!==heading)results.append(el('h3',heading+' · e-post'));
       last=heading;

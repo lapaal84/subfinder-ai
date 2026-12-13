@@ -60,3 +60,4 @@ Bas 587813f, PR #9 sammanfogad. [iPad-provet](TESTRESULTAT.md) gav uppskattnings
 - 1. Mätt 0.7.3 före kodändring och kontrollerat Gmail-kvoter. Node och projektkontroll godkända.
 - 2. Två samtidiga anrop per Gmail-konto efter stabil start, separata biljetter och återupptagning. Node och projektkontroll godkända.
 - 3. Återbruk per konto, ändringskontroll, snabbare avkodning och lokalt bankindex. Node och projektkontroll godkända.
+- 4. Glesare automatiska uppdateringar och högst 25 synliga e-postkort per sida. Node och projektkontroll godkända.
