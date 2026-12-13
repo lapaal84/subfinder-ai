@@ -42,3 +42,4 @@ Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-wo
 ## 0.7.3 · Payment Hunter
 
 - 0. Läst projektminnet och kontrollerat basen c5f75cc. [Fysisk iPad 2026-12-13](TESTRESULTAT.md) bekräftar 0.7.2 i ett fall. 882 utgifter, 14 serier, ett samordnat kort, 13 separata och 719 träffar efter filter. Prioritera bankserier utan mejl.
+- 1. Bank Hunter med utdragstäckning, utgiftstyper och originalvaluta. Node-sviter och projektkontroll godkända.

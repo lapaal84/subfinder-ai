@@ -644,7 +644,7 @@ function startEmail(queue,release){
   byId('clear').addEventListener('click',clear);
   window.addEventListener('pagehide',clear);
 }
-startEmail.version='0.7.2';
+startEmail.version='0.7.3';
 // Endast fasta destinationer. Ingen del av en URL hämtas ur ett meddelande.
 const helpSites=new Map([
   ['verotel',['Kontrollera betalningen hos Verotels faktureringssupport. Att stoppa en betalning avslutar inte i sig avtalet med säljaren.',
@@ -987,4 +987,48 @@ function reconcile(items,series,today){
   const unmatched=candidates.filter(c=>!claimed.has(c)&&c.state!=='hidden'&&c.state!=='ended')
     .map(c=>({...c,countInOverview:c.include&&c.reliable&&!c.old&&recentSeries(c,today)}));
   return {groups,unmatched};
+}
+
+// Tid räknas från utdragets slut. Ett gammalt utdrag visar inte dagens status.
+function timeline(c,today){
+  const end=c.coverage??today,days=365.25/c.rate;
+  const late=end-c.last.t-days;
+  if(late>days*2)return 'Historisk';
+  if(late>days*.65)return 'Möjligen avslutad';
+  if(late>Math.max(3,days*.2))return 'Försenad';
+  if(today-end>Math.min(45,days)||today<end-1)return 'Äldre utdrag';
+  return 'Aktuell';
+}
+function originalPrice(n){
+  const m=n.match(/\b(?:(USD|EUR|GBP)\s*(\d+(?:[.,]\d{1,2})?)|(\d+(?:[.,]\d{1,2})?)\s*(USD|EUR|GBP))\b/i);
+  return m&&{currency:(m[1]||m[4]).toUpperCase(),cents:Math.round(100*Number((m[2]||m[3]).replace(',','.')))};
+}
+function movement(c){
+  if(c.g.length<2)return '';
+  const prev=c.g[c.g.length-2],a=originalPrice(prev.n),b=originalPrice(c.last.n);
+  if(a&&b&&a.currency===b.currency&&a.cents!==b.cents)return b.cents>a.cents?'Högre originalpris':'Lägre originalpris';
+  if(prev.a===c.last.a)return '';
+  if(a||b||prev.fx||c.last.fx)return 'Möjlig valutaeffekt';
+  return prev.a<c.last.a?'Möjlig prishöjning':'Lägre belopp';
+}
+function expenseType(k){
+  for(const [re,type] of [
+    [/avbetalning|delbetalning|installment/,'Avbetalning'],
+    [/\b(lan|bolan|kredit|amortering|loan|credit|bolaneranta)\b/,'Lån och krediter'],
+    [/forsakring|insurance/,'Försäkring'],
+    [/elnat|elhandel|elavtal|elrakning|elenergi|electricity/,'Elavtal'],
+    [/\b(hyra|hyran|brf|hyresavgift|bostadsratt\w*|boendekostnad|fastighetsavgift)\b/,'Boende'],
+    [/fjarrvarme|sophamtning|vattenavgift|renhallning/,'Hushåll'],
+    [/engangskop|one time purchase/,'Engångsköp']
+  ])if(re.test(canon(k)))return type;
+}
+function bankKind(c,today){
+  const phase=timeline(c,today);
+  const type=expenseType(c.k);
+  if(c.state==='ended')return 'Avslutat';
+  if(phase==='Historisk'||phase==='Möjligen avslutad'||c.old)return 'Historisk';
+  if(type)return type;
+  if(c.include&&c.reliable&&phase==='Aktuell')return 'Sannolikt';
+  if(c.category<2||c.include)return 'Möjligt';
+  return 'Okänd';
 }
