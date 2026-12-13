@@ -51,3 +51,4 @@ Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-wo
 - 6. Betalningskort, uppsägningscentral och separata kostnadsgrupper. Node-sviter och projektkontroll godkända.
 - 7. 129 Node-tester, Chromium, WebKit, uppgraderingar och säkerhetskontroller godkända. Node-sviter och projektkontroll godkända.
 - 8. [Granskningsrapport](GRANSKNING-0.7.3.md), [tester](TESTRESULTAT.md) och [överlämning](OVERLAMNING.md) uppdaterade. Fortsätt med fysisk verifiering.
+- [PR #9](https://github.com/lapaal84/subfinder-ai/pull/9) öppnad för granskning mot 0.7.2. Ingen sammanslagning.
