@@ -2,7 +2,7 @@
 
 ## Ursprung och nuläge
 
-Från lokal granskning av återkommande bankbetalningar till kombinerad sökning efter glömda abonnemang och hjälp att säga upp dem. Verifierbar historik börjar med 0.3.1 i index.html. Se [versioner, rapporter och PR](CHANGELOG.md). Main 0.7.2 har fungerande serieavstämning i ett kontrollfall på fysisk iPad enligt [anonymiserade resultat](TESTRESULTAT.md). 0.7.3 utvecklas på codex/payment-hunter-0.7.3. Följ [överlämningen](OVERLAMNING.md) och [planen](ROADMAP.md).
+Från lokal granskning av återkommande bankbetalningar till kombinerad sökning efter glömda abonnemang och hjälp att säga upp dem. Verifierbar historik börjar med 0.3.1 i index.html. Se [versioner, rapporter och PR](CHANGELOG.md). Main 0.7.3 har provats på fysisk iPad enligt [anonymiserade resultat](TESTRESULTAT.md). 0.7.4 utvecklas på codex/performance-0.7.4. Följ [överlämningen](OVERLAMNING.md) och [planen](ROADMAP.md).
 
 ## Karta för riktad läsning
 
@@ -51,7 +51,7 @@ Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-wo
 - 6. Betalningskort, uppsägningscentral och separata kostnadsgrupper. Node-sviter och projektkontroll godkända.
 - 7. 129 Node-tester, Chromium, WebKit, uppgraderingar och säkerhetskontroller godkända. Node-sviter och projektkontroll godkända.
 - 8. [Granskningsrapport](GRANSKNING-0.7.3.md), [tester](TESTRESULTAT.md) och [överlämning](OVERLAMNING.md) uppdaterade. Fortsätt med fysisk verifiering.
-- [PR #9](https://github.com/lapaal84/subfinder-ai/pull/9) öppnad för granskning mot 0.7.2. Ingen sammanslagning.
+- [PR #9](https://github.com/lapaal84/subfinder-ai/pull/9) sammanfogad i 587813f.
 
 ## 0.7.4 · Performance Update
 
@@ -64,3 +64,4 @@ Bas 587813f, PR #9 sammanfogad. [iPad-provet](TESTRESULTAT.md) gav uppskattnings
 - 5. Kontospecifik återanslutning med bevarade träffar, cache och sökposition. Node och projektkontroll godkända.
 - 6. Omstartsbekräftelse, fortsatt visning av tidigare träffar och sökstatistik. Node och projektkontroll godkända.
 - 7. 139 Node-tester och webbläsarprov godkända, mätvärden och minnesrisk dokumenterade. Node och projektkontroll godkända.
+- 8. [Granskning](GRANSKNING-0.7.4.md), [prestanda](PRESTANDA-0.7.4.md), [testlogg](TESTRESULTAT.md) och [överlämning](OVERLAMNING.md). För fortsatt arbete läs createMailQueue i mail-queue.js, changes och gmail i mail-worker.js samt choose, start, connect och refreshSoon i email.js. Testdata och körsätt i prestandarapporten.
