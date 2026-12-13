@@ -2,7 +2,10 @@
 
 [GitHub](https://github.com/lapaal84/subfinder-ai) · [Publicerad app](https://lapaal84.github.io/subfinder-ai/)
 
-Main 0.7.1 (79a09df), PR #7 sammanfogad. Gren codex/subfinder-0.7.2, [PR #8](https://github.com/lapaal84/subfinder-ai/pull/8). Senaste fysiska prov 13 december 2026 på iPad gav 1 010 lästa mejl utan rapporterade API-fel. Bankimport fungerade. En återkommande serie saknade kostnad på mejlkortet. Se [testloggen](TESTRESULTAT.md).
+Main 0.7.2 (c5f75cc), PR #8 sammanfogad. Gren codex/payment-hunter-0.7.3. Fysisk iPad 2026-12-13 gav 882 utgifter, 14 serier, ett korrekt gemensamt kort och 13 separata serier. Se [testloggen](TESTRESULTAT.md).
 
 Läs [AGENTS.md](AGENTS.md) och följ rutinen där. [Projektminnet](PROJEKTMEMORY.md) länkar kod, historik och testlogg. För kostnader, börja i [problem](KANDA-PROBLEM.md) och [beslut](BESLUT.md).
-Etapper 0–5 klara i granskningsgrenen. 88 Node-fall, projektkontroll, Chromium och WebKit godkända. [Rapport](GRANSKNING-0.7.2.md). Granska före godkännande. Därefter verifiera båda importordningarna, pris och rätt konto på fysisk iPad och iPhone. Den observerade tjänsten har inte omtestats med verkliga uppgifter.
+
+0.7.3 Payment Hunter i [PR #9](https://github.com/lapaal84/subfinder-ai/pull/9) är klar för kodgranskning på utvecklingsgrenen. [Rapport](GRANSKNING-0.7.3.md) och [tester](TESTRESULTAT.md). 129 Node-fall och simulerade webbläsarsviter godkända. Bankkort, djupsökning, historik, delning och manuella val finns. Osäkra mottagare kräver egen granskning. Epoch och Segpay blockerade publika kontroller.
+
+Nästa steg är PR-granskning och fysiskt prov av två Gmail-konton, Apple-fall, äldre historik, avbrott och kontrollsummor. Spara bara anonymiserade resultat. Main ska lämnas orörd före uttryckligt godkännande.

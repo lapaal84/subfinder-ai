@@ -17,7 +17,14 @@
 
 ## 0.7.2 · samordning
 
-- P1, observerat på fysisk iPad i 0.7.1. Banken fann en återkommande betalning men mejlkortet saknade kostnad. Verifierad begränsning var att mejlanalysen saknade bankens periodmodell. 0.7.2 skickar lokalt hela serier. Exakt utfall för den verkliga tjänsten återstår. [Serietester](tests/test_series.cjs) och [båda importordningarna](tests/test_mail.py) skyddar beteendet.
+- P1, observerat på fysisk iPad i 0.7.1. Banken fann en återkommande betalning men mejlkortet saknade kostnad. Verifierad begränsning var att mejlanalysen saknade bankens periodmodell. 0.7.2 skickar lokalt hela serier. Ett anonymiserat kontrollfall godkänt på iPad 2026-12-13. [Serietester](tests/test_series.cjs) och [båda importordningarna](tests/test_mail.py) skyddar beteendet.
 - P1, öppet. Identiska belopp och tjänstenamn kan inte bevisa kontoinnehav. Otydliga alternativ hålls separat. Försiktig avstämning kan underskatta kostnaden när separata avtal ser likadana ut.
 - P2, rättat under 0.7.2. Saknat tidigare kvitto kunde ge undantag. Skyddas av [analystestet](tests/test_analysis.cjs) med två brevlådor.
 - P2, öppet. Epochs startsida gav HTTP 403 vid automatiserad kontroll. Ingen verifierad direktlänk till uppsägning. Verifiera manuellt före eventuell utökning.
+
+## 0.7.3 · Payment Hunter
+
+- P1, kvarstående. Gemensam betalare och likadana belopp kan dölja flera avtal. Märkta avtalsnummer, krav på entydighet och manuell uppdelning minskar risken. Kombinerade köp behöver kvittogranskning. Se [Hunter-tester](tests/test_hunter.cjs).
+- P2, öppet. Djupsökning med förmedlarfilter kan missa separata välkomstmejl. Breda sökord utan förmedlare kan ge hög kvotåtgång. Prova vanlig grundlig sökning vid behov. [Kötest](tests/test_queue.cjs).
+- P2, öppet. Segpay och Epoch gav HTTP 403 vid kontroll. Inloggade funktioner har inte verifierats. [Portalkontroll](GRANSKNING-0.7.3.md).
+- P2, korrigerat på grenen. Manuell klassificering var svår att välja via etikett. Explicita etiketter provade i [båda webbläsarmotorerna](tests/test_mail.py).

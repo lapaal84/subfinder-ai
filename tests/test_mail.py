@@ -206,6 +206,52 @@ with sync_playwright() as pw:
    p.locator('#clear').tap()
    assert not p.locator('.joint-total').count()
   assert not errors,errors
+  # Payment Hunter, samma produkt genom två olika flöden.
+  recurring_bank()
+  registration()
+  expect(spotify).to_contain_text('Bank + e-post')
+  p.select_option('#hunter-period','0')
+  spotify.get_by_text('Identifiera abonnemang',exact=True).tap()
+  expect(p.locator('.mail-account')).to_contain_text('Djupsökning · Komplett',timeout=20000)
+  expect(spotify).to_have_count(1)
+  expect(spotify).to_contain_text('Bank + e-post')
+  expect(p.locator('.joint-total')).to_contain_text('129,00')
+  other=add('gmail','extra')
+  data='Datum;Text;Belopp\n'
+  for i in range(6):
+   date=datetime.now(timezone.utc).date()-timedelta(days=i*30)
+   data+=f'{date};CCBill.com;-99\n'
+  p.locator('#file').set_input_files(dict(name='test.csv',mimeType='text/csv',buffer=data.encode()))
+  card=p.locator('.hunter-card')
+  expect(card).to_have_count(1)
+  expect(card).to_contain_text('Okänd tjänst via ccbill')
+  assert not card.locator('textarea').count()
+  p.get_by_text('Undersök alla okända betalningar',exact=True).tap()
+  for a in [other,p.locator('.mail-account').first]:
+   expect(a).to_contain_text('Djupsökning · Komplett',timeout=30000)
+  expect(p.locator(".mail-review").filter(has_text="Spotify")).to_have_count(1)
+  card.get_by_text('Klassificera eller dela upp',exact=True).tap()
+  card.get_by_placeholder('Endast tjänstens namn').fill('Studio')
+  card.get_by_label('Klassificering',exact=True).select_option('Sannolikt')
+  card.get_by_label('Konto enligt dig').select_option(index=1)
+  card.get_by_text('Spara för sessionen').tap()
+  expect(card).to_contain_text('Dina val')
+  assert 'Studio' in card.locator('textarea').input_value()
+  for width in [320,390,820]:
+   p.set_viewport_size(dict(width=width,height=890))
+   assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+  card.get_by_text('Återställ bankserie').tap()
+  expect(card).to_contain_text('Automatisk bedömning')
+  card.get_by_text('Välj betalningar för en egen delserie').tap()
+  for i in range(3):card.locator('[type=checkbox]').nth(i).check()
+  card.get_by_text('Dela serie').tap()
+  expect(card).to_have_count(2)
+  card.first.get_by_text('Klassificera eller dela upp').tap()
+  card.first.get_by_text('Återställ bankserie').tap()
+  expect(card).to_have_count(1)
+  p.locator('#clear').tap()
+  expect(card).to_have_count(0)
+  assert not errors,errors
   print(engine.name,'simulerad OAuth och e-post OK',flush=True)
   browser.close()
 server.shutdown()

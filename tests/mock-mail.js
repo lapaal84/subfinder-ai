@@ -26,6 +26,7 @@ self.fetch=async (input,opts)=>{
     if(path.endsWith('/labels'))return answer({labels:[{id:'Label_1',name:'Mina kvitton'}]});
     if(path.endsWith('/messages')){
       if(u.searchParams.get('includeSpamTrash')!=='true')throw Error('spam');
+      if(token==='extra'){if(!u.searchParams.get('q').includes('ccbill'))throw Error('Missing provider');return answer({messages:[]})}
       if(token==='series')return answer({messages:[{id:8}]});
       if(token==='reauth')throw Error('Omläsning av sidan efter ny inloggning');
       if(['resume','renew'].includes(token)){

@@ -7,6 +7,12 @@ function startEmail(queue,release){
   const note=byId('mail-note');
   const results=byId('mail-results');
   let bank=[],series=[];
+  const edits=new Map(),splits=new Map();
+  function resetBank(){
+    edits.clear();splits.clear();
+    for(const a of accounts)if(a.targets)a.targets=[];
+    for(const id of drafts.keys())if(id.startsWith('hunt:'))drafts.delete(id);
+  }
   const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),
     b=>b.toString(16).padStart(2,'0')).join('');
 
@@ -94,22 +100,38 @@ function startEmail(queue,release){
     queue.remove(a);
     a.hits.clear();
     accounts.delete(a);
+    for(const m of edits.values())if(m.account===a.name)m.account='';
     drafts.clear();choices.clear();expanded.clear();resetFilters();
     a.row.remove();
     renderMail();
   }
-  function start(a,resume=false){
+  let depth='1826';
+  function investigate(targets){
+    const gmail=[...accounts].filter(a=>a.provider==='gmail');
+    const ready=gmail.filter(a=>a.ready);
+    const message=byId('hunter-note');
+    if(!ready.length){message.textContent='Anslut Gmail först.';message.scrollIntoView({block:'center'});return}
+    if(gmail.length!==ready.length){message.textContent='Anslut frånkopplade Gmail-konton igen eller ta bort dem först.';return}
+    if(ready.some(a=>a.busy||!a.resume.hidden)){
+      message.textContent='Slutför eller återuppta pågående sökningar först.';return;
+    }
+    for(const a of ready)start(a,false,targets);
+    byId('mail-accounts').scrollIntoView({block:'center'});
+  }
+  function start(a,resume=false,targets=null){
     if(a.busy||!a.ready)return;
-    const days=Number(byId('mail-period').value);
+    const days=Number(targets?depth:byId('mail-period').value);
     const from=days?Date.now()-days*86400000:0;
-    const mode=byId('mail-mode').value;
+    const mode=targets?'deep':byId('mail-mode').value;
     if(!resume){
-      choices.clear();expanded.clear();resetFilters();
-      drafts.clear();
-      a.hits.clear();
+      a.targets=targets;
+      if(!targets){
+        choices.clear();expanded.clear();resetFilters();
+        drafts.clear();a.hits.clear();
+      }
       a.count=0;a.estimate=0;a.skipped=0;
-      a.period=byId('mail-period').selectedOptions[0].textContent;
-      a.mode=mode==='fast'?'Snabb':'Grundlig';
+      a.period=targets?(days?days+' dagar':'All historik'):byId('mail-period').selectedOptions[0].textContent;
+      a.mode=targets?'Djupsökning':mode==='fast'?'Snabb':'Grundlig';
     }
     a.selection=resume?a.selection:days+':'+mode;
     a.busy=true;a.partial=true;
@@ -118,7 +140,7 @@ function startEmail(queue,release){
     a.stop.hidden=false;
     a.show('Söker …');
     renderMail();
-    a.worker.postMessage(resume?{type:'resume'}:{type:'search',from,mode});
+    a.worker.postMessage(resume?{type:'resume'}:{type:'search',from,mode,providers:targets?.map(c=>descriptor(c.last.n).provider)});
   }
   function connect(provider,grant){
     let worker;
@@ -167,7 +189,7 @@ function startEmail(queue,release){
           if(previous.ready){
             remove(a);note.textContent='Kontot är redan anslutet.';return;
           }
-          for(const key of ['count','estimate','mode','period','partial','skipped','selection'])a[key]=previous[key];
+          for(const key of ['count','estimate','mode','period','partial','skipped','selection','targets'])a[key]=previous[key];
           a.hits=new Map(previous.hits);
           if(previous.checkpoint){
             worker.postMessage({type:'restore',job:previous.checkpoint});
@@ -176,12 +198,14 @@ function startEmail(queue,release){
           queue.transfer(previous,a);
           remove(previous);
         }
+        renderMail();
         run.textContent=a.period?'Ny sökning':'Sök';
         a.show(resume.hidden?'Anslutet':'Ofullständig – återuppta samma sökning');
         return;
       }
       if(type==='hit'){
-        const id=JSON.stringify([hit.sequence,hit.kind,hit.service,hit.time,hit.cents,hit.event,hit.domain,hit.folder,hit.risk,hit.fields,hit.detected,hit.next,hit.period]);
+        if(a.targets&&!a.targets.some(c=>(!c.manual?.account||c.manual.account===a.name)&&related(c,hit)))return;
+        const id=hit.gmailId||JSON.stringify([hit.sequence,hit.kind,hit.service,hit.time,hit.cents,hit.event,hit.domain,hit.folder,hit.risk,hit.fields,hit.detected,hit.next,hit.period]);
         if(!a.hits.has(id)||a.hits.get(id).time<hit.time)a.hits.set(id,hit);
         refreshSoon();
         return;
@@ -433,9 +457,160 @@ function startEmail(queue,release){
       const total=el('p',formatFee(annual/12,currency)+'/mån · '+formatFee(annual,currency)+'/år');
       total.className='joint-total';results.append(total);
     }
-    results.append(el('small','Belagda perioder per valuta. Bankanalysen ovan är en jämförelse och ingår redan där underlaget räcker.'),
+    results.append(el('small','Belagda perioder per valuta. Bankanalysen nedan är en jämförelse och ingår redan där underlaget räcker.'),
       el('small','Osäker eller okänd kostnad · '+rows.filter(r=>!r.filtered&&!r.annual&&r.status!=='Avslutat').length+' utanför summan.'));
   }
+  function manualPanel(c){
+    const key=seriesId(c),id='hunt:'+key;
+    const box=panel(id+'edit','Klassificera eller dela upp');
+    const name=el('input','');name.maxLength=55;name.autocomplete='off';name.value=c.manual?.name||'';
+    name.placeholder='Endast tjänstens namn';
+    const status=el('select',''),account=el('select','');
+    status.add(new Option('Automatisk',''));
+    for(const kind of ['Sannolikt','Möjligt','Okänd','Hushåll','Försäkring','Elavtal','Boende','Lån och krediter','Avbetalning','Engångsköp','Historisk','Avslutat','Dolt'])
+      status.add(new Option(kind==='Sannolikt'?'Bekräfta abonnemang':kind,kind));
+    account.add(new Option('Ingen kontokoppling',''));
+    for(const a of accounts)if(a.ready&&a.provider==='gmail')account.add(new Option(a.name,a.name));
+    status.value=c.manual?.kind||'';account.value=c.manual?.account||'';
+    for(const [text,input] of [['Tjänst',name],['Klassificering',status],['Konto enligt dig',account]]){
+      const label=el('label',text);input.setAttribute('aria-label',text);label.append(input);box.append(label);
+    }
+    const error=el('small','');
+    box.append(error,button('Spara för sessionen',()=>{
+      const value=name.value.trim();
+      if(value!==safeDescription(value)||/[@:/]|[0-9]{5}/.test(value)){
+        error.textContent='Ange endast ett tjänstenamn utan nummer eller länkar.';name.value='';return;
+      }
+      edits.set(key,{name:value,kind:status.value,account:account.value});
+      drafts.delete(id);renderMail();
+    }),button('Återställ bankserie',()=>{
+      edits.delete(key);drafts.delete(id);
+      if(c.parent){
+        for(const child of splits.get(c.parent)){edits.delete(seriesId(child));drafts.delete('hunt:'+seriesId(child))}
+        splits.delete(c.parent);
+      }
+      renderMail();
+    }));
+    if(!c.parent&&c.g.length>=2){
+      const split=panel(id+'split','Välj betalningar för en egen delserie');
+      const checks=c.g.map(x=>{
+        const label=el('label',iso(x.t)+' · '+money(x.a));
+        const check=el('input','');check.type='checkbox';label.prepend(check);split.append(label);return check;
+      });
+      const warning=el('small','');
+      split.append(button('Dela serie',()=>{
+        const groups=[true,false].map(flag=>c.g.filter((_,i)=>checks[i].checked===flag));
+        if(groups.some(g=>!g.length)){warning.textContent='Välj minst en rad och lämna minst en omarkerad.';return}
+        splits.set(key,groups.map((g,i)=>{
+          const sub=classify(c.k,g,c.coverage);
+          return {...(sub||{k:c.k,g,last:g[g.length-1],period:'Okänd period',rate:0,annual:0,category:2,reliable:false}),
+            coverage:c.coverage,parent:key,part:i+1};
+        }));
+        renderMail();
+      }),warning);
+      box.append(split);
+    }
+    return box;
+  }
+  function bankHelp(c,id){
+    const d=descriptor(c.last.n);
+    const box=panel(id+'help','Hantera eller avsluta abonnemang');
+    box.append(el('p','Kontrollera mottagare, kvitto och rätt konto i Lösenord. Att stoppa betalningen avslutar inte avtalet. Begär skriftligt slutdatum och kontrollera nästa utdrag.'));
+    if(d.provider==='apple')box.append(el('p','Jämför ordernummer och datum för appar, spel, iCloud, Apple Music och TV+. Familjeköp och flera kvitton kan ha en gemensam debitering.'));
+    const site=helpSites.get(d.provider);
+    if(!site&&d.provider){
+      const guide=guides.find(([pattern])=>pattern.test(d.provider));
+      if(guide){
+        const link=el('a','Förmedlarens hjälp · '+guide[1]);
+        link.href=guide[2];link.rel='noopener noreferrer';link.target='_blank';link.referrerPolicy='no-referrer';
+        box.append(link);
+      }
+    }
+    if(site){
+      box.append(el('small',site[0]));
+      for(const [label,host,path] of site.slice(1)){
+        const url=officialLink(host,path);
+        if(!url)continue;
+        const link=el('a',label+' · '+host);
+        link.referrerPolicy='no-referrer';link.href=url;link.target='_blank';link.rel='noopener noreferrer';box.append(link);
+      }
+    }
+    const draft=bankDraft(c);
+    if(draft){
+      const area=el('textarea','');area.rows=9;area.value=drafts.get(id)||draft;
+      area.oninput=()=>drafts.set(id,area.value);
+      box.append(el('p','Granska mottagare och utkast. Inget skickas.'),area,copyButton(()=>area.value));
+    }else box.append(el('small','Identifiera först tjänsten. Ange namnet och bekräfta ett faktiskt abonnemang för ett utkast.'));
+    return box;
+  }
+  function paymentCards(list,rows,today){
+    const labels=[
+      ['Aktiva och sannolika abonnemang',['Sannolikt']],
+      ['Misstänkta bortglömda abonnemang',['Möjligt']],
+      ['Okända återkommande betalningar',['Okänd']],
+      ['Fasta hushållsutgifter',['Hushåll','Boende','Elavtal','Försäkring']],
+      ['Historiska abonnemang och betalningar',['Historisk']],
+      ['Avslutade abonnemang',['Avslutat']],
+      ['Övrigt · lån, avbetalning och köp',['Lån och krediter','Avbetalning','Engångsköp']],
+      ['Dolda bankserier',['Dolt']]
+    ];
+    const costs=el('div','');
+    costs.className='bank-proof';
+    const saving=currencyTotals([...rows.map(r=>({...r,annual:r.saving})),...list.filter(c=>c.countInOverview&&c.save).map(c=>({annual:c.annual,currency:'SEK'}))]);
+    for(const [unit,value] of saving)costs.append(el('small','Möjlig besparing före avgifter · '+formatFee(value,unit)+'/år om alla berörda avtal kan avslutas'));
+    results.append(costs);
+    const hub=panel('hub','Uppsägningscentral');
+    hub.append(el('small','Gå till kortet, kontrollera konto och öppna hjälpen. Spara själv bekräftelsen och jämför ett nytt utdrag efter slutdatum.'));
+    results.append(hub);
+    const jump=(title,card)=>hub.append(button(title,()=>{
+      if(card.parentElement.tagName==='DETAILS')card.parentElement.open=true;
+      card.scrollIntoView({block:'center'});card.tabIndex=-1;card.focus({preventScroll:true});
+    }));
+    for(const [title,kinds] of labels){
+      const group=list.filter(c=>kinds.includes(c.kind)).sort((a,b)=>b.last.t-a.last.t);
+      if(!group.length)continue;
+      const section=panel(title,title+' ('+group.length+')');
+      if(['Sannolikt','Möjligt','Okänd'].includes(kinds[0])&&!collapsed.has(title))section.open=true;
+      section.addEventListener('toggle',()=>{if(section.isConnected)section.open?collapsed.delete(title):collapsed.add(title)});
+      const subtotal=group.filter(c=>c.reliable&&c.rate&&c.g.length>=2&&!['Engångsköp','Lån och krediter','Avbetalning'].includes(expenseType(c.k))&&!['Äldre utdrag','Försenad'].includes(timeline(c,today))).reduce((n,c)=>n+c.annual,0);
+      if(subtotal&&['Möjligt','Okänd','Hushåll','Historisk'].includes(kinds[0]))
+        costs.append(el('span',title+' · separat uppskattning '+money(subtotal/12)+'/mån · '+money(subtotal)+'/år'));
+      for(const c of group){
+        const id='hunt:'+seriesId(c),d=descriptor(c.last.n);
+        const title=c.manual?.name||d.seller||(d.provider?'Okänd tjänst':c.last.n);
+        const label=title+(d.provider?' via '+d.provider:'')+(c.part?' · del '+c.part:'');
+        const card=el('div','');card.className='hunter-card';
+        const phase=c.rate?timeline(c,today):'För få betalningar';
+        card.append(el('b',label),el('small',c.kind+' · '+phase+' · '+(c.manual?'Dina val'+(c.manual.account?' · '+c.manual.account:''):'Automatisk bedömning')),
+          el('p',money(c.last.a)+' · '+iso(c.last.t)+' · '+c.period+' · '+c.g.length+' betalningar'));
+        if(c.reliable&&c.rate&&!['Engångsköp','Avbetalning','Lån och krediter'].includes(c.kind)&&!['Engångsköp','Avbetalning','Lån och krediter'].includes(expenseType(c.k)))
+          card.append(el('strong',(c.countInOverview?'Medräknad':c.kind==='Historisk'?'Tidigare takt':'Separat uppskattning')+' · '+money(c.annual/12)+'/mån · '+money(c.annual)+'/år'));
+        else card.append(el('small','Okänd periodkostnad – otillräckligt underlag.'));
+        const original=c.last.original||originalPrice(c.last.n);
+        if(original)card.append(el('small','Bank · originalbelopp '+formatFee(original.cents,original.currency)+' · '+movement(c)));
+        if(c.next)card.append(el('small','Beräknad nästa efter senaste betalning · '+c.next));
+        if(phase!=='Aktuell')card.append(el('small','Senaste bankdatum '+iso(c.coverage)+'. Utebliven betalning bevisar ingen uppsägning.'));
+        const history=panel(id+'details','Underlag och ledtrådar');
+        history.append(el('small',(c.reliable?'Stabil period och prisnivå':'Osäkert mönster')+' · '+(c.reason||'Granska mottagaren')+' · '+movement(c)));
+        if(d.hint||d.site)history.append(el('small','Textledtråd från banken · '+(d.hint||d.site)));
+        for(const [key,value] of Object.entries(d.fields))history.append(el('small','Bank · '+key+' · '+value),copyButton(value));
+        for(const x of c.g.slice().reverse())history.append(el('small',iso(x.t)+' · '+money(x.a)+' · '+x.n));
+        if(list.some(x=>x!==c&&company(x.k)===company(c.k)&&x.rate===c.rate&&x.last.a===c.last.a))
+          history.append(el('p','Möjlig dubblett. Jämför avtalsnummer och datum innan du döljer den ena serien.'));
+        const clues=rows.filter(r=>r.group.links.some(edge=>edge.c.g===c.g&&(edge.direct||edge.reference||edge.dates)));
+        for(const r of clues.slice(0,5))history.append(el('small','Möjligt mejl · '+r.service+' · '+source(r.entries[0])+' · kontrollera kontot'));
+        card.append(history,manualPanel(c));
+        if(!['Dolt','Engångsköp','Lån och krediter','Avbetalning'].includes(c.kind)){
+          card.append(button('Identifiera abonnemang',()=>investigate([c])),bankHelp(c,id));
+          jump(label,card);
+        }
+        section.append(card);
+      }
+      results.append(section);
+    }
+    return jump;
+  }
+  const collapsed=new Set();
   function renderMail(){
     results.replaceChildren();
     const items=[];
@@ -446,7 +621,8 @@ function startEmail(queue,release){
     matchAll(items,bank,key);
     if([...accounts].some(a=>a.period&&a.partial))results.append(el('p','Delresultat · Minst ett konto är inte färdigsökt.'));
     const rows=[],hidden=[],today=Math.floor(Date.now()/86400000);
-    const combined=reconcile(items,series,today);
+    const reviewed=series.flatMap(c=>splits.get(seriesId(c))||[c]).map(c=>applyReview(c,edits.get(seriesId(c)),today));
+    const combined=reconcile(items,reviewed,today);
     for(const [id,group] of combined.groups){
       const {entries,identity,result}=group;
       entries.sort((a,b)=>b.h.time-a.h.time);
@@ -480,15 +656,17 @@ function startEmail(queue,release){
       'Bankanalys klar. Sök i Gmail för att samordna underlagen.'):'';
     if(!rows.length&&!hidden.length&&!accounts.size&&!series.length)return;
     overview(rows,combined.unmatched);
-    if(combined.unmatched.length){
-      const other=panel('separate-bank','Separata bankserier ('+combined.unmatched.length+')');
-      for(const c of combined.unmatched){
-        const included=c.countInOverview;
-        other.append(el('p',c.last.n+' · '+c.period+' · '+iso(c.last.t)+' · '+money(c.last.a)),
-          el('small',(included?'Medräknad':'Utanför gemensam summa')+' · inget bekräftat mejlkonto. Se bankanalysen.'));
-      }
-      results.append(other);
+    if(series.length){
+      const label=el('label','Djupsökning i Gmail ');
+      const select=byId('mail-period').cloneNode(true);
+      select.id='hunter-period';select.value=depth;select.onchange=()=>depth=select.value;
+      const info=el('p','');info.id='hunter-note';info.setAttribute('role','status');
+      label.append(select);
+      results.append(label,el('small','Söker i alla anslutna Gmail-konton med fasta ord för kvitton och avtal samt kända förmedlarnamn. Belopp, datum och referenser jämförs lokalt. Träffar läggs till. Räknaren visar senaste körningen inklusive återanvända mejl.'),info);
+      const unknown=combined.unmatched.filter(c=>['Okänd','Möjligt','Historisk'].includes(c.kind)&&!expenseType(c.k)&&c.g.length>1).sort((a,b)=>b.last.t-a.last.t);
+      if(unknown.length)results.append(button('Undersök alla okända betalningar',()=>investigate(unknown)));
     }
+    const jump=paymentCards(combined.unmatched,rows,today);
     if(hidden.length){
       const box=panel('hidden','Dolda ('+hidden.length+')');
       box.append(...hidden);
@@ -532,12 +710,15 @@ function startEmail(queue,release){
         proof.append(el('b','Bank + e-post · '+c.period),el('span','Senaste betalning · '+iso(c.last.t)+' · '+money(c.last.a)),
           el('span','Beräknad nästa efter utdraget · '+c.next));
         const previous=c.g.slice(0,-1).reverse().find(x=>x.a!==c.last.a);
+        if(movement(c))proof.append(el('small',movement(c)));
         if(previous)proof.append(el('span',(previous.a<c.last.a?'Högre':'Lägre')+' än '+money(previous.a)+' den '+iso(previous.t)));
         proof.append(el('small',(signal.reference?'Gemensam betalningsreferens':signal.dates?'Datum och belopp stämmer med serien':'Tjänstens namn eller domän stämmer med serien')+
           '. Kopplingen gäller tjänsten. Kontrollera själv vilket konto som betalar.'));
         const history=panel(id+'series','Visa bankunderlag ('+c.g.length+')');
         for(const x of c.g.slice().reverse())history.append(el('small',iso(x.t)+' · '+money(x.a)+' · '+x.n));
-        card.append(proof,history);
+        if(c.manual)proof.append(el('small','Manuell bankuppgift · '+[c.manual.name,c.manual.account,c.manual.kind].filter(Boolean).join(' · ')));
+        card.append(proof,history,manualPanel(c));
+        if(bankDraft(c)&&!entries.some(e=>mayDraft(e.h)))card.append(bankHelp(c,'hunt:'+seriesId(c)));
       }else if(row.group.links.length){
         const possible=panel(id+'links','Möjliga bankkopplingar · kontrollera avtal');
         for(const edge of row.group.links){
@@ -600,10 +781,21 @@ function startEmail(queue,release){
         (i<5?why:more).append(el('p',source(entry)),el('small',h.detected.join(' · ')+' · '+h.reason));
       });
       if(entries.length>5)why.append(more);
+      if(row.group.bank)card.append(button('Identifiera abonnemang',()=>investigate([row.group.bank])));
       card.append(why);
       return card;
     }
-    for(const r of visible.filter(r=>!r.filtered))results.append(draw(r));
+    const headings=['Aktiva och sannolika abonnemang','Misstänkta bortglömda abonnemang','Provperioder och kommande förnyelser','Avslutade abonnemang'];
+    let last='';
+    for(const r of visible.filter(r=>!r.filtered)){
+      const heading=headings[r.status==='Avslutat'?3:['Provperiod','Förnyelse'].includes(r.status)?2:r.status==='Möjligt'?1:0];
+      if(last!==heading)results.append(el('h3',heading+' · e-post'));
+      last=heading;
+      const card=draw(r);
+      results.append(card);
+      if(r.status!=='Avslutat')jump(r.service,card);
+    }
+    if(visible.some(r=>r.filtered))results.append(el('h3','Granska bortfiltrerade träffar'));
     for(const [status,label] of Object.entries(titles)){
       const subset=visible.filter(r=>r.filtered&&r.status===status);
       if(!subset.length)continue;
@@ -621,9 +813,10 @@ function startEmail(queue,release){
       results.append(box);
     }
   }
-  window.addEventListener('bank-analysis',e=>{bank=e.detail.transactions;series=e.detail.series;renderMail()});
+  window.addEventListener('bank-analysis',e=>{if(!e.detail.series.length)resetBank();bank=e.detail.transactions;series=e.detail.series;renderMail()});
   function clear(){
     choices.clear();expanded.clear();resetFilters();drafts.clear();
+    for(const m of edits.values())m.account='';
     for(const close of pending)close();
     clearTimeout(refresh);refresh=null;
     for(const a of accounts){clearTimeout(a.probe);a.worker.terminate();queue.remove(a);a.hits.clear();a.row.remove()}
@@ -644,9 +837,11 @@ function startEmail(queue,release){
   byId('clear').addEventListener('click',clear);
   window.addEventListener('pagehide',clear);
 }
-startEmail.version='0.7.2';
+startEmail.version='0.7.3';
 // Endast fasta destinationer. Ingen del av en URL hämtas ur ett meddelande.
 const helpSites=new Map([
+  ['ccbill',['Kontrollera säljaren hos CCBill. Leta efter kundsupport och sökning efter köp.',
+    ['Identifiera betalning · support','support.ccbill.com','/'],['Kundtjänst · Manage Order','ccbill.com','/consumers']]],
   ['verotel',['Kontrollera betalningen hos Verotels faktureringssupport. Att stoppa en betalning avslutar inte i sig avtalet med säljaren.',
     ['Faktureringshjälp','www.vtsup.com','/en/']]],
   ['epoch',['Sök efter faktureringshjälp hos Epoch. Kontrollera uppsägningen hos säljaren även om betalningen stoppas.',
@@ -658,7 +853,7 @@ const helpSites=new Map([
   ['Proton',['Granska plan och lagringsutrymme innan du byter till en kostnadsfri plan.',
     ['Logga in','account.proton.me','/'],['Hjälp','proton.me','/support']]],
   ['segpay',['Kontrollera transaktionen och identifiera säljaren innan du kontaktar supporten.',
-    ['Betalningshjälp','cs.segpay.com','/']]],
+    ['Startsida · sök support','segpay.com','/']]],
   ['Viaplay',['Öppna Mitt konto och välj ditt paket. Kontrollera om paketet betalas via en operatör.',
     ['Mitt konto','viaplay.se','/account'],['Kundtjänst','help.viaplay.com','/sv/']]],
   ['Storytel',['Logga in på webbplatsen och öppna kontots abonnemang. Kontrollera vem som står för faktureringen.',
@@ -693,9 +888,9 @@ const helpSites=new Map([
   ['Dropbox',['Öppna kontots plan och välj att nedgradera. Kontrollera lagringsgränsen.',
     ['Konto','www.dropbox.com','/account/plan'],['Återställ lösenord','www.dropbox.com','/forgot']]],
   ['apple',['Öppna Inställningar på iPhone eller iPad, tryck på ditt namn och sedan Abonnemang.',
-    ['Abonnemang','apps.apple.com','/account/subscriptions'],['Kundtjänst','support.apple.com','/sv-se/118428']]],
+    ['Köphistorik','support.apple.com','/sv-se/118212'],['Hantera abonnemang · vägledning','support.apple.com','/sv-se/118428']]],
   ['google',['Välj rätt Google-konto under Betalningar och prenumerationer i Google Play.',
-    ['Prenumerationer','play.google.com','/store/account/subscriptions']]],
+    ['Hjälp med prenumerationer','support.google.com','/googleplay/answer/7018481?hl=sv'],['Prenumerationer','play.google.com','/store/account/subscriptions']]],
   ['paypal',['Kontrollera säljaren under automatiska betalningar. Säg även upp avtalet hos säljaren.',
     ['Automatiska betalningar','www.paypal.com','/myaccount/autopay/']]]
 ]);
@@ -768,7 +963,7 @@ function groupSubscriptions(items){
   }
   for(const entry of items){
     if(entry.h.blocked){
-      const id=JSON.stringify(['review',entry.account,entry.h.time,entry.h.service,entry.h.kind,entry.h.folder,entry.h.sequence]);
+      const id=JSON.stringify(['review',entry.account,entry.h.gmailId,entry.h.time,entry.h.service,entry.h.kind,entry.h.folder,entry.h.sequence]);
       groups.set(id,{entries:[entry],identity:[]});
       continue;
     }
@@ -887,7 +1082,7 @@ function company(value){
     .replace(/ (?:ab|ltd|inc|llc|se|com|net|org|io|invalid)$/,'').replace(/ /g,'');
 }
 function seriesId(c){
-  return JSON.stringify([c.k,c.g.map(x=>[x.t,x.a])]);
+  return JSON.stringify([c.k,c.part,c.g.map(x=>[x.t,x.a,x.n])]);
 }
 function seriesEvidence(c,entries){
   const words=' '+canon(c.k)+' ';
@@ -895,9 +1090,12 @@ function seriesEvidence(c,entries){
   let direct=false,via=false,reference=false,conflict=false;
   for(const {h,account} of entries){
     if(h.risk||h.blocked||h.unresolved||h.generic)continue;
+    if(h.provider==='apple'&&!h.recurring&&!h.registration)continue;
     const provider=canon(h.provider);
-    const mediated=provider&&words.includes(' '+provider+' ');
-    const target=company(mediated?words.replace(' '+provider+' ',' '):c.k);
+    const d=c.description||descriptor(c.last.n);
+    const mediated=provider&&(d.provider===provider||words.includes(' '+provider+' '));
+    if(d.contract&&[h.fields.Prenumerationsnummer,h.fields.Avtalsnummer].some(id=>id&&canon(id)!==canon(d.contract)))conflict=true;
+    const target=company(d.seller||(mediated?words.replace(' '+provider+' ',' '):c.k));
     const domain=h.domain.replace(/^(?:billing|info|news|mail|noreply|account|notifications)\./,'');
     const exact=[h.service,...(h.processor?[]:[domain])].some(name=>{
       const id=company(name);
@@ -916,6 +1114,13 @@ function seriesEvidence(c,entries){
     if(h.fee&&!h.fee.future){
       if(h.fee.factor&&h.fee.factor!==c.rate)conflict=true;
       const near=c.g.filter(x=>Math.abs(x.t-h.day)<=4);
+      if(h.fee.currency!=='SEK'){
+        const row=near.find(x=>{
+          const price=x.original||originalPrice(x.n);
+          return price&&price.currency===h.fee.currency&&price.cents===h.fee.cents;
+        });
+        if(row)dates.add(row.t);
+      }
       if(h.fee.currency==='SEK'&&near.length){
         const row=near.find(x=>x.a===h.fee.cents);
         if(row)dates.add(row.t);
@@ -962,7 +1167,7 @@ function reconcile(items,series,today){
     if(!edge||best(options.get(edge.c))!==edge)continue;
     const {c}=edge;
     const {result}=group;
-    if(!c.reliable||c.old||!recentSeries(c,today)||c.state==='ended'||c.state==='hidden'||c.g.length<2||
+    if(!canJoin(c,group.entries,today)||!c.reliable||c.old||!recentSeries(c,today)||c.state==='ended'||c.state==='hidden'||c.g.length<2||
        ['Avslutat','Provperiod'].includes(result.status))continue;
     if(!c.initial&&!c.include&&!edge.reference&&edge.dates<2&&!(edge.direct&&result.evidence?.h.proof))continue;
     if(c.initial&&!c.include)continue;
@@ -985,6 +1190,111 @@ function reconcile(items,series,today){
     }
   }
   const unmatched=candidates.filter(c=>!claimed.has(c)&&c.state!=='hidden'&&c.state!=='ended')
-    .map(c=>({...c,countInOverview:c.include&&c.reliable&&!c.old&&recentSeries(c,today)}));
+    .map(c=>({...c,countInOverview:c.countInOverview??(c.include&&c.reliable&&!c.old&&recentSeries(c,today))}));
   return {groups,unmatched};
+}
+
+// Tid räknas från utdragets slut. Ett gammalt utdrag visar inte dagens status.
+function timeline(c,today){
+  const end=c.coverage??today,days=365.25/c.rate;
+  const late=end-c.last.t-days;
+  if(late>days*2)return 'Historisk';
+  if(late>days*.65)return 'Möjligen avslutad';
+  if(late>Math.max(3,days*.2))return 'Försenad';
+  if(today-end>Math.min(45,days)||today<end-1)return 'Äldre utdrag';
+  return 'Aktuell';
+}
+function originalPrice(n){
+  const m=n.match(/\b(?:(USD|EUR|GBP)\s*(\d+(?:[.,]\d{1,2})?)|(\d+(?:[.,]\d{1,2})?)\s*(USD|EUR|GBP))\b/i);
+  return m&&{currency:(m[1]||m[4]).toUpperCase(),cents:Math.round(100*Number((m[2]||m[3]).replace(',','.')))};
+}
+function movement(c){
+  if(c.g.length<2)return '';
+  const prev=c.g[c.g.length-2],a=prev.original||originalPrice(prev.n),b=c.last.original||originalPrice(c.last.n);
+  if(a&&b&&a.currency===b.currency&&a.cents!==b.cents)return b.cents>a.cents?'Högre originalpris':'Lägre originalpris';
+  if(prev.a===c.last.a)return '';
+  if(a||b||prev.fx||c.last.fx)return 'Möjlig valutaeffekt';
+  return prev.a<c.last.a?'Möjlig prishöjning':'Lägre belopp';
+}
+function expenseType(k){
+  for(const [re,type] of [
+    [/avbetalning|delbetalning|installment/,'Avbetalning'],
+    [/\b(lan|bolan|kredit|amortering|loan|credit|bolaneranta)\b/,'Lån och krediter'],
+    [/forsakring|insurance/,'Försäkring'],
+    [/elnat|elhandel|elavtal|elrakning|elenergi|electricity/,'Elavtal'],
+    [/\b(hyra|hyran|brf|hyresavgift|bostadsratt\w*|boendekostnad|fastighetsavgift)\b/,'Boende'],
+    [/fjarrvarme|sophamtning|vattenavgift|renhallning/,'Hushåll'],
+    [/engangskop|one time purchase/,'Engångsköp']
+  ])if(re.test(canon(k)))return type;
+}
+function bankKind(c,today){
+  if(!c.rate)return 'Okänd';
+  const phase=timeline(c,today);
+  const type=expenseType(c.k);
+  if(c.state==='ended')return 'Avslutat';
+  if(phase==='Historisk'||phase==='Möjligen avslutad'||c.old)return 'Historisk';
+  if(type)return type;
+  if(c.topic==='Försäkringar')return 'Försäkring';
+  if(c.include&&c.reliable&&phase==='Aktuell'&&!descriptor(c.last.n).provider)return 'Sannolikt';
+  if(descriptor(c.last.n).provider&&!descriptor(c.last.n).seller&&!/subscription|abonnemang|prenumeration/i.test(c.k))return 'Okänd';
+  if(c.category<2||c.include||c.reliable&&c.g.length>=5&&c.g.every(x=>x.a===c.last.a))return 'Möjligt';
+  return 'Okänd';
+}
+
+function safeDescription(value){
+  return String(value).replace(/(?:\d[ -]?){13,19}/g,'…')
+    .replace(/(?:password|lösenord|engångskod|otp|cvc|cvv|pin\b|security code|reset token|säkerhetskod).*/i,'…');
+}
+function descriptor(raw){
+  const n=safeDescription(raw);
+  const known=n.match(/\b(cc\s?bill|verotel|vtsup|epoch|segpay|apple|itunes|google|paypal|klarna|stripe|paddle|adyen|fast\s?spring|fstspring|fsprg)\b/i);
+  const provider=known?known[0].toLowerCase().replace(/\s/g,'').replace('vtsup','verotel').replace('itunes','apple').replace(/^(fsprg|fstspring)$/,'fastspring'):
+    /(?:processor|betalningsförmedlare|processed by)\s*[:= ]/i.test(n)?'okänd förmedlare':'';
+  const fields={};
+  const parts=n.replace(/\b(order|transaction|transaktion|ref|subscription|avtal|prenumeration|contract)(?:nummer|nr| id)?\s*[:=#-]\s*([a-z0-9-]{4,40})\b/gi,(_,label,id)=>{
+    fields[label.toLowerCase()]=id;return ' ';
+  });
+  const site=parts.match(/\b[a-z0-9-]+\.(?:se|com|net|org|io|co|invalid)\b/i)?.[0]||'';
+  const seller=parts.match(/(?:seller|merchant|säljare|produkt|product|service|tjänst)\s*[:=]\s*([\p{L}\d +.-]{2,45})/iu)?.[1]?.trim()||'';
+  const hint=known?parts.slice(known.index+known[0].length).replace(/^(?:\.com(?:\/bill)?|\.net)?\s*[*: ]*/i,'').trim():'';
+  return {provider,site,seller,hint,fields,contract:fields.contract||fields.avtal||fields.subscription||fields.prenumeration||'',parts};
+}
+
+function related(c,h){
+  const d=descriptor(c.last.n);
+  const signal=seriesEvidence(c,[{h:{...h,risk:false,blocked:false,unresolved:false,generic:false},account:''}]);
+  if(signal?.reference||signal?.direct||signal?.dates)return true;
+  const text=canon([h.provider,h.service,h.domain,...Object.values(h.fields)].join(' '));
+  const names=[c.manual?.name,d.seller,d.hint,d.provider?'':d.site,d.provider?'':c.k].map(canon).filter(x=>x.length>=4);
+  if(signal?.via&&(!d.seller&&!d.hint||h.registration||h.event==='Avslut'))return true;
+  if(names.some(x=>(' '+text+' ').includes(' '+x+' ')))return true;
+  return c.g.some(x=>{
+    const f=x.original||originalPrice(x.n);
+    return Math.abs(x.t-h.day)<=4&&h.fee&&
+      (h.fee.currency==='SEK'&&x.a===h.fee.cents||f&&f.currency===h.fee.currency&&f.cents===h.fee.cents);
+  });
+}
+
+function bankDraft(c){
+  if(!c.eligible||!c.manual?.name||company(c.manual.name)===company(descriptor(c.last.n).provider)||c.manual.kind!=='Sannolikt'||expenseType(c.k)||c.old||c.g.length<2)return '';
+  return cancellationText(c.manual.name,{});
+}
+
+function applyReview(c,manual,today){
+  const item={...c,manual,description:descriptor(c.last.n)};
+  const automatic=bankKind(c,today);
+  const kind=manual?.kind||automatic;
+  const eligible=!expenseType(c.k)&&c.topic!=='Försäkringar'&&!c.old&&timeline(c,today)==='Aktuell'&&c.reliable&&recentSeries(c,today);
+  item.kind=kind;
+  item.eligible=eligible;
+  item.countInOverview=eligible&&kind==='Sannolikt';
+  return item;
+}
+function canJoin(c,entries,today){
+  if(c.coverage==null)return true;
+  if(!c.eligible||!['Sannolikt','Möjligt','Okänd'].includes(c.kind))return false;
+  const m=c.manual;
+  if(m?.account&&entries.some(e=>e.account!==m.account))return false;
+  if(m?.name&&entries.every(e=>company(e.h.service)!==company(m.name)))return false;
+  return timeline(c,today)==='Aktuell';
 }

@@ -154,3 +154,35 @@ test('En enda profilsökning, listning och meddelandehämtning har rätt vikt',(
   const units=path=>env.quotaUnits(new URL('https://gmail.googleapis.com/gmail/v1/users/me/'+path));
   assert.deepEqual(['profile','labels','messages','messages/123?format=full'].map(units),[1,1,5,60]);
 });
+
+test('10–17,44 Djupsökning i två konton, äldre registreringar, avbrott, återbruk och överlapp',async()=>{
+  await Promise.all(['SPAM','TRASH'].map(async folder=>{
+    let calls=0,stop=true;
+    const sim=simulate('gmail',async u=>{
+      if(u.pathname.endsWith('/labels'))return ok({labels:[]});
+      if(u.pathname.endsWith('/messages')){
+        assert.equal(u.searchParams.get('includeSpamTrash'),'true');
+        const q=u.searchParams.get('q');
+        assert.match(q,/in:anywhere/);assert.match(q,/ccbill/);
+        assert.doesNotMatch(q,/after:|PRIVATE/);
+        return ok({messages:[{id:'one'},{id:'two'}]});
+      }
+      if(stop&&calls){stop=false;sim.send({type:'cancel'});throw Error('cancel')}
+      calls++;
+      return ok({internalDate:Date.now()-calls*1100*86400000,labelIds:[folder],
+        payload:{mimeType:'text/plain',headers:[{name:'Subject',value:'Welcome to Studio'},{name:'From',value:'@studio.invalid'}]}});
+    });
+    const data={type:'search',mode:'deep',from:0,providers:['ccbill']};
+    await sim.send(data);
+    assert.equal(sim.events.at(-1).type,'cancelled');
+    await sim.send({type:'resume'});
+    assert.equal(sim.events.at(-1).type,'done');
+    await sim.send(data);
+    assert.equal(calls,2);
+    const hits=sim.events.filter(e=>e.hit);
+    assert.equal(hits.length,4);
+    assert.equal(new Set(hits.map(e=>e.hit.gmailId)).size,2);
+    assert.ok(hits.every(e=>e.hit.risk));
+    assert.ok(!sim.env.hunterQuery(['PRIVATE']).includes('PRIVATE'));
+  }));
+});

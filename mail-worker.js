@@ -112,6 +112,14 @@ function gmailBody(part,depth=0,flags={}){
 const labels={INBOX:'Inkorg',SPAM:'Skräppost',TRASH:'Papperskorg',SENT:'Skickat',
   CATEGORY_PROMOTIONS:'Kampanjer'};
 const targeted='{subscription subscriptions subscribe membership recurring renewal renewed receipt invoice trial cancellation cancelled "price increase" abonnemang prenumeration medlemskap förnyelse förnyas kvitto faktura provperiod uppsägning prishöjning månadsavgift årsavgift segpay epoch verotel "payment processed" "order confirmation" "welcome to" "välkommen till" "next billing" "price change" "nytt pris" "cancellation confirmation"}';
+// Endast fasta termer får bli Gmail-frågor. Inga bankfält interpoleras.
+const summaries=new Map();
+function hunterQuery(names){
+  const allowed='ccbill verotel vtsup epoch segpay apple google paypal klarna stripe paddle adyen fastspring'.split(' ');
+  const terms=allowed.filter(n=>names.includes(n)||n==='vtsup'&&names.includes('verotel'));
+  const keywords='{subscription membership "payment receipt" "billing confirmation" welcome "account registration" "order confirmation" "recurring payment" "transaction ID" "cancellation confirmation" renewal cancelled prenumeration abonnemang medlemskap betalningsbekräftelse registrering kvitto uppsägning välkommen förnyelse receipt invoice}';
+  return terms.length&&!names.some(n=>!allowed.includes(n))?'{'+terms.join(' ')+'} '+keywords:keywords;
+}
 function checkCursor(job,url){
   if(job.urls.has(url))fail('pagination');
 }
@@ -121,6 +129,7 @@ async function gmail(a,job,signal,visit,progress){
     const query=[];
     if(job.from)query.push('after:'+Math.floor((job.from-1000)/1000));
     query.push('in:anywhere','-in:drafts');
+    if(job.mode==='deep')query.push(hunterQuery(job.providers));
     if(job.mode==='fast')query.push(targeted);
     const params=new URLSearchParams({includeSpamTrash:'true',maxResults:'500',q:query.join(' '),
       fields:'messages/id,nextPageToken,resultSizeEstimate'});
@@ -141,6 +150,11 @@ async function gmail(a,job,signal,visit,progress){
       signal.throwIfAborted();
       const id=job.page[job.offset];
       if(!job.seen.has(id)){
+        if(job.mode==='deep'&&summaries.has(id)){
+          const hit=summaries.get(id);
+          if(hit&&hit.time>=job.from)postMessage({type:'hit',hit});
+          job.count++;job.seen.add(id);job.offset++;continue;
+        }
         let m;
         try{
           m=await request(a,GMAIL+'/messages/'+encodeURIComponent(id)+'?format=full&fields=internalDate,labelIds,snippet,payload',signal);
@@ -154,7 +168,7 @@ async function gmail(a,job,signal,visit,progress){
             let body='';
             const flags={};
             try{body=gmailBody(m.payload,0,flags)}catch{job.skipped++}
-            visit({links:flags.links,date:+m.internalDate,subject:header('subject'),sender:header('from'),body:body||m.snippet||'',
+            visit({gmailId:id,links:flags.links,date:+m.internalDate,subject:header('subject'),sender:header('from'),body:body||m.snippet||'',
               folder:folders.join(' / '),risk:ids.some(id=>['SPAM','TRASH','SENT'].includes(id))||
               /(?:dmarc|spf|dkim)=(?:fail|softfail)/i.test(header('authentication-results'))});
           }
@@ -306,7 +320,7 @@ const identifiers=[
   ['Uppsägningsavgift',/^(?:uppsägningsavgift|cancellation fee|termination fee)$/i],
   ['Telefon',/^(?:telefon(?:nummer)?|tel|phone|support phone)$/i]
 ];
-const sensitive=/\bpassword|lösenord|passcode|engångs(?:kod|lösen)|one.time (?:code|pin|pass)|\b(?:otp|pin|2fa|mfa|token|reset)\b|säkerhetskod|verifieringskod|verification code|security code|återställ|inloggningskod|sign.in code/i;
+const sensitive=/(?:[0-9][ -]?){13,19}|\b(?:cvv|cvc|kortnummer|card number)\b|\bpassword|lösenord|passcode|engångs(?:kod|lösen)|one.time (?:code|pin|pass)|\b(?:otp|pin|2fa|mfa|token|reset)\b|säkerhetskod|verifieringskod|verification code|security code|återställ|inloggningskod|sign.in code/i;
 function detailsFrom(body,conflicts=[]){
   const values={};
   for(const line of body.slice(0,32000).split(/[\r\n|;]+/).slice(0,500)){
@@ -415,11 +429,15 @@ function stats(){
 }
 async function search(data,signal){
   if(data.type==='search'){
-    job={mode:data.mode,from:data.from,count:0,skipped:0,seen:new Set(),urls:new Set()};
+    job={providers:data.providers||[],mode:data.mode,from:data.from,count:0,skipped:0,seen:new Set(),urls:new Set()};
   }else if(!job)fail('missing');
   const progress=()=>postMessage({type:'progress',...stats()});
   const visit=m=>{
     const hit=reviewMessage(m);
+    if(m.gmailId){
+      if(hit)hit.gmailId=m.gmailId;
+      summaries.set(m.gmailId,hit||null);
+    }
     job.count++;
     if(hit){hit.sequence=job.count;postMessage({type:'hit',hit})}
     if(job.count===1||job.count%5===0)progress();
@@ -429,7 +447,7 @@ async function search(data,signal){
   job=null;
 }
 self.onmessage=async({data})=>{
-  if(data.type==='version'){postMessage({type:'version',version:'0.7.2'});return}
+  if(data.type==='version'){postMessage({type:'version',version:'0.7.3'});return}
   if(data.type==='permit'){
     if(waiting?.id===data.id)waiting.grant();
     return;
@@ -547,6 +565,15 @@ function reviewMessage(m){
   else if(h.registration) [kind,reason]=['Konto','Registrering utan bevis på betalt avtal'];
   else if(!ctx.conditional&&(h.event==='Prishöjning'||recurring&&h.period)) [kind,reason]=['Möjligt','Indikation utan styrkt avtal'];
   else [kind,reason]=['Otillräckligt','Villkor, nekande eller för få signaler'];
+  if(host==='apple'){
+    const products=clean.match(/(?:^|\n)\s*(?:product|produkt|app|item)\s*:/gim)||[];
+    if(products.length>1||/family sharing|familjedelning|combined (?:charge|payment)|samlingsdebitering|flera köp/i.test(clean)){
+      h.unresolved=true;h.service='Apple · flera möjliga köp';
+      [kind,reason]=['Okänd betalning','Kontrollera delade eller samlade köp i köphistoriken'];
+    }else if(!recurring&&/in.app purchase|game purchase|spelköp|köp i app/i.test(clean)){
+      [kind,reason]=['Engångsköp','App- eller spelköp utan abonnemangsstöd'];
+    }
+  }
   if(h.risk)[kind,reason]=['Otillräckligt','Osäker källa'];
   const blocked=excluded.includes(kind);
   if(kind==='Konto'){h.registration=true;h.event='Registrering'}
