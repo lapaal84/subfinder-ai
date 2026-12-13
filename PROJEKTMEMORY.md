@@ -2,7 +2,7 @@
 
 ## Ursprung och nuläge
 
-Från lokal granskning av återkommande bankbetalningar till kombinerad sökning efter glömda abonnemang och hjälp att säga upp dem. Verifierbar historik börjar med 0.3.1 i index.html. Se [versioner, rapporter och PR](CHANGELOG.md). Main 0.7 har fungerande Gmail-sökning på fysisk iPad enligt [anonymiserade resultat](TESTRESULTAT.md). Den överskattar vissa kostnader. 0.7.1 utvecklas på separat gren för högre precision. Följ [överlämningen](OVERLAMNING.md) och [planen](ROADMAP.md).
+Från lokal granskning av återkommande bankbetalningar till kombinerad sökning efter glömda abonnemang och hjälp att säga upp dem. Verifierbar historik börjar med 0.3.1 i index.html. Se [versioner, rapporter och PR](CHANGELOG.md). Main 0.7.1 har fungerande Gmail-sökning på fysisk iPad enligt [anonymiserade resultat](TESTRESULTAT.md). 0.7.2 samordnar bankserier och mejl på separat gren. Följ [överlämningen](OVERLAMNING.md) och [planen](ROADMAP.md).
 
 ## Karta för riktad läsning
 
@@ -35,3 +35,4 @@ Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-wo
 - 2. Avstäm hela betalningsserier med ömsesidigt entydig koppling. Node-sviter och projektkontroll godkända.
 - 3. Gemensam översikt och analysbesked, båda importordningarna godkända i Chromium och WebKit. Node-sviter och projektkontroll godkända.
 - 4. Kontroll av prisstöd, ålder och identitet samt slutlig regression i Chromium och WebKit. Node-sviter och projektkontroll godkända.
+- 5. [Granskningsrapport](GRANSKNING-0.7.2.md) och överlämning. Se [beslut](BESLUT.md) och [öppna frågor](KANDA-PROBLEM.md). För serier börja i classify och publishBank i index.html, därpå seriesEvidence, reconcile och overview i email.js. Testa med [seriefallen](tests/test_series.cjs). Läsbehörighet, klient-ID och kö bevarade.
