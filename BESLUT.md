@@ -16,3 +16,10 @@ Alternativ anges där de framgår av kraven. Historiska diskussioner utöver und
 | 0.7.2 · Ny gemensam vy, separat bankjämförelse bevarad | Enskilda bankrader saknade betalningsperiod. En entydigt kopplad serie får ge period och pris även vid registrering utan belopp. Den visar tjänst, inte kontoägare | Efter fysisk kontroll av missade serier och konkurrerande avtal |
 | 0.7.2 · Räkna endast en kostnad vid möjligt överlapp | Otydliga kopplingar kan annars ge dubbel årskostnad. Summan kan bli för låg om två skilda avtal inte går att skilja åt | När användaren kan bekräfta eller avvisa en specifik koppling |
 | 0.7.2 · Tidigare betalningsbesked kräver samma brevlåda och avtals-ID | Behåll hela kostnaden från ett enda kvitto. Undvik att skapa en avgift från lösa delar | Vid bättre verifiering av avtalsidentitet |
+
+## 0.7.3 · avgränsad identifiering
+
+- Fasta Gmail-termer och förvalda förmedlarnamn begränsar hämtning. Privat banktext, belopp, datum och referenser jämförs lokalt. Alternativet med bankfält direkt i sökfrågan skulle röja uppgifter. Ompröva ordlistan efter anonymiserade prov av missade registreringar.
+- Använd samma kö och kontospecifika meddelande-ID:n. Strukturerade resultat kan återbrukas i arbetsminnet. En ny arbetare kan behöva göra om anrop. Ompröva minneskostnaden vid stora fysiska brevlådor.
+- Behåll separat jämförelse och använd utdragets slut för tidsbedömning. En automatisk slutsats om uppsägning vid utebliven betalning är osäker. Utvärdera intervallgränser när representativa syntetiska fall finns.
+- Uppdelning och manuella kontoval gäller i minnet. Avstå från automatisk sammanslagning och från externa betalnings-API:er. Ompröva integration endast vid separat godkännande och säkerhetsgranskning. [Portalunderlag](GRANSKNING-0.7.3.md).

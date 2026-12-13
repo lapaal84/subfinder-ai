@@ -2,7 +2,7 @@
 
 ## Ursprung och nuläge
 
-Från lokal granskning av återkommande bankbetalningar till kombinerad sökning efter glömda abonnemang och hjälp att säga upp dem. Verifierbar historik börjar med 0.3.1 i index.html. Se [versioner, rapporter och PR](CHANGELOG.md). Main 0.7.1 har fungerande Gmail-sökning på fysisk iPad enligt [anonymiserade resultat](TESTRESULTAT.md). 0.7.2 samordnar bankserier och mejl på separat gren. Följ [överlämningen](OVERLAMNING.md) och [planen](ROADMAP.md).
+Från lokal granskning av återkommande bankbetalningar till kombinerad sökning efter glömda abonnemang och hjälp att säga upp dem. Verifierbar historik börjar med 0.3.1 i index.html. Se [versioner, rapporter och PR](CHANGELOG.md). Main 0.7.2 har fungerande serieavstämning i ett kontrollfall på fysisk iPad enligt [anonymiserade resultat](TESTRESULTAT.md). 0.7.3 utvecklas på codex/payment-hunter-0.7.3. Följ [överlämningen](OVERLAMNING.md) och [planen](ROADMAP.md).
 
 ## Karta för riktad läsning
 
@@ -50,3 +50,4 @@ Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-wo
 - 5. Manuell seriedelning, kontoval och återställning i minnet. Node-sviter och projektkontroll godkända.
 - 6. Betalningskort, uppsägningscentral och separata kostnadsgrupper. Node-sviter och projektkontroll godkända.
 - 7. 129 Node-tester, Chromium, WebKit, uppgraderingar och säkerhetskontroller godkända. Node-sviter och projektkontroll godkända.
+- 8. [Granskningsrapport](GRANSKNING-0.7.3.md), [tester](TESTRESULTAT.md) och [överlämning](OVERLAMNING.md) uppdaterade. Fortsätt med fysisk verifiering.
