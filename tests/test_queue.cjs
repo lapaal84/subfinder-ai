@@ -233,3 +233,23 @@ test('Adaptiv start, kvotpaus, parallellitet och gräns per användare',()=>{
   assert.ok(served[8][1]-served[7][1]>=5000);
   for(let i=94;i<110;i++)assert.ok(served[i][1]-served[i-94][1]>=60000);
 });
+test('Full analys återanvänds mellan lägen, etikettändring och borttagning ogiltigförklarar',async()=>{
+  let ids=['a','b'],changes=[],calls=0;
+  const sim=simulate('gmail',async u=>{
+    if(u.pathname.endsWith('/labels'))return ok({labels:[]});
+    if(u.pathname.endsWith('/history'))return ok({history:changes,historyId:'2'});
+    if(u.pathname.endsWith('/messages'))return ok({messages:ids.map(id=>({id}))});
+    calls++;
+    assert.equal(u.searchParams.get('format'),'full');
+    return ok({internalDate:Date.now(),payload:{headers:[{name:'Subject',value:'Receipt'}]}});
+  });
+  vm.runInNewContext("account.history='1'",sim.env);
+  const run=mode=>sim.send({type:'search',mode,from:0,parallel:2});
+  await run('fast');ids.push('c');await run('full');
+  assert.equal(calls,3);assert.equal(sim.events.at(-1).reused,2);
+  await run('deep');assert.equal(sim.events.at(-1).reused,3);
+  changes=[{messages:[{id:'a'}],messagesDeleted:[{message:{id:'b'}}]}];
+  ids=['a','c'];await run('full');
+  assert.equal(calls,4);assert.equal(sim.events.at(-1).count,2);
+  assert.ok(sim.events.some(d=>d.type==='deleted'&&d.ids[0]==='b'));
+});

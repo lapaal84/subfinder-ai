@@ -6,7 +6,7 @@ function startEmail(queue,release){
   const names={gmail:'Gmail',ms:'Microsoft'};
   const note=byId('mail-note');
   const results=byId('mail-results');
-  let bank=[],series=[];
+  let bank=[],series=[],bankIndex;
   const edits=new Map(),splits=new Map();
   function resetBank(){
     edits.clear();splits.clear();
@@ -202,6 +202,10 @@ function startEmail(queue,release){
         run.textContent=a.period?'Ny sökning':'Sök';
         a.show(resume.hidden?'Anslutet':'Ofullständig – återuppta samma sökning');
         return;
+      }
+      if(type==='deleted'){
+        for(const id of data.ids){a.hits.delete(id);a.incoming?.delete(id)}
+        refreshSoon();return;
       }
       if(type==='hit'){
         if(a.targets&&!a.targets.some(c=>(!c.manual?.account||c.manual.account===a.name)&&related(c,hit)))return;
@@ -619,7 +623,7 @@ function startEmail(queue,release){
       for(const h of a.hits.values())items.push({h,account:a.name});
     }
     suggestMerchants(items);
-    matchAll(items,bank,key);
+    matchAll(items,bank,key,bankIndex);
     if([...accounts].some(a=>a.period&&a.partial))results.append(el('p','Delresultat · Minst ett konto är inte färdigsökt.'));
     const rows=[],hidden=[],today=Math.floor(Date.now()/86400000);
     const reviewed=series.flatMap(c=>splits.get(seriesId(c))||[c]).map(c=>applyReview(c,edits.get(seriesId(c)),today));
@@ -814,7 +818,7 @@ function startEmail(queue,release){
       results.append(box);
     }
   }
-  window.addEventListener('bank-analysis',e=>{if(!e.detail.series.length)resetBank();bank=e.detail.transactions;series=e.detail.series;renderMail()});
+  window.addEventListener('bank-analysis',e=>{if(!e.detail.series.length)resetBank();bank=e.detail.transactions;bankIndex=indexBank(bank);series=e.detail.series;renderMail()});
   function clear(){
     choices.clear();expanded.clear();resetFilters();drafts.clear();
     for(const m of edits.values())m.account='';
@@ -998,8 +1002,8 @@ function matchPayment(h,index,normalize){
   if(!options.length||options[0].score===options[1]?.score)return null;
   return options[0].row;
 }
-function matchAll(items,bank,normalize){
-  const index=new Map(),claimed=new Map(),history=new Map();
+function indexBank(bank){
+  const index=new Map(),history=new Map();
   for(const row of bank){
     const id=row.t+':'+row.a;
     if(!index.has(id))index.set(id,[]);
@@ -1007,6 +1011,10 @@ function matchAll(items,bank,normalize){
     if(!history.has(row.k))history.set(row.k,[]);
     history.get(row.k).push(row);
   }
+  return {index,history};
+}
+function matchAll(items,bank,normalize,prepared){
+  const {index,history}=prepared||indexBank(bank),claimed=new Map();
   for(const e of items){
     const h=e.h;
     e.match=matchPayment(h,index,normalize);
@@ -1086,7 +1094,7 @@ function seriesId(c){
   return JSON.stringify([c.k,c.part,c.g.map(x=>[x.t,x.a,x.n])]);
 }
 function seriesEvidence(c,entries){
-  const words=' '+canon(c.k)+' ';
+  const words=c.words||' '+canon(c.k)+' ';
   const dates=new Set(),accounts=new Set(),identities=new Set();
   let direct=false,via=false,reference=false,conflict=false;
   for(const {h,account} of entries){
@@ -1282,7 +1290,7 @@ function bankDraft(c){
 }
 
 function applyReview(c,manual,today){
-  const item={...c,manual,description:descriptor(c.last.n)};
+  const item={...c,manual,description:descriptor(c.last.n),words:' '+canon(c.k)+' '};
   const automatic=bankKind(c,today);
   const kind=manual?.kind||automatic;
   const eligible=!expenseType(c.k)&&c.topic!=='Försäkringar'&&!c.old&&timeline(c,today)==='Aktuell'&&c.reliable&&recentSeries(c,today);
