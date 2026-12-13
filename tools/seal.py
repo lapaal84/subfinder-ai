@@ -21,7 +21,7 @@ for name in ['index.html', 'oauth.html']:
                   lambda m: m[1]+digest((root/m[2]).read_bytes()), html)
     path.write_text(html)
 
-files = ['index.html','email.js','mail-queue.js','mail-worker.js','manifest.webmanifest',
+files = ['index.html','email.js','memory.js','mail-queue.js','mail-worker.js','manifest.webmanifest',
          'icon-192.png','icon-512.png','touch.png']
 table = ',\n'.join(f"  '{f}':'{digest((root/f).read_bytes())}'" for f in files)
 sw = root / 'sw.js'

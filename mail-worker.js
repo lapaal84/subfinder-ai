@@ -522,7 +522,7 @@ async function search(data,signal){
   job=null;
 }
 self.onmessage=async({data})=>{
-  if(data.type==='version'){postMessage({type:'version',version:'0.7.4'});return}
+  if(data.type==='version'){postMessage({type:'version',version:'0.7.5'});return}
   if(data.type==='permit'){
     waiting.get(data.id)?.();
     return;

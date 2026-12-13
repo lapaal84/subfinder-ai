@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright,expect
 root=Path(__file__).resolve().parents[1]
 tmp=tempfile.TemporaryDirectory()
 os.chdir(tmp.name)
-for f in ['index.html','email.js','mail-queue.js','oauth.html','oauth.js','mail-worker.js','manifest.webmanifest','icon-192.png','icon-512.png','touch.png']:
+for f in ['index.html','email.js','memory.js','mail-queue.js','oauth.html','oauth.js','mail-worker.js','manifest.webmanifest','icon-192.png','icon-512.png','touch.png']:
  shutil.copy(root/f,f)
 html=Path('index.html')
 import re

@@ -71,3 +71,4 @@ Bas 587813f, PR #9 sammanfogad. [iPad-provet](TESTRESULTAT.md) gav uppskattnings
 
 Bas 9010f77. [Kvotkontroll](TESTRESULTAT.md) visar 15 000 respektive 6 000 per användare, faktisk tillämpning okänd. Ingen ändring av kön.
 - 0. Läst projektminnet och granskat kvoter, användardataregler och synkronisering. Node och projektkontroll godkända.
+- 1. Krypterade delar, atomära versionskontroller och nytt offlinepaket. Node och projektkontroll godkända.
