@@ -94,4 +94,8 @@ Inga riktiga bankfiler, kunduppgifter eller brevlådor. Node kördes efter varje
 
 Kontroll av publika hjälpdomäner utan användardata gav fungerande hänvisning från Verotel till www.vtsup.com. Epoch svarade med HTTP 403. Endast startsidan har lagts till. Den inloggade hjälpen är inte verifierad.
 
-Ingen fysisk iPad, iPhone, riktig Gmail-inloggning eller privat betalningsserie har testats med 0.7.2. Det rapporterade felet från 0.7.1 behöver kontrolleras på enhet.
+Vid utvecklingskörningen gjordes endast simuleringar. Se senare enhetsprov nedan.
+
+## 0.7.2 · 2026-12-13 · verklig iPad, anonymiserad användarrapport
+
+Förväntan var en samordnad bankserie med korrekt pris utan synlig dubbelräkning. Handelsbanken importerade 882 utgifter. 14 serier identifierades, varav en samordnades och 13 återstod som separata bankserier. Gemensamt kort, månadskostnad, årskostnad, tidigare pris, förändring, beräknad nästa betalning och återkoppling från Analysera fungerade. Ingen synlig dubbelräkning i kontrollfallet. Godkänt för detta fall. 719 träffar efter aktuellt filter är inte ett abonnemangsantal. Nästa förbättring är identifiering och granskning av osamordnade serier.

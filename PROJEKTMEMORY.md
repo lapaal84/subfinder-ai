@@ -37,4 +37,8 @@ Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-wo
 - 4. Kontroll av prisstöd, ålder och identitet samt slutlig regression i Chromium och WebKit. Node-sviter och projektkontroll godkända.
 - 5. [Granskningsrapport](GRANSKNING-0.7.2.md) och överlämning. Se [beslut](BESLUT.md) och [öppna frågor](KANDA-PROBLEM.md). För serier börja i classify och publishBank i index.html, därpå seriesEvidence, reconcile och overview i email.js. Testa med [seriefallen](tests/test_series.cjs). Läsbehörighet, klient-ID och kö bevarade.
 
-[PR #8](https://github.com/lapaal84/subfinder-ai/pull/8) är öppen för granskning. Publicerad version vid överlämning är 0.7.1.
+[PR #8](https://github.com/lapaal84/subfinder-ai/pull/8) sammanfogades till main som c5f75cc.
+
+## 0.7.3 · Payment Hunter
+
+- 0. Läst projektminnet och kontrollerat basen c5f75cc. [Fysisk iPad 2026-12-13](TESTRESULTAT.md) bekräftar 0.7.2 i ett fall. 882 utgifter, 14 serier, ett samordnat kort, 13 separata och 719 träffar efter filter. Prioritera bankserier utan mejl.
