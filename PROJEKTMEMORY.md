@@ -24,6 +24,10 @@ Från lokal granskning av återkommande bankbetalningar till kombinerad sökning
 
 ## Underhåll efter 0.7.1
 
-Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-worker.js. För summering och bankmatchning se assess, currencyTotals och matchAll i email.js. För sammanblandning se groupSubscriptions, suggestMerchants och draftFields. Testa först med [syntetiska precisionsfall](tests/test_precision.cjs). Vid uppdateringar kontrollera även [projektets integritet](tests/test_project.py). Senaste fysiska observationer gäller 0.7 och 0.6.3. Prioritera enhetskontroll innan större utbyggnad.
+Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-worker.js. För summering och bankmatchning se assess, currencyTotals och matchAll i email.js. För sammanblandning se groupSubscriptions, suggestMerchants och draftFields. Testa först med [syntetiska precisionsfall](tests/test_precision.cjs). Vid uppdateringar kontrollera även [projektets integritet](tests/test_project.py).
 
-[PR #7](https://github.com/lapaal84/subfinder-ai/pull/7) är öppen för 0.7.1. Main ligger kvar på 0.7 vid överlämningen.
+[PR #7](https://github.com/lapaal84/subfinder-ai/pull/7) sammanfogades till main som 79a09df.
+
+## 0.7.2 · codex/subfinder-0.7.2
+
+- 0. [Fysisk iPad 2026-12-13](TESTRESULTAT.md) med 0.7.1, två Gmail-konton och 365 dagars snabbsökning. 1 010 lästa, inga rapporterade API-fel. Handelsbanken fungerade. Prioritera rätt koppling och kostnad framför fler kandidater. 0.7.1 skickade enskilda rader till mejlanalysen, utan bankens periodmodell.

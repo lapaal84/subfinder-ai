@@ -50,4 +50,23 @@ Playwright på Linux, Chromium 156 och WebKit 26.5 med pekskärmsemulering. Anv�
 | python tests/test_upgrade.py | Behåll gammal cache vid fel, aktivera korrekt paket och starta offline | Godkänt i Chromium från 0.6.1, 0.6.2, 0.6.3 och 0.7. Inga gamla filer i nya paketet |
 | Samma uppgraderingstest med saknad kö, ändrat skript, saknat kanalstöd och uteblivet popupsvar | Synligt fel och fungerande bankdemo | Godkänt vid 390 och 820 px i båda motorerna, 16 kombinationer |
 
-**Ej genomfört för 0.7.1** Fysisk iPad eller iPhone, riktiga OAuth-konton, kontroll av ursprungliga mejl, riktiga leverantörers inloggade sidor eller uppsägningar. Ingen slutsats om verklig träffprocent.
+**Ej genomfört vid den ursprungliga utvecklingskörningen av 0.7.1** Fysisk iPad eller iPhone, riktiga OAuth-konton, kontroll av ursprungliga mejl, riktiga leverantörers inloggade sidor eller uppsägningar. Ingen slutsats om verklig träffprocent.
+
+## 0.7.1 · 2026-12-13 · verklig iPad, rapporterat av användaren
+
+Två Gmail-konton, 365 dagars snabbsökning. Förväntan var fungerande sökning, import och användbar kostnad när en återkommande serie redan finns i banken. Sökning och import godkända. 1 010 lästa mejl, inga rapporterade API-fel. Handelsbankens import fungerade.
+
+| Räknare i 0.7.1 | Utfall |
+|---|---:|
+| Aktiva och sannolika | 0 |
+| Möjliga | 12 |
+| Avslutade | 9 |
+| Provperioder | 1 |
+| Okända betalningar | 14 |
+| Reklammejl | 190 |
+| Engångsköp | 1 |
+| Osäkra träffar | 874 |
+| Identifierade kunduppgifter | 9 |
+| Med uppsägningshjälp | 14 |
+
+Underkänd samordning i ett observerat fall. Bankanalysen hittade serien, medan mejlkortet visade möjlig tjänst med okänd kostnad. Räknarna har olika enheter och överlappar. Inga originaldata granskades. Åtgärd i 0.7.2 är lokal serieavstämning och förklarade räknare.
