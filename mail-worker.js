@@ -112,6 +112,14 @@ function gmailBody(part,depth=0,flags={}){
 const labels={INBOX:'Inkorg',SPAM:'Skräppost',TRASH:'Papperskorg',SENT:'Skickat',
   CATEGORY_PROMOTIONS:'Kampanjer'};
 const targeted='{subscription subscriptions subscribe membership recurring renewal renewed receipt invoice trial cancellation cancelled "price increase" abonnemang prenumeration medlemskap förnyelse förnyas kvitto faktura provperiod uppsägning prishöjning månadsavgift årsavgift segpay epoch verotel "payment processed" "order confirmation" "welcome to" "välkommen till" "next billing" "price change" "nytt pris" "cancellation confirmation"}';
+// Endast fasta termer får bli Gmail-frågor. Inga bankfält interpoleras.
+const summaries=new Map();
+function hunterQuery(names){
+  const allowed='ccbill verotel vtsup epoch segpay apple google paypal klarna stripe paddle adyen fastspring'.split(' ');
+  const terms=allowed.filter(n=>names.includes(n)||n==='vtsup'&&names.includes('verotel'));
+  const keywords='{subscription membership "payment receipt" "billing confirmation" welcome "account registration" "order confirmation" "recurring payment" "transaction ID" "cancellation confirmation" renewal cancelled prenumeration abonnemang medlemskap betalningsbekräftelse registrering kvitto uppsägning välkommen förnyelse receipt invoice}';
+  return terms.length&&!names.some(n=>!allowed.includes(n))?'{'+terms.join(' ')+'} '+keywords:keywords;
+}
 function checkCursor(job,url){
   if(job.urls.has(url))fail('pagination');
 }
@@ -121,6 +129,7 @@ async function gmail(a,job,signal,visit,progress){
     const query=[];
     if(job.from)query.push('after:'+Math.floor((job.from-1000)/1000));
     query.push('in:anywhere','-in:drafts');
+    if(job.mode==='deep')query.push(hunterQuery(job.providers));
     if(job.mode==='fast')query.push(targeted);
     const params=new URLSearchParams({includeSpamTrash:'true',maxResults:'500',q:query.join(' '),
       fields:'messages/id,nextPageToken,resultSizeEstimate'});
@@ -141,6 +150,11 @@ async function gmail(a,job,signal,visit,progress){
       signal.throwIfAborted();
       const id=job.page[job.offset];
       if(!job.seen.has(id)){
+        if(job.mode==='deep'&&summaries.has(id)){
+          const hit=summaries.get(id);
+          if(hit&&hit.time>=job.from)postMessage({type:'hit',hit});
+          job.count++;job.seen.add(id);job.offset++;continue;
+        }
         let m;
         try{
           m=await request(a,GMAIL+'/messages/'+encodeURIComponent(id)+'?format=full&fields=internalDate,labelIds,snippet,payload',signal);
@@ -154,7 +168,7 @@ async function gmail(a,job,signal,visit,progress){
             let body='';
             const flags={};
             try{body=gmailBody(m.payload,0,flags)}catch{job.skipped++}
-            visit({links:flags.links,date:+m.internalDate,subject:header('subject'),sender:header('from'),body:body||m.snippet||'',
+            visit({gmailId:id,links:flags.links,date:+m.internalDate,subject:header('subject'),sender:header('from'),body:body||m.snippet||'',
               folder:folders.join(' / '),risk:ids.some(id=>['SPAM','TRASH','SENT'].includes(id))||
               /(?:dmarc|spf|dkim)=(?:fail|softfail)/i.test(header('authentication-results'))});
           }
@@ -284,7 +298,7 @@ const brands=[
   ['Amazon Prime','amazon.com'],['GitHub Copilot','github.com'],['Notion','notion.so'],
   ['Duolingo','duolingo.com'],['1Password','1password.com'],['Strava','strava.com']
 ];
-const providers=/\b(paypal|klarna|stripe|paddle|ccbill|adyen|segpay|fastspring|epoch|verotel|apple|google)\b/i;
+const providers=/\b(paypal|klarna|stripe|paddle|ccbill|adyen|segpay|fastspring|epoch|verotel|vtsup|apple|google)\b/i;
 const domainOf=sender=>(sender.match(/@([a-z0-9.-]+)>?\s*$/i)?.[1]||'').toLowerCase();
 // Positiv lista över fältnamn och värdeformat. Inget fritt textutdrag till huvudfliken.
 const identifiers=[
@@ -415,11 +429,15 @@ function stats(){
 }
 async function search(data,signal){
   if(data.type==='search'){
-    job={mode:data.mode,from:data.from,count:0,skipped:0,seen:new Set(),urls:new Set()};
+    job={providers:data.providers||[],mode:data.mode,from:data.from,count:0,skipped:0,seen:new Set(),urls:new Set()};
   }else if(!job)fail('missing');
   const progress=()=>postMessage({type:'progress',...stats()});
   const visit=m=>{
     const hit=reviewMessage(m);
+    if(m.gmailId){
+      if(hit)hit.gmailId=m.gmailId;
+      summaries.set(m.gmailId,hit||null);
+    }
     job.count++;
     if(hit){hit.sequence=job.count;postMessage({type:'hit',hit})}
     if(job.count===1||job.count%5===0)progress();
@@ -478,7 +496,7 @@ function reviewMessage(m){
   if(sensitive.test(raw))return;
   const ctx=contextOf(raw,m.folder);
   const domain=domainOf(m.sender);
-  const hostCandidate=domain.match(/(?:^|\.)(paypal|klarna|stripe|paddle|ccbill|segpay|adyen|vtsup|fastspring|epoch|verotel|apple|google)\.(?:com|net|eu|se)$/)?.[1];
+  const hostCandidate=domain.match(/(?:^|\.)(paypal|klarna|stripe|paddle|ccbill|segpay|adyen|vtsup|fastspring|epoch|verotel|vtsup|apple|google)\.(?:com|net|eu|se)$/)?.[1];
   const host=hostCandidate&&['paypal.com','klarna.com','klarna.se','stripe.com','paddle.com','paddle.net',
     'ccbill.com','segpay.com','segpay.eu','adyen.com','fastspring.com','epoch.com','verotel.com','vtsup.com','apple.com','google.com']
     .some(root=>domain===root||domain.endsWith('.'+root))?hostCandidate:null;

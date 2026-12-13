@@ -45,3 +45,4 @@ Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-wo
 - 1. Bank Hunter med utdragstäckning, utgiftstyper och originalvaluta. Node-sviter och projektkontroll godkända.
 - 2. Förmedlaralias, separata avtalsnycklar och lokala referenser. Node-sviter och projektkontroll godkända.
 - 2b. Syntaxkontroll av inbäddad bankkod och korrigerat radslut. Node-sviter och projektkontroll godkända.
+- 3. Riktad Gmail-sökning med eget tidsval, delresultat och återbruk per konto. Node-sviter och projektkontroll godkända.

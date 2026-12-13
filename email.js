@@ -98,18 +98,31 @@ function startEmail(queue,release){
     a.row.remove();
     renderMail();
   }
-  function start(a,resume=false){
+  let depth='1826';
+  function investigate(targets){
+    const ready=[...accounts].filter(a=>a.provider==='gmail'&&a.ready);
+    const message=byId('hunter-note');
+    if(!ready.length){message.textContent='Anslut Gmail först.';return}
+    if(ready.some(a=>a.busy||!a.resume.hidden)){
+      message.textContent='Slutför eller återuppta pågående sökningar först.';return;
+    }
+    for(const a of ready)start(a,false,targets);
+    byId('mail-accounts').scrollIntoView({block:'center'});
+  }
+  function start(a,resume=false,targets=null){
     if(a.busy||!a.ready)return;
-    const days=Number(byId('mail-period').value);
+    const days=Number(targets?depth:byId('mail-period').value);
     const from=days?Date.now()-days*86400000:0;
-    const mode=byId('mail-mode').value;
+    const mode=targets?'deep':byId('mail-mode').value;
     if(!resume){
-      choices.clear();expanded.clear();resetFilters();
-      drafts.clear();
-      a.hits.clear();
+      a.targets=targets;
+      if(!targets){
+        choices.clear();expanded.clear();resetFilters();
+        drafts.clear();a.hits.clear();
+      }
       a.count=0;a.estimate=0;a.skipped=0;
-      a.period=byId('mail-period').selectedOptions[0].textContent;
-      a.mode=mode==='fast'?'Snabb':'Grundlig';
+      a.period=targets?(days?days+' dagar':'All historik'):byId('mail-period').selectedOptions[0].textContent;
+      a.mode=targets?'Djupsökning':mode==='fast'?'Snabb':'Grundlig';
     }
     a.selection=resume?a.selection:days+':'+mode;
     a.busy=true;a.partial=true;
@@ -118,7 +131,7 @@ function startEmail(queue,release){
     a.stop.hidden=false;
     a.show('Söker …');
     renderMail();
-    a.worker.postMessage(resume?{type:'resume'}:{type:'search',from,mode});
+    a.worker.postMessage(resume?{type:'resume'}:{type:'search',from,mode,providers:targets?.map(c=>descriptor(c.last.n).provider)});
   }
   function connect(provider,grant){
     let worker;
@@ -167,7 +180,7 @@ function startEmail(queue,release){
           if(previous.ready){
             remove(a);note.textContent='Kontot är redan anslutet.';return;
           }
-          for(const key of ['count','estimate','mode','period','partial','skipped','selection'])a[key]=previous[key];
+          for(const key of ['count','estimate','mode','period','partial','skipped','selection','targets'])a[key]=previous[key];
           a.hits=new Map(previous.hits);
           if(previous.checkpoint){
             worker.postMessage({type:'restore',job:previous.checkpoint});
@@ -176,12 +189,14 @@ function startEmail(queue,release){
           queue.transfer(previous,a);
           remove(previous);
         }
+        renderMail();
         run.textContent=a.period?'Ny sökning':'Sök';
         a.show(resume.hidden?'Anslutet':'Ofullständig – återuppta samma sökning');
         return;
       }
       if(type==='hit'){
-        const id=JSON.stringify([hit.sequence,hit.kind,hit.service,hit.time,hit.cents,hit.event,hit.domain,hit.folder,hit.risk,hit.fields,hit.detected,hit.next,hit.period]);
+        if(a.targets&&!a.targets.some(c=>related(c,hit)))return;
+        const id=hit.gmailId||JSON.stringify([hit.sequence,hit.kind,hit.service,hit.time,hit.cents,hit.event,hit.domain,hit.folder,hit.risk,hit.fields,hit.detected,hit.next,hit.period]);
         if(!a.hits.has(id)||a.hits.get(id).time<hit.time)a.hits.set(id,hit);
         refreshSoon();
         return;
@@ -480,11 +495,21 @@ function startEmail(queue,release){
       'Bankanalys klar. Sök i Gmail för att samordna underlagen.'):'';
     if(!rows.length&&!hidden.length&&!accounts.size&&!series.length)return;
     overview(rows,combined.unmatched);
+    if(series.length){
+      const label=el('label','Djupsökning i Gmail ');
+      const select=byId('mail-period').cloneNode(true);
+      select.id='hunter-period';select.value=depth;select.onchange=()=>depth=select.value;
+      const info=el('p','');info.id='hunter-note';info.setAttribute('role','status');
+      label.append(select);
+      results.append(label,el('small','Söker i alla anslutna Gmail-konton med fasta ord för kvitton och avtal samt kända förmedlarnamn. Belopp, datum och referenser jämförs lokalt. Träffar läggs till. Räknaren visar senaste körningen inklusive återanvända mejl.'),info);
+      const unknown=combined.unmatched.filter(c=>!expenseType(c.k)&&!c.countInOverview&&c.g.length>1).sort((a,b)=>b.last.t-a.last.t);
+      if(unknown.length)results.append(button('Undersök alla okända betalningar',()=>investigate(unknown)));
+    }
     if(combined.unmatched.length){
       const other=panel('separate-bank','Separata bankserier ('+combined.unmatched.length+')');
       for(const c of combined.unmatched){
         const included=c.countInOverview;
-        other.append(el('p',c.last.n+' · '+c.period+' · '+iso(c.last.t)+' · '+money(c.last.a)),
+        other.append(button('Identifiera abonnemang',()=>investigate([c])),el('p',c.last.n+' · '+c.period+' · '+iso(c.last.t)+' · '+money(c.last.a)),
           el('small',(included?'Medräknad':'Utanför gemensam summa')+' · inget bekräftat mejlkonto. Se bankanalysen.'));
       }
       results.append(other);
@@ -600,6 +625,7 @@ function startEmail(queue,release){
         (i<5?why:more).append(el('p',source(entry)),el('small',h.detected.join(' · ')+' · '+h.reason));
       });
       if(entries.length>5)why.append(more);
+      if(row.group.bank)card.append(button('Identifiera abonnemang',()=>investigate([row.group.bank])));
       card.append(why);
       return card;
     }
@@ -1050,4 +1076,17 @@ function descriptor(raw){
   const seller=parts.match(/(?:seller|merchant|säljare|produkt|product|service|tjänst)\s*[:=]\s*([\p{L}\d +.-]{2,45})/iu)?.[1]?.trim()||'';
   const hint=known?parts.slice(known.index+known[0].length).replace(/^(?:\.com(?:\/bill)?|\.net)?\s*[*: ]*/i,'').trim():'';
   return {provider,site,seller,hint,fields,contract:fields.contract||fields.avtal||fields.subscription||fields.prenumeration||'',parts};
+}
+
+function related(c,h){
+  const d=descriptor(c.last.n);
+  if(seriesEvidence(c,[{h:{...h,risk:false,blocked:false,unresolved:false,generic:false},account:''}]))return true;
+  const text=canon([h.provider,h.service,h.domain,...Object.values(h.fields)].join(' '));
+  const names=[d.seller,d.site,d.hint,d.provider].map(canon).filter(x=>x.length>=4);
+  if(names.some(x=>(' '+text+' ').includes(' '+x+' ')))return true;
+  return c.g.some(x=>{
+    const f=originalPrice(x.n);
+    return Math.abs(x.t-h.day)<=4&&h.fee&&
+      (h.fee.currency==='SEK'&&x.a===h.fee.cents||f&&f.currency===h.fee.currency&&f.cents===h.fee.cents);
+  });
 }
