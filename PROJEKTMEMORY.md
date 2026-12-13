@@ -52,3 +52,8 @@ Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-wo
 - 7. 129 Node-tester, Chromium, WebKit, uppgraderingar och säkerhetskontroller godkända. Node-sviter och projektkontroll godkända.
 - 8. [Granskningsrapport](GRANSKNING-0.7.3.md), [tester](TESTRESULTAT.md) och [överlämning](OVERLAMNING.md) uppdaterade. Fortsätt med fysisk verifiering.
 - [PR #9](https://github.com/lapaal84/subfinder-ai/pull/9) öppnad för granskning mot 0.7.2. Ingen sammanslagning.
+
+## 0.7.4 · Performance Update
+
+Bas 587813f, PR #9 sammanfogad. [iPad-provet](TESTRESULTAT.md) gav uppskattningsvis minst en timme för cirka 6 000 mejl.
+- 0. Dokumenterat iPad-avbrott och bevarade delresultat. Node och projektkontroll godkända.

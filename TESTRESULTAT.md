@@ -112,4 +112,8 @@ Förväntan var en samordnad bankserie med korrekt pris utan synlig dubbelräkni
 | [Playwright uppgradering](tests/test_upgrade.py) | Chromium från 0.6.1, 0.6.2, 0.6.3, 0.7, 0.7.1 och 0.7.2. Båda motorer vid 390 och 820 px för startfel | Godkänt. Gammal email.js avvisades med gammal cache intakt. Korrekt uppdatering gav bara 0.7.3 och start offline. Diagnostik vid modul-, popup- och kanalfel, bankanalys fungerade. |
 | [Projektkontroll](tests/test_project.py), tools/seal.py och jämförelse mot c5f75cc | Interna länkar, versioner, SRI, CSP, offlinehashar, OAuth och integritet | Godkänt. Omkörning av försegling gav identiskt paket. Publik portalkontroll delvis blockerad enligt rapporten. |
 
-Inga verkliga Gmail-konton, inloggade betalportaler eller fysiska enheter har provats med **0.7.3**. Nästa prov bör jämföra kostnad och källor före och efter djupsökning, även med ett gammalt utdrag och två konton. Rapportera endast aggregerat.
+Vid utvecklingsprovet användes inga verkliga Gmail-konton, inloggade betalportaler eller fysiska enheter med **0.7.3**. Nästa prov bör jämföra kostnad och källor före och efter djupsökning, även med ett gammalt utdrag och två konton. Rapportera endast aggregerat.
+
+## 0.7.3 · fysisk iPad 2026-12-13
+
+Anonymiserad användarrapport. Två Gmail-konton, fem års djupsökning. Åtkomsten löpte ut vid första observerade avbrottet med 4 555 lästa mejl. Delresultaten fanns kvar och båda kontona återanslöts. Ett konto slutförde med 6 029 lästa mejl. På det andra startades av misstag en ny grundlig sökning. Ett samordnat kort och 13 separata serier fanns kvar. Delvis godkänt. Fortsättning på båda kontona kunde inte verifieras. Minst en timme för cirka 6 000 mejl är användarens uppskattning utan instrumentering. Behövs tydligare återanslutning och omstartsskydd.
