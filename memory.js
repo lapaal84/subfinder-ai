@@ -2,7 +2,21 @@
 // Inga nätanrop. Rubriken och alla datadelar autentiseras separat.
 // Varje nytt objekt får en slumpmässig identitet som binds till dess innehåll.
 const SmartMemory=(()=>{
-  const schema=1,rules=1,cursor=1,format='SF-GCM-1';
+  // Fast produktionsgräns. Ingen inställning, fil eller URL kan slå på Gmail-minnet.
+  const allowMail=false;
+  const schema=1,rules=1,cursor=1,format=allowMail?'SF-LAB-1':'SF-BANK-1';
+  function bankOnly(state){
+    const keys=(o,allowed)=>Object.keys(o).every(k=>allowed.includes(k));
+    check(keys(state,['schema','rules','cursor','ids','saved','accounts','choices','bank','keep','delay']));
+    check(Array.isArray(state.accounts)&&!state.accounts.length&&Array.isArray(state.choices)&&!state.choices.length);
+    check(Array.isArray(state.bank)&&(!state.bank.length||state.keep===true));
+    for(const c of state.bank){
+      check(keys(c,['k','coverage','g','manual'])&&typeof c.k==='string'&&Number.isFinite(c.coverage));
+      check(Array.isArray(c.g)&&c.g.length>=2&&c.g.every(x=>keys(x,['t','a'])&&Number.isFinite(x.t)&&Number.isFinite(x.a)));
+      if(c.manual!==undefined)check(keys(c.manual,['name','kind'])&&typeof c.manual.name==='string'&&
+        !/[@:/]|[0-9]{5}/.test(c.manual.name)&&typeof c.manual.kind==='string');
+    }
+  }
   const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
   function check(condition){if(!condition)throw Error('invalid')}
   function b64(bytes){
@@ -42,7 +56,7 @@ const SmartMemory=(()=>{
   }
   function database(){
     return new Promise((resolve,reject)=>{
-      const req=indexedDB.open('SubFinder:'+location.pathname.replace(/index\.html$/,''),schema);
+      const req=indexedDB.open('SubFinder:'+location.pathname.replace(/index\.html$/,''),2);
       req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('parts'))req.result.createObjectStore('parts')};
       req.onerror=req.onblocked=()=>reject(Error('storage'));
       req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();resolve(db)};
@@ -68,6 +82,7 @@ const SmartMemory=(()=>{
   async function read(){
     return transaction('readonly',(store,head,set)=>{
       check(head);
+      if(head.format!==format)throw Error('version');
       const req=store.getAll();
       req.onsuccess=()=>set({head,parts:req.result.filter(x=>x.id!==head.id)});
     });
@@ -98,12 +113,13 @@ const SmartMemory=(()=>{
     const key=await derive(phrase,head.salt);
     const meta=await open(key,head);
     if(meta.schema!==schema||meta.cursor!==cursor||meta.rules!==rules)throw Error('version');
+    if(!allowMail)bankOnly(meta);
     check(Array.isArray(meta.ids)&&meta.ids.length===parts.length&&new Set(meta.ids).size===parts.length);
     const byId=new Map(parts.map(p=>[p.id,p]));
     const records=new Map();
     for(const id of meta.ids){
       const rows=await open(key,byId.get(id));
-      check(Array.isArray(rows)&&rows.length<=500);
+      check(Array.isArray(rows)&&rows.length<=500&&(allowMail||!rows.length));
       for(const [owner,message,hit] of rows){
         check(typeof owner==='string'&&typeof message==='string');
         if(!records.has(owner))records.set(owner,new Map());
@@ -139,6 +155,7 @@ const SmartMemory=(()=>{
     return {salt,key:await derive(phrase,salt),meta:{ids:[]},records:new Map(),bytes:0};
   }
   async function save(session,state,rows,replace=false,valid=()=>true){
+    if(!allowMail){check(!rows.length);bankOnly(state)}
     const {key,salt,rev}=session,parts=[];
     for(let i=0;i<rows.length;i+=500)parts.push(await seal(key,rows.slice(i,i+500)));
     const ids=(replace?[]:session.meta.ids).concat(parts.map(p=>p.id));
@@ -158,5 +175,5 @@ const SmartMemory=(()=>{
     await commit(undefined,head,bundle.parts.map(fields));
     return s;
   }
-  return {minimal,create,save,read,inspect,erase,unlock,restore,seal,open};
+  return Object.freeze({allowMail,minimal,create,save,read,inspect,erase,unlock,restore,seal,open});
 })();

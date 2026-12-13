@@ -14,6 +14,13 @@ for f in ['index.html','email.js','memory.js','mail-queue.js','oauth.html','oaut
 html=Path('index.html')
 import re
 html.write_text(re.sub(r'(client-id" content=")[^"]*',r'\g<1>synthetic',html.read_text()))
+if os.getenv("SMART_TEST"):
+ # Endast separat testkopia med syntetiskt klient-ID, mockad transport och egen SRI.
+ import base64,hashlib
+ module=Path("memory.js")
+ module.write_text(module.read_text().replace("const allowMail=false;", "const allowMail=true;"))
+ digest=base64.b64encode(hashlib.sha256(module.read_bytes()).digest()).decode()
+ html.write_text(re.sub(r'(memory.js\?v=[0-9.]+" integrity="sha256-)[^"]+',lambda m:m[1]+digest,html.read_text()))
 worker=Path('mail-worker.js')
 worker.write_text((root/'tests/mock-mail.js').read_text()+'\n'+worker.read_text())
 class Handler(SimpleHTTPRequestHandler):

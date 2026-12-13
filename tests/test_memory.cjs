@@ -17,7 +17,7 @@ test('Unika IV, avkodning, fel nyckel, bytt identitet och ändrad chiffertext',a
 test('Fel lösenfras, schema, regelversion och saknad del av säkerhetskopia',async()=>{
   const text=phrase(),{key,salt}=await m.create(text);
   const a=await m.seal(key,[]);
-  const bundle=async rules=>({head:{...await m.seal(key,{schema:1,rules,cursor:1,ids:[a.id],choices:[],accounts:[],bank:[]}),salt,format:'SF-GCM-1'},parts:[a]});
+  const bundle=async rules=>({head:{...await m.seal(key,{schema:1,rules,cursor:1,ids:[a.id],choices:[],accounts:[],bank:[]}),salt,format:'SF-BANK-1'},parts:[a]});
   const data=await bundle(1);await m.unlock(data,text);
   await assert.rejects(m.unlock(data,phrase()));await assert.rejects(m.unlock(await bundle(2),text),/version/);
   await assert.rejects(m.unlock({...data,parts:[]},text));
@@ -31,6 +31,6 @@ test('Avvisa okänd databas och sökposition före import',async()=>{
   const text=phrase(),{key,salt}=await m.create(text);
   for(const [schema,cursor] of [[2,1],[1,2]]){
     const header=await m.seal(key,{schema,cursor,rules:1});
-    await assert.rejects(m.unlock({head:{...header,salt,format:'SF-GCM-1'},parts:[]},text),/version/);
+    await assert.rejects(m.unlock({head:{...header,salt,format:'SF-BANK-1'},parts:[]},text),/version/);
   }
 });

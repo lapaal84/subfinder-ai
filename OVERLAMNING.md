@@ -6,7 +6,7 @@ Main 0.7.4 (9010f77), PR #10 sammanfogad. Gren codex/smart-memory-0.7.5. Se [kvo
 
 Läs [AGENTS.md](AGENTS.md) och följ rutinen där. [Projektminnet](PROJEKTMEMORY.md) länkar kod, historik och testlogg. För kostnader, börja i [problem](KANDA-PROBLEM.md) och [beslut](BESLUT.md).
 
-Etapp 6 klar. Nästa steg är PR-granskning av lagringsvillkor och enhetsprov.
+Etapp 7 klar. Gmail är sessionsbaserat. Verifiera spärren i webbläsare och dokumentera Google-villkor inför fortsatt granskning.
 
 Stängd flik med 6 000 analyser och 50 nya godkänd i båda motorerna med simulerad Gmail. Se [Smart Memory](SMART-MEMORY.md), [granskning](GRANSKNING-0.7.5.md) och [prestanda](PRESTANDA-0.7.5.md). Verifiera Google-villkor före publicering. Fysiska prov återstår. Ändra inte main utan godkännande.
 

@@ -2,11 +2,11 @@
 const version='0.7.5';
 const scope=self.registration.scope;
 const prefix='subfinder:'+scope+':';
-const cacheName=prefix+version;
+const cacheName=prefix+version+'-bank1';
 const hashes={
-  'index.html':'svWqXsT/hTewehGM6l+l2GZ+WKUn5yADUMq1OxxKkKw=',
-  'email.js':'ZcJfTgLBYQql/BEv9nzxGr8Xj1xTcUy6JUvj6bYnG2Q=',
-  'memory.js':'VDCqds1QwMAAVeFvE4G+cMq8qDEKa9ic5Mxb6JNggIA=',
+  'index.html':'LgkMnW5eBJqPRZMbXiFzxxmyuqcDh1RW9DZHL96ntGM=',
+  'email.js':'oeWTG0FDHYu2PosUMDlKvZ5UyanuGh3BOyUYzLmATX4=',
+  'memory.js':'cq4IH+6K30TI+h0/tESEO12vR3kNc5M/0NL0Oxz5WfA=',
   'mail-queue.js':'y/E1nefnE2Sh4JvwqVsUXCubvo9KTSS4/5GBSh/dkt0=',
   'mail-worker.js':'giAEZUSB1J5igumuO5GM7XC5gNHM/rc/C2VTBsMs4EQ=',
   'manifest.webmanifest':'129LeaDlBU9gLKvkxiptpJt0gZX3Ej3b1uMK9yceT90=',

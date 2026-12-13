@@ -127,24 +127,25 @@ dialog button{width:100%;margin-top:8px}
 #smart{overflow-wrap:anywhere}#smart [hidden]{display:none}#smart .actions>*{white-space:normal;max-width:100%}#mem-error{color:#982221}</style>
 <main>
 <header><img src="./icon-192.png" alt="" width="62" height="62"><div><h1>SubFinder AI</h1><small>0.7.5 · Payment Hunter · Lokal analys på din enhet</small></div></header>
+<nav><a href="#integritet">Integritetspolicy</a> · <a href="#villkor">Användarvillkor</a></nav>
 <section><h2>1. Importera kontoutdrag</h2><p>Välj ett kontoutdrag i SEK (XLSX, CSV eller ZIP med ett utdrag, högst 8 MB), helst 12–24 månader. Informationen bearbetas i webbläsaren och skickas inte till någon server.</p><input type="file" id="file" accept=".csv,.txt,.xlsx,.zip,text/csv,text/plain,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><label class="pick" for="file">＋ Välj kontoutdrag från Filer</label><div class="actions"><button id="demo" class="secondary">Testa med exempeldata</button><button id="clear" class="secondary">Rensa allt</button></div><p id="status" role="status"></p><div id="mapping" hidden><label>Datum <select id="date"></select></label><label>Transaktionstext <select id="name"></select></label><label>Belopp <select id="amount"></select></label><label>Utgifter <select id="sign"><option value="negative">Negativa belopp</option><option value="positive">Positiva belopp</option></select></label><button id="scan">Analysera</button><p role="status" id="scan-feedback"></p><a id="to-common" href="#mail-results" hidden>Visa gemensam översikt ↓</a></div></section>
 <section id="smart">
-<h2>Smart Memory · frivilligt</h2>
+<h2>Smart Memory · frivilligt bankminne</h2>
 <p id="mem-state" role="status">Kontrollerar lokal lagring …</p>
 <details id="mem-controls"><summary>Hantera krypterat analysminne</summary>
-<p>För att slippa läsa samma mejl igen sparar du lokalt Gmail-konton, meddelande-ID, sökläge, analyser med kunduppgifter och dina val tills du raderar dem. Inga råmejl eller åtkomsttoken sparas. Google-data används bara för din analys enligt Limited Use. Du kan fortsätta utan lagring.</p>
+<p>Endast bankserier du väljer att spara och dina egna namn och klassificeringar för dessa kan ingå i minnet och kopian. Gmail-resultat, kontokopplingar och val på e-postkort stannar i sessionen. Äldre minnen och kopior blockeras. Radera äldre minnen nedan och kopior i Filer separat.</p>
 <p>Välj en separat lång lösenfras. Utan den kan varken vi eller du återställa minnet. Safari kan rensa webbplatsdata, särskilt i privat läge. Spara en krypterad kopia i Filer. Rensa på sidan tömmer arbetsvyn. Radera minnet här för permanent borttagning på enheten.</p>
 <div id="mem-entry">
 <label>Lösenfras, minst 12 tecken <input type="password" autocomplete="off" id="mem-pass" maxlength="512"></label>
 <div class="actions"><button id="mem-create" disabled>Aktivera analysminne</button><button id="mem-open" hidden>Lås upp</button>
 <label class="pick" id="mem-import" hidden>Importera krypterad kopia<input type="file" id="mem-file" accept=".sfm"></label></div></div>
 <div id="mem-active" hidden>
-<label><input type="checkbox" id="mem-bank"> Spara även härledda bankserier och deras klassificeringar för lokal matchning</label>
+<label><input type="checkbox" id="mem-bank"> Spara härledda bankserier och egna val tills jag raderar dem</label>
 <p><label>Lås efter inaktivitet <select id="mem-delay"><option value="5">5 minuter</option><option value="15" selected>15 minuter</option><option value="60">60 minuter</option></select></label></p>
-<p id="mem-info"></p><label>Gmail-konto <select id="mem-owner"></select></label>
+<div id="mem-gmail" hidden><p id="mem-info"></p><label>Gmail-konto <select id="mem-owner"></select></label>
 <div class="actions"><button id="mem-continue">Fortsätt tidigare sökning</button><button id="mem-sync">Sök endast efter nya och ändrade mejl</button>
 <button id="mem-forget" class="secondary">Rensa ett kontos analysminne</button></div>
-<small>Vi stämmer av meddelande-ID i valt urval. Om Gmail-historiken gått ut behövs en ny genomgång. Låsning stänger konton och tömmer arbetsvyn.</small>
+<small>Vi stämmer av meddelande-ID i valt urval. Om Gmail-historiken gått ut behövs en ny genomgång. </small></div><small>Låsning stänger konton och tömmer arbetsvyn.</small>
 <div class="actions"><button id="mem-lock">Lås analysminne</button><button id="mem-export" class="secondary">Spara krypterad kopia</button></div></div>
 <button id="mem-delete" class="secondary" hidden>Radera hela analysminnet</button>
 <p id="mem-storage"></p><p id="mem-error" role="alert"></p>
@@ -154,8 +155,9 @@ dialog button{width:100%;margin-top:8px}
 <p>Hitta abonnemang och få hjälp att säga upp dem. Inget skickas eller avslutas automatiskt. Valfritt och endast med läsbehörighet. Kräver internet och registrerade OAuth-klienter.</p>
 <details><summary>Vad läses och sparas?</summary>
 <p>Vi hämtar meddelanden från hela den tillgängliga brevlådan, även arkiv, skräppost, papperskorg, skickat, kampanjer och egna mappar. Analysen sker på enheten. Inga bilagor öppnas. Stora sökningar kan ta lång tid.</p>
-<p>Kunduppgifter, utkast, konton, träffar och åtkomst finns som standard bara i arbetsminnet. Utkast rensas vid ny sökning eller bortkoppling. Urklipp hanteras av din enhet. Koppla från tar bort kontot ur vyn. Radera sparade analyser separat i Smart Memory. Återkalla behörigheter hos leverantören för att ta bort själva samtycket.</p></details>
-<div class="actions"><button id="mail-gmail">+ Gmail</button><button id="mail-ms">+ Microsoft</button></div>
+<p>Gmail-resultat, kunduppgifter och utkast finns bara i arbetsminnet. Urklipp hanteras av enheten. Koppla från för att rensa ett konto. Återkalla behörigheter separat hos Google.</p></details>
+<p id="gmail-consent">Välj + Gmail för att godkänna att SubFinder läser din kontoadress, etiketter och mejl inom valt urval för att hitta abonnemang, kostnader och avtalsuppgifter och jämföra dem med bankserier lokalt. Google tar emot sökfrågor. Inga Gmail-uppgifter delas vidare, sparas på disk eller exporteras av appen. Du godkänner åtkomst hos Google innan något hämtas.</p>
+<div class="actions"><button aria-describedby="gmail-consent" id="mail-gmail">+ Gmail</button><button id="mail-ms">+ Microsoft</button></div>
 <p role="status" id="mail-start">E-postmodulen har inte startat. Om texten står kvar, öppna appen i Safari med JavaScript och internet aktiverade.</p>
 <p role="status" id="mail-note"></p>
 <details id="diagnostics">
@@ -183,7 +185,7 @@ dialog button{width:100%;margin-top:8px}
 <option value="30">30 dagar</option><option value="90" selected>90 dagar</option>
 <option value="365">365 dagar</option><option value="730">2 år</option><option value="1826">5 år</option><option value="0">All tillgänglig historik</option>
 </select></label>
-<small>Återuppta fortsätter med ursprungligt läge och period. Vid ny körning syns tidigare träffar tills den är komplett. Håll appen öppen i förgrunden. Safari kan pausa en bakgrundsflik. Utan Smart Memory raderar omladdning eller stängning sökposition och lokala resultat.</small>
+<small>Återuppta fortsätter med ursprungligt läge och period. Vid ny körning syns tidigare träffar tills den är komplett. Håll appen öppen i förgrunden. Safari kan pausa en bakgrundsflik. Omladdning eller stängning raderar Gmail-sökposition och e-postresultat.</small>
 <div id="mail-accounts"></div>
 <button class="secondary" id="mail-all">Sök eller fortsätt i alla konton</button>
 <button class="secondary" id="mail-clear">Rensa e-post</button>
@@ -212,7 +214,12 @@ dialog button{width:100%;margin-top:8px}
 <h2>Så fungerar analysen</h2>
 <p>Vi söker vecko-, månads-, kvartals- och årsbetalningar. En prisändring eller en saknad månad kan ingå i en serie. Vanliga butiksköp, sparande, egna överföringar och boende filtreras med hjälp av transaktionstexten.</p>
 <p>Bara troliga abonnemang som verkar aktuella vid utdragets slut markeras automatiskt. Kontrollera förmedlade betalningar och tandvårdsavtal själv. Belopp i SEK kan variera med växelkursen. Inga kurser hämtas. Ett enstaka köp med tydlig årstext kan visas som möjligt årsabonnemang.</p>
-<p class="muted">Ingen bankinloggning, PDF-import, automatisk uppsägning eller extern AI ingår i denna version. Smart Memory kräver ett aktivt val.</p></section></main><script>
+<p class="muted">Ingen bankinloggning, PDF-import, automatisk uppsägning eller extern AI ingår i denna version. Smart Memory kräver ett aktivt val.</p></section>
+<section id="integritet"><h2>Integritetspolicy</h2>
+<p>SubFinder AI 0.7.5 · 13 december 2026. Gmail-åtkomst är frivillig och endast för läsning. Appen använder Google-data för att visa och granska abonnemang, matcha dina bankserier och hjälpa dig att själv skriva uppsägningsutkast. Användningen följer principen om begränsad användning (Limited Use) i <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Googles användardatapolicy</a>. Ingen försäljning, extern AI, annonsspårning eller överföring till apputvecklaren.</p>
+<p>Webbplatsen levereras av GitHub Pages. Google hanterar inloggning och sökfrågor, som vid riktad sökning kan innehålla betalningsförmedlarens namn. Konto, meddelande-ID, avsändare, etiketter, datum och innehåll behandlas lokalt. Analysresultat och åtkomsttoken finns bara i sessionen. Välj Rensa e-post eller stäng fliken för att tömma den. Att koppla från avslutar den lokala sessionen. För att avsluta behörigheten väljer du också SubFinder på <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">Googles sida för anslutningar</a> och tar bort åtkomsten. Rensa även andra öppna flikar.</p>
+<p>Kontoutdrag bearbetas lokalt. Om du väljer bankminne sparas krypterade serier med normaliserat namn, datum, belopp och egna val på enheten tills du raderar dem eller webbläsaren rensar lagringen. Radera i Smart Memory och ta bort egna kopior separat. Lämna aldrig privata uppgifter i offentliga felrapporter.</p></section>
+<section id="villkor"><h2>Användarvillkor</h2><p>Använd endast uppgifter som du har rätt att behandla. Kontrollera resultat, avtalsvillkor och mottagare själv. Appen skickar inga mejl och avslutar inga avtal. Skydda lösenfras och säkerhetskopior. Förlorad lösenfras kan inte återställas.</p></section></main><script>
 'use strict';
 const $=id=>document.getElementById(id);
 function check(ok,msg='Filen är skadad eller har ett format som inte stöds.'){if(!ok)throw new Error(msg)}
@@ -735,6 +742,6 @@ if('serviceWorker' in navigator&&window.isSecureContext&&location.protocol!=='fi
 }
 </script>
 <script defer src="./mail-queue.js?v=0.7.5" integrity="sha256-y/E1nefnE2Sh4JvwqVsUXCubvo9KTSS4/5GBSh/dkt0="></script>
-<script defer src="./memory.js?v=0.7.5" integrity="sha256-VDCqds1QwMAAVeFvE4G+cMq8qDEKa9ic5Mxb6JNggIA="></script>
-<script defer src="./email.js?v=0.7.5" integrity="sha256-ZcJfTgLBYQql/BEv9nzxGr8Xj1xTcUy6JUvj6bYnG2Q="></script>
+<script defer src="./memory.js?v=0.7.5" integrity="sha256-cq4IH+6K30TI+h0/tESEO12vR3kNc5M/0NL0Oxz5WfA="></script>
+<script defer src="./email.js?v=0.7.5" integrity="sha256-oeWTG0FDHYu2PosUMDlKvZ5UyanuGh3BOyUYzLmATX4="></script>
 </html>
