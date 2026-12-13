@@ -25,3 +25,5 @@ Från lokal granskning av återkommande bankbetalningar till kombinerad sökning
 ## Underhåll efter 0.7.1
 
 Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-worker.js. För summering och bankmatchning se assess, currencyTotals och matchAll i email.js. För sammanblandning se groupSubscriptions, suggestMerchants och draftFields. Testa först med [syntetiska precisionsfall](tests/test_precision.cjs). Vid uppdateringar kontrollera även [projektets integritet](tests/test_project.py). Senaste fysiska observationer gäller 0.7 och 0.6.3. Prioritera enhetskontroll innan större utbyggnad.
+
+[PR #7](https://github.com/lapaal84/subfinder-ai/pull/7) är öppen för 0.7.1. Main ligger kvar på 0.7 vid överlämningen.
