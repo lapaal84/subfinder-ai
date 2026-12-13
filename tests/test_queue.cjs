@@ -253,3 +253,18 @@ test('Full analys återanvänds mellan lägen, etikettändring och borttagning o
   assert.equal(calls,4);assert.equal(sim.events.at(-1).count,2);
   assert.ok(sim.events.some(d=>d.type==='deleted'&&d.ids[0]==='b'));
 });
+test('401 lämnar tokenfri kontrollpunkt även när svaren byter ordning',async()=>{
+  const sim=simulate('gmail',async u=>{
+    if(u.pathname.endsWith('/labels'))return ok({labels:[]});
+    if(u.pathname.endsWith('/messages'))return ok({messages:['a','b'].map(id=>({id}))});
+    if(u.pathname.endsWith('/a')){await new Promise(setImmediate);return error(401,'expired')}
+    return ok({internalDate:Date.now(),payload:{headers:[]}});
+  });
+  await sim.send({type:'search',mode:'fast',parallel:2,from:0});
+  const result=sim.events.at(-1);
+  assert.equal(result.type,'expired');
+  assert.equal(result.checkpoint.mode,'fast');
+  assert.ok(result.checkpoint.seen.has('b')&&!result.checkpoint.seen.has('a'));
+  assert.ok(result.cache.summaries.has('b'));
+  assert.ok(!JSON.stringify(result).includes('token'));
+});

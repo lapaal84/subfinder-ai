@@ -461,6 +461,10 @@ function analyse(m){
 }
 
 let account,controller,expiry;
+function sessionState(){
+  // Avsiktligt bara analysdata och historikmarkör, aldrig kontots åtkomst.
+  return {summaries,history:account?.history};
+}
 function forget(){
   clearTimeout(expiry);
   controller?.abort();
@@ -487,7 +491,7 @@ async function connect(data,signal){
   const name=await adapters[provider].identity(a,signal);
   if(!name)fail('identity');
   account=a;
-  expiry=setTimeout(()=>{forget();if(!controller)postMessage({type:'expired',...stats(),checkpoint:job})},Math.max(0,a.expires-Date.now()));
+  expiry=setTimeout(()=>{if(controller){controller.abort();account.token='';account.expires=0;return}const cache=sessionState();forget();postMessage({type:'expired',...stats(),checkpoint:job,cache})},Math.max(0,a.expires-Date.now()));
   postMessage({type:'ready',name});
 }
 let job;
@@ -526,15 +530,22 @@ self.onmessage=async({data})=>{
   const {signal}=controller;
   try{
     if(data.type==='connect')await connect(data,signal);
-    else if(data.type==='restore'&&account){job=data.job}
+    else if(data.type==='restore'&&account){
+      job=data.job;
+      if(data.cache){
+        for(const [id,hit] of data.cache.summaries)summaries.set(id,hit);
+        account.history=data.cache.history||account.history;
+      }
+    }
     else if(['search','resume'].includes(data.type)&&account)await search(data,signal);
     else fail('expired');
   }catch(error){
-    const expired=error.message==='expired'||(!account&&!!job);
+    const expired=error.message==='expired'||account?.expires===0||(!account&&!!job);
+    const cache=expired?sessionState():undefined;
     if(expired)forget();
     postMessage({type:expired?'expired':signal.aborted?'cancelled':
       ['quota','permission','daily'].includes(error.message)?error.message:'error',
-      ...stats(),checkpoint:expired?job:undefined});
+      ...stats(),cache,checkpoint:expired?job:undefined});
   }finally{controller=null}
 };
 

@@ -17,7 +17,7 @@ function startEmail(queue,release){
     b=>b.toString(16).padStart(2,'0')).join('');
 
   // Konto-ID:n är publika OAuth-klient-ID:n från installationens egna registreringar.
-  function authorize(provider){
+  function authorize(provider,expected=null){
     const clientId=byId(provider+'-id').content.trim();
     if(!clientId){
       note.textContent=names[provider]+' är inte konfigurerat. Ett registrerat klient-ID krävs. Se OAUTH.md.';
@@ -76,7 +76,7 @@ function startEmail(queue,release){
           close();
           const grant=provider==='ms'?{clientId,verifier,code:data.code}:
             {access_token:data.access_token,expires_in:data.expires_in};
-          connect(provider,grant);
+          connect(provider,grant,expected);
         }catch{problem('Kunde inte slutföra inloggningen. Öppna appen igen i Safari.')}
       };
       diag.textContent='Väntar på inloggningsfliken';
@@ -109,13 +109,15 @@ function startEmail(queue,release){
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden&&dirty&&!results.contains(document.activeElement))renderMail();
   });
-  function remove(a){
+  function remove(a,preserve=false){
     clearTimeout(a.probe);a.worker.terminate();
     queue.remove(a);
     a.hits.clear();
     accounts.delete(a);
-    for(const m of edits.values())if(m.account===a.name)m.account='';
-    drafts.clear();choices.clear();expanded.clear();resetFilters();
+    if(!preserve){
+      for(const m of edits.values())if(m.account===a.name)m.account='';
+      drafts.clear();choices.clear();expanded.clear();resetFilters();
+    }
     a.row.remove();
     renderMail();
   }
@@ -156,7 +158,7 @@ function startEmail(queue,release){
     renderMail();
     a.worker.postMessage(resume?{type:'resume'}:{type:'search',from,mode,parallel:a.provider==='gmail'?2:1,providers:targets?.map(c=>descriptor(c.last.n).provider)});
   }
-  function connect(provider,grant){
+  function connect(provider,grant,expected){
     let worker;
     try{worker=new Worker('./mail-worker.js?v='+release)}
     catch{note.textContent='Det gick inte att starta e-postanalysen i webbläsaren.';return}
@@ -169,6 +171,8 @@ function startEmail(queue,release){
     const run=button('Sök',()=>start(a));
     const resume=button('Återuppta',()=>start(a,true));
     const stop=button('Avbryt',()=>{worker.postMessage({type:'cancel'});a.show('Avbryter …')});
+    const reconnect=button('Återanslut och fortsätt',()=>authorize(provider,a));
+    reconnect.hidden=true;
     const disconnect=button('Koppla från',()=>remove(a));
     run.disabled=true;stop.hidden=resume.hidden=true;
     disconnect.className=stop.className='secondary';
@@ -185,7 +189,7 @@ function startEmail(queue,release){
       }else meter.removeAttribute('value');
     };
     accounts.add(a);
-    row.append(name,progress,meter,run,resume,stop,disconnect);
+    row.append(name,progress,meter,run,resume,stop,reconnect,disconnect);
     byId('mail-accounts').append(row);
     note.textContent='';
     function update({data}){
@@ -193,24 +197,30 @@ function startEmail(queue,release){
       const {type,count,skipped,hit}=data;
       if(type==='ready'){
         const previous=[...accounts].find(b=>b!==a&&b.provider===provider&&b.name===data.name);
+        if(expected&&expected!==previous){
+          remove(a,true);
+          note.textContent='Fel Gmail-konto eller avslutad session. Inga uppgifter flyttades. Välj det tidigare kontot.';
+          return;
+        }
         a.name=data.name;a.ready=true;
         name.textContent=names[provider]+' · '+a.name;
         run.disabled=false;
         if(previous){
           if(previous.busy){
-            remove(a);note.textContent='Kontot söker redan.';return;
+            remove(a,true);note.textContent='Kontot söker redan.';return;
           }
           if(previous.ready){
-            remove(a);note.textContent='Kontot är redan anslutet.';return;
+            remove(a,true);note.textContent='Kontot är redan anslutet.';return;
           }
-          for(const key of ['count','estimate','mode','period','partial','skipped','selection','targets'])a[key]=previous[key];
+          for(const key of ['count','estimate','mode','period','partial','skipped','selection','targets','incoming','metrics','started','elapsed','reused','found','exact'])a[key]=previous[key];
           a.hits=new Map(previous.hits);
-          if(previous.checkpoint){
-            worker.postMessage({type:'restore',job:previous.checkpoint});
-            resume.hidden=false;
+          if(previous.checkpoint||previous.cache){
+            worker.postMessage({type:'restore',job:previous.checkpoint,cache:previous.cache});
+            resume.hidden=!previous.checkpoint;
           }
           queue.transfer(previous,a);
-          remove(previous);
+          remove(previous,true);
+          if(expected&&!resume.hidden){start(a,true);return}
         }
         renderMail();
         run.textContent=a.period?'Ny sökning':'Sök';
@@ -237,7 +247,8 @@ function startEmail(queue,release){
       if(type==='expired'||!a.ready){
         worker.terminate();a.ready=false;
         queue.release(a);
-        a.checkpoint=data.checkpoint;
+        a.checkpoint=data.checkpoint;a.cache=data.cache;
+        reconnect.hidden=provider!=='gmail'||!a.name;
       }
       a.busy=false;run.disabled=!a.ready;stop.hidden=true;
       if(type!=='expired'||a.checkpoint)a.partial=type!=='done'||!!skipped;
@@ -245,11 +256,11 @@ function startEmail(queue,release){
       run.textContent='Ny sökning';
       const messages={
         done:skipped?'Ofullständig':'Klar',
-        cancelled:'Avbruten · ofullständig',
+        cancelled:'Avbruten · ofullständig · pausad',
         daily:'Daglig kvot nådd. Vänta till nästa kvotperiod innan du fortsätter.',
         quota:'API-gräns nådd · ofullständig · återuppta tidigast '+a.until,
         permission:'Ofullständig · kontrollera läsbehörigheten',
-        expired:'Åtkomsten har gått ut. Anslut samma konto igen.'+(a.partial?' Ofullständig.':''),
+        expired:'Åtkomsten har gått ut. Återanslutning krävs med samma konto.'+(a.partial?' Ofullständig.':''),
         error:'Ofullständig · kontrollera anslutningen'
       };
       a.show(messages[type]||messages.error);
