@@ -36,3 +36,5 @@ Vid klassificeringsfel börja med reviewMessage, contextOf och pricing i mail-wo
 - 3. Gemensam översikt och analysbesked, båda importordningarna godkända i Chromium och WebKit. Node-sviter och projektkontroll godkända.
 - 4. Kontroll av prisstöd, ålder och identitet samt slutlig regression i Chromium och WebKit. Node-sviter och projektkontroll godkända.
 - 5. [Granskningsrapport](GRANSKNING-0.7.2.md) och överlämning. Se [beslut](BESLUT.md) och [öppna frågor](KANDA-PROBLEM.md). För serier börja i classify och publishBank i index.html, därpå seriesEvidence, reconcile och overview i email.js. Testa med [seriefallen](tests/test_series.cjs). Läsbehörighet, klient-ID och kö bevarade.
+
+[PR #8](https://github.com/lapaal84/subfinder-ai/pull/8) är öppen för granskning. Publicerad version vid överlämning är 0.7.1.
