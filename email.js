@@ -1032,3 +1032,22 @@ function bankKind(c,today){
   if(c.category<2||c.include)return 'Möjligt';
   return 'Okänd';
 }
+
+function safeDescription(value){
+  return String(value).replace(/(?:\d[ -]?){13,19}/g,'…')
+    .replace(/(?:password|lösenord|engångskod|otp|cvc|cvv|pin\b|security code|reset token|säkerhetskod).*/i,'…');
+}
+function descriptor(raw){
+  const n=safeDescription(raw);
+  const known=n.match(/\b(cc\s?bill|verotel|vtsup|epoch|segpay|apple|itunes|google|paypal|klarna|stripe|paddle|adyen|fast\s?spring|fstspring|fsprg)\b/i);
+  const provider=known?known[0].toLowerCase().replace(/\s/g,'').replace('vtsup','verotel').replace('itunes','apple').replace(/^(fsprg|fstspring)$/,'fastspring'):
+    /(?:processor|betalningsförmedlare|processed by)\s*[:= ]/i.test(n)?'okänd förmedlare':'';
+  const fields={};
+  const parts=n.replace(/\b(order|transaction|transaktion|ref|subscription|avtal|prenumeration|contract)(?:nummer|nr| id)?\s*[:=#-]\s*([a-z0-9-]{4,40})\b/gi,(_,label,id)=>{
+    fields[label.toLowerCase()]=id;return ' ';
+  });
+  const site=parts.match(/\b[a-z0-9-]+\.(?:se|com|net|org|io|co|invalid)\b/i)?.[0]||'';
+  const seller=parts.match(/(?:seller|merchant|säljare|produkt|product|service|tjänst)\s*[:=]\s*([\p{L}\d +.-]{2,45})/iu)?.[1]?.trim()||'';
+  const hint=known?parts.slice(known.index+known[0].length).replace(/^(?:\.com(?:\/bill)?|\.net)?\s*[*: ]*/i,'').trim():'';
+  return {provider,site,seller,hint,fields,contract:fields.contract||fields.avtal||fields.subscription||fields.prenumeration||'',parts};
+}

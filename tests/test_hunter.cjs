@@ -21,3 +21,11 @@ test('25 Försenad',()=>assert.equal(ui.timeline(series('Studio',130),130),'För
 test('26 Gammalt utdrag',()=>assert.equal(ui.bankKind(series(),500),'Möjligt'));
 for(const [k,type] of [['elhandel','Elavtal'],['hemförsäkring','Försäkring'],['hyra','Boende'],['lån','Lån och krediter'],['delbetalning','Avbetalning']])
   test('27–30 '+k,()=>assert.equal(ui.bankKind(series(k),90),type));
+const parse=ui.descriptor;
+test('2 CCBill säljare',()=>assert.equal(parse('CCBill*seller: Studio').seller,'Studio'));
+test('3 CCBill anonym',()=>assert.equal(parse('CCBill.com').seller,''));
+test('4 Olika avtal',()=>assert.notEqual(parse('Stripe avtal:TESTA').contract,parse('Stripe avtal:TESTB').contract));
+for(const [n,p] of [['VTSUP.com','verotel'],['Verotel','verotel'],['Epoch.com','epoch'],['Segpay','segpay'],['processor: Other','okänd förmedlare']])
+  test('5–8 '+n,()=>assert.equal(parse(n).provider,p));
+test('9 Kort kod är ledtråd',()=>{const d=parse('CCBill*STU');assert.equal(d.hint,'STU');assert.ok(!d.seller)});
+test('41 Känslig text',()=>assert.equal(ui.safeDescription('1'.repeat(16)+'Password: test'),'……'));
