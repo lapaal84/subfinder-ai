@@ -96,6 +96,12 @@ self.onmessage=async e=>{if(!e.data.probe)return old(e);let state;
   assert '129,00' not in text('#monthly')
   d.find_element(By.ID,'mem-pass').send_keys('fel lösenfras 999');click('#mem-open');wait('#mem-error','Kunde inte öppna')
   d.find_element(By.ID,'mem-pass').send_keys('syntetisk fras 123');click('#mem-open');wait('#mem-state','1 serier')
+  # Fynd A i WebKit: slutkontroll, stoppad kopiering och maskerad förhandsvisning
+  bad=["Referens 4111\u00a01111\u00a01111\u00a01111","4111\n1111\n1111\n1111","\u0664\u0661\u0661\u0661 \u0661\u0661\u0661\u0661 \u0661\u0661\u0661\u0661 \u0661\u0661\u0661\u0661","Verifieringskod: 123456","Lösenord:\u00a0EXEMPEL"]
+  for value in bad:
+   r=d.execute_script("const r=checkText(arguments[0]);return [r.found,checkText(r.text).found,r.text]",value)
+   assert r[0] and not r[1] and '1111' not in r[2] and '123456' not in r[2] and 'EXEMPEL' not in r[2],r
+  assert not d.execute_script("return checkText('Kundnummer: C-129\\nJag har glömt mitt lösenord.').found")
   # 4. Gmail: tvåsteg, förlängning och återkallelse
   d.execute_script("document.getElementById('mail-mode').value='smart';document.getElementById('mail-period').value='0'")
   sign('#mail-gmail',None,'bulk');wait('.mail-account','bulk@example.invalid')
@@ -105,9 +111,20 @@ self.onmessage=async e=>{if(!e.data.probe)return old(e);let state;
   sign('.mail-account:last-child button','Förläng åtkomsten utan avbrott','fresh');wait('#mail-note','förlängd')
   click('.mail-account:first-child button','Återkalla Google-åtkomst');d.switch_to.alert.accept()
   wait('#mail-note','Google har bekräftat');assert 'bulk@' not in text('#mail-results')
+  # Fynd A: utkastrutan i WebKit
+  d.execute_script("window.copied=null;Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.copied=t}},configurable:true})")
+  sign('#mail-gmail',None,'one');wait('.mail-account:last-child','one@example.invalid')
+  click('.mail-account:last-child button','Sök');wait('.mail-account:last-child','Komplett',40)
+  d.execute_script("const c=[...document.querySelectorAll('.mail-card')].find(e=>e.textContent.includes('Utkast · one@'));c.id='prov';[...c.querySelectorAll('button')].find(b=>b.textContent==='Utkast · one@example.invalid').click()")
+  js="const a=document.querySelector('#prov textarea');a.value=arguments[0];a.dispatchEvent(new Event('input'));[...a.parentElement.querySelectorAll('textarea ~ button')].at(-1).click();"
+  d.execute_script(js,bad[0]);wait('#prov .draft-preview','har inte kopierats');assert d.execute_script('return window.copied')is None
+  assert d.execute_script("const e=new Event('copy',{cancelable:true});document.querySelector('#prov textarea').dispatchEvent(e);return e.defaultPrevented")
+  d.execute_script(js,'Kundnummer: C-129');time.sleep(.3);assert d.execute_script('return window.copied')=='Kundnummer: C-129'
+  # Fynd F i WebKit: avbruten sökning lämnar inget lås
+  assert d.execute_async_script("const f=arguments[0];navigator.locks.query().then(q=>f([q.held.length,q.pending.length]))")==[0,0]
   click('#sec-delete');d.switch_to.alert.accept();wait('#sec-memory','Avaktiverat')
   assert d.execute_script('return localStorage.length+sessionStorage.length')==0
-  print('WebKitGTK',d.capabilities['browserVersion'],'paket, nätspärr, modulfel, bank, minne, tvåsteg, förlängning och återkallelse OK')
-  for what in ['test_app','test_mail','test_upgrade','test_security_center','test_correction_browser']:print('INTE KÖRT · Playwrights WebKit ·',what)
+  print('WebKitGTK',d.capabilities['browserVersion'],'paket, nätspärr, modulfel, bank, minne, tvåsteg, förlängning, återkallelse och kopieringsspärr OK')
+  for what in ['test_app','test_mail','test_upgrade','test_security_center','test_correction_browser','test_round3_browser']:print('INTE KÖRT · Playwrights WebKit ·',what)
  finally:
   d.quit();server.shutdown();server2.shutdown()

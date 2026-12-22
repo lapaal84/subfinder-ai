@@ -52,9 +52,19 @@ var Shield=(()=>{
   const person=new RegExp('(^|[^\\d])((?:19|20)?\\d\\d'+SEP+'?(?:0[1-9]|1[0-2])'+SEP+'?(?:0[1-9]|[12]\\d|3[01]|6[1-9]|[78]\\d|9[01])([ ./_·+\\-]{0,3})\\d{4})(?!\\d)','g');
   const mobile=/(^|[^\d])(?:\+46|0046|0)[ ./_-]?(?:\(0\) ?)?7[02369](?:[ ./_-]{0,2}\d){7}(?!\d)/g;
   const secret=/\b(?:ya29\.[\w-]{16,512}|AIza[\w-]{30,64}|gh[pousr]_\w{30,255}|github_pat_\w{30,255}|sk-[\w-]{20,255}|xox[abprs]-[\w-]{10,255}|AKIA[A-Z0-9]{16}|eyJ[\w-]{10,2048}\.[\w-]{10,2048}(?:\.[\w-]{0,2048})?)/g;
+  // Alla decimalsiffror i Unicode skrivs om till 0–9. Varje block börjar med tecknets nolla.
+  const isDigit=n=>/\p{Nd}/u.test(String.fromCodePoint(n));
+  function digitOf(ch){
+    const simple=ch.normalize('NFKC');
+    if(/^\d$/.test(simple))return simple;
+    const code=ch.codePointAt(0);
+    let zero=code;
+    while(code-zero<9&&isDigit(zero-1))zero--;
+    return String(code-zero);
+  }
   // Andra skrivsätt för samma siffror och bindestreck får inte kringgå mönstren.
-  const plainDigits=s=>s.replace(/[\uff10-\uff19]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0))
-    .replace(/(\d ?)[\u2010-\u2015\u2212\ufe58\ufe63\uff0d](?= ?\d)/g,'$1-');
+  const plainDigits=s=>s.replace(/[^\x00-\x7f]/gu,c=>/\p{Nd}/u.test(c)?digitOf(c):c)
+    .replace(/(\d ?)[\p{Pd}\u2212](?= ?\d)/gu,'$1-');
   // Maskera värden men behåll texten runt om. Används för bankrader, mappnamn och mejl.
   function mask(value){
     // Orimligt många IBAN-liknande följder maskeras utan kontrollräkning.
@@ -113,8 +123,8 @@ var Shield=(()=>{
   }
   // Normalisera osynliga tecken och sammansatta bokstäver så att filter inte kan kringgås.
   function tidy(value){
-    return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u00ad\u034f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'')
-      .replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g,' ').normalize('NFC');
+    return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u034f\u115f\u1160\u17b4\u17b5\u3164\ufe00-\ufe0f\uffa0]|\p{Cf}/gu,'')
+      .replace(/[\u2028\u2029]/g,'\n').replace(/\p{Zs}/gu,' ').normalize('NFC');
   }
   // Långa blankstegsföljder ger annars kvadratisk tid i senare mönster.
   const squeeze=s=>s.replace(/\s{2,}/g,m=>m.includes('\n')?'\n':' ');
@@ -129,13 +139,53 @@ var Shield=(()=>{
     const parts=clean.match(/[^\n.!?;|]*[\n.!?;|]?/g)||[];
     return {subject:mask(head),body:squeeze(mask(parts.filter(s=>!s.includes('\u0001')&&!word.test(s)).join('')))};
   }
+  // Slutkontroll av text som användaren ser, redigerar eller kopierar. Här tas det känsliga värdet
+  // bort, inte hela meningen, så att en egen formulering om till exempel ett glömt lösenord består.
+  const END='(?![\\p{L}\\d])';
+  const secretName='(?:lösenord(?:et)?|lösenfras(?:en)?|lösen|kodord(?:et)?|password|passwd|pwd|passcode|passphrase|pass|api[- ]?(?:nyckel(?:n)?|key)|hemlig nyckel|(?:client |access |refresh |auth )?(?:secret|token))'+END;
+  const codeName='(?:(?:'+codeWords+')(?:en)?|kod(?:en)?|code|pass[- ]?kod(?:en)?|bankid[- ]?kod(?:en)?)'+END;
+  // Vanliga fortsättningar som beskriver ett problem i stället för att ange ett värde.
+  const plainWord='(?:inte|nu|ej|inget|personligt|ändrat|uppdaterat|återställt|giltigt|ogiltigt|minst|skyddat|viktigt|borttappat|bortglömt|glömt|fel|felaktigt|spärrat|låst|gammalt|för|saknas|okänt|har|jag|kan|vill|behöver|måste|hur|not|now|no|required|changed|updated|reset|protected|personal|important|lost|forgotten|forgot|wrong|invalid|expired|locked|unknown|missing|too|i|how)'+END;
+  // "Lösenord för kontot: …" men inte "glömt lösenord, ordernummer: …".
+  const target='(?: (?:för|till|på|hos|for|to|on) [^\\n:=.,;]{1,30}?)?';
+  const value='\\S(?:[^\\n]{0,200})';
+  const rules=[
+    // Lösenord: värde, Lösenord = värde, lösenordet är värde, även på nästa rad.
+    [new RegExp('('+START+secretName+target+'\\s{0,3}(?:[:=]|->|=>)\\s{0,4})(?!https?:|'+plainWord+')'+value,'giu'),0],
+    [new RegExp('('+START+secretName+' {1,3}[-] {1,3})(?!'+plainWord+')'+value,'giu'),0],
+    [new RegExp('('+START+secretName+target+'\\s{1,3}(?:är|blir|var|is|was)\\s{0,3}:?\\s{0,3})(?!https?:|'+plainWord+')'+value,'giu'),0],
+    // Utan skiljetecken krävs att värdet ser ut som ett lösenord.
+    [new RegExp('('+START+secretName+'\\s{1,3})(?=["“”\'«][^\\s]|\\S{0,40}[\\d!@#$%&*_+])(?!https?:)\\S{3,80}','giu'),0],
+    // Engångskoder, PIN och kortens säkerhetskod.
+    [new RegExp('('+START+codeName+'[^\\n\\d:=]{0,30}[:=]?\\s{0,4})\\d(?:[ -]{0,2}\\d){2,11}(?!\\d)','giu'),1],
+    [new RegExp('('+START+codeName+'\\s{0,3}(?:[:=]|är|is)\\s{0,4})(?=[A-Z\\d-]*\\d)[A-Z\\d]{2,12}(?:-[A-Z\\d]{2,12}){0,5}(?![\\p{L}\\d])','giu'),1]
+  ];
+  // Koder med bara versaler. Utan skiftlägesokänslighet, annars träffas vanliga ord.
+  const capitals=new RegExp('((?:^|[^\\p{L}\\d])[\\p{L} -]{0,24}(?:[Kk]od(?:en)?|KOD|[Cc]ode|CODE|OTP|TOTP|PIN)\\s{0,3}[:=]\\s{0,4})[A-Z]{3,12}(?:-[A-Z]{3,12}){0,5}(?![\\p{L}\\d])','gu');
+  const removed='[borttaget]';
+  // En ensam rabatt-, kampanj- eller postkod är ingen hemlighet.
+  const harmless=/(?:rabatt|kampanj|erbjudande|värde|post|lands|valuta|promo|discount|zip|country|voucher)[- ]?(?:kod|code)/iu;
+  const spread=/\d(?:[^\p{L}\d]{0,3}\d){8,60}/gu;
+  function check(input){
+    const base=plainDigits(tidy(String(input)));
+    let text=base;
+    for(const [pattern] of rules)text=text.replace(pattern,(all,before)=>harmless.test(before)||all.includes(removed)?all:before+removed);
+    text=text.replace(capitals,(all,before)=>harmless.test(before)?all:before+removed);
+    text=text.split('\n').map(line=>{
+      const pair=line.match(/^([^:]{2,40}:\s*)(.+)$/);
+      return pair&&!/^ämne/i.test(line)&&!pair[2].includes('[borttaget')&&!/^https?:/i.test(pair[2])&&/\d/.test(pair[2])&&!/\p{L}{3,} /u.test(pair[2])&&unsafe(pair[2])?pair[1]+removed:line;
+    }).join('\n');
+    // Siffror kan vara uppdelade med valfria tecken eller radbrytningar.
+    text=strict(text).replace(spread,m=>unsafe(m.replace(/[^\p{L}\d]+/gu,'-'))?'…':m);
+    return {text,found:text!==base};
+  }
   // Självtest inför bankimport. Ett skadat filter ska stoppa visningen, inte släppa igenom råtext.
   function healthy(){
     try{
       return mask('4111 1111 1111 1111')==='…'&&describe('A SE45 5000 0000 0583 9825 7466')==='A …'&&
-        unsafe('DEMO-8112289874')&&!unsafe('C-129')&&describe('Studio 99')==='Studio 99'&&mail('A','Din engångskod är 123456')===null;
+        unsafe('DEMO-8112289874')&&check('Lösenord:\u00a0EXEMPEL').found&&check('Ref 4111\u00a01111\u00a01111\u00a01111').found&&!unsafe('C-129')&&describe('Studio 99')==='Studio 99'&&mail('A','Din engångskod är 123456')===null;
     }catch{return false}
   }
-  return Object.freeze({mask,strict,mail,tidy,unsafe,describe,healthy});
+  return Object.freeze({mask,strict,check,mail,tidy,unsafe,describe,healthy});
 })();
 // </shield>

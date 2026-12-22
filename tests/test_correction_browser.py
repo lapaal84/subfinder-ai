@@ -82,7 +82,10 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
   p.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>{window.copied=t}},configurable:true})")
   hc.get_by_text('Hantera eller avsluta abonnemang').click()
   hc.locator('textarea').fill('Kundnummer: DEMO-4111-11111111-1111\nHej 811228-9874')
-  hc.get_by_text('Kopiera',exact=True).last.click();expect(hc).to_contain_text('utan känsliga nummer')
+  hc.get_by_text('Kopiera',exact=True).last.click();expect(hc).to_contain_text('har inte kopierats')
+  # Fynd A: inget kopieras förrän användaren har godtagit den maskerade texten.
+  assert p.evaluate('window.copied')is None
+  hc.get_by_text('Använd den maskerade texten').click();hc.get_by_text('Kopiera',exact=True).last.click();expect(hc).to_contain_text('Kopierat')
   assert '4111' not in p.evaluate('window.copied') and '9874' not in p.evaluate('window.copied')
   ctx.close()
   # Flera flikar: den andra väntar på kvoten och tar över när den första stängs
@@ -99,9 +102,9 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
   expect(second).to_contain_text('Väntar på en annan SubFinder-flik',timeout=5000)
   q.wait_for_timeout(2500);assert 'Komplett' not in second.inner_text()
   assert q.evaluate("async()=>(await navigator.locks.query()).held.length")==1
-  p.close();q.wait_for_timeout(1500)
-  assert 'Komplett' not in second.inner_text(),'kvotfönstret ska löpa ut först'
-  expect(second).to_contain_text('Komplett',timeout=75000)
+  p.close()
+  # Fynd F: den första fliken använde nästan ingen kvot. Då behövs ingen väntan.
+  expect(second).to_contain_text('Komplett',timeout=12000)
   ctx.close();b.close()
   print(name,'modulfel, sessionsval, kopieringsspärr och flera flikar OK',flush=True)
  skipped('test_correction_browser')
