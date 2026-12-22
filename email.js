@@ -20,9 +20,12 @@ const Shield=(()=>{
       for(const ch of clean.slice(4,end)+clean.slice(0,4)){
         for(const d of String(parseInt(ch,36)))rest=(rest*10+Number(d))%97;
       }
-      if(rest===1)return true;
+      if(rest!==1)continue;
+      let at=0;
+      for(let n=0;n<end;at++)if(s[at]!==' ')n++;
+      return '…'+s.slice(at);
     }
-    return false;
+    return s;
   }
   // Mönster med fast övre gräns. Inga nästlade obegränsade upprepningar.
   const card=/(?:^|[^\d])(\d{13,19}|\d{4}([ .-])\d{4}\2\d{4}\2\d{1,7}|\d{4}([ .-])\d{6}\3\d{4,5})(?!\d)/g;
@@ -33,7 +36,7 @@ const Shield=(()=>{
   // Maskera värden men behåll texten runt om. Används för bankrader, mappnamn och mejl.
   function mask(value){
     return String(value).replace(secret,'…')
-      .replace(/\b[A-Z]{2}\d\d(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g,m=>iban(m)?'…':m)
+      .replace(/\b[A-Z]{2}\d\d(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g,iban)
       .replace(card,(all,number)=>all.replace(number,'…'))
       .replace(account,'$1…')
       .replace(person,(all,before,number)=>luhn(number.replace(/\D/g,'').slice(-10))?before+'…':all)

@@ -38,6 +38,7 @@ test('Kort, IBAN, konto, personnummer, mobilnummer och nycklar maskeras',()=>{
     const out=Shield.mask('Betalning '+value+' klar');
     assert.equal(out,'Betalning … klar',value+' → '+out);
   }
+  assert.equal(Shield.mask('4111 1111 1111 1111 SE45 5000 0000 0583 9825 7466 811228-9874 KLAR'),'… … … KLAR');
   assert.equal(Shield.mask('Kontonummer: 6000 123 456 789'),'Kontonummer: …');
 });
 test('Vanliga belopp, datum, order och organisationsnummer bevaras',()=>{
