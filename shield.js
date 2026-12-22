@@ -34,8 +34,10 @@ const Shield=(()=>{
   const secret=/\b(?:ya29\.[\w-]{16,512}|AIza[\w-]{30,64}|gh[pousr]_\w{30,255}|github_pat_\w{30,255}|sk-[\w-]{20,255}|xox[abprs]-[\w-]{10,255}|AKIA[A-Z0-9]{16}|eyJ[\w-]{10,2048}\.[\w-]{10,2048}(?:\.[\w-]{0,2048})?)/g;
   // Maskera värden men behåll texten runt om. Används för bankrader, mappnamn och mejl.
   function mask(value){
+    // Orimligt många IBAN-liknande följder maskeras utan kontrollräkning.
+    let checks=0;
     return String(value).replace(secret,'…')
-      .replace(/\b[A-Z]{2}\d\d(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g,iban)
+      .replace(/\b[A-Z]{2}\d\d(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g,m=>++checks>200?'…':iban(m))
       .replace(card,(all,number)=>all.replace(number,'…'))
       .replace(account,'$1…')
       .replace(person,(all,before,number)=>luhn(number.replace(/\D/g,'').slice(-10))?before+'…':all)

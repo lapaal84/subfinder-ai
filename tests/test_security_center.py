@@ -119,7 +119,9 @@ const old=self.onmessage;self.onmessage=async e=>{if(!e.data.probe)return old(e)
   ctx.close()
   # Den riktiga service workern ger arbetaren en webbläsartvingad nätspärr.
   if name=='chromium':
-   ctx=browser.new_context();p=ctx.new_page();p.goto(url2)
+   ctx=browser.new_context()
+   ctx.route(lambda u:not u.startswith(url2),lambda r:r.abort())
+   p=ctx.new_page();p.goto(url2)
    p.evaluate('async()=>{await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller)await new Promise(r=>navigator.serviceWorker.addEventListener("controllerchange",r,{once:true}))}')
    probe="""target=>new Promise(resolve=>{const w=new Worker('./mail-worker.js?v=0.7.6'),seen=[];
      w.onmessage=e=>{if(e.data.blocked)seen.push(e.data.blocked);if(e.data.probe){w.terminate();resolve([e.data.state,seen.length])}};
