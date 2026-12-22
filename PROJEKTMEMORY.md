@@ -83,3 +83,13 @@ Bas 9010f77. [Kvotkontroll](TESTRESULTAT.md) visar 15 000 respektive 6 000 per a
 - 7. Villkorsgranskning 2026-12-13. Efter granskning av Googles API-villkor §5 och Workspace-policyn spärrades Gmail-minne inklusive äldre kopior. Aktuellt format SF-BANK-1. 146 Node-fall och projektkontroll godkända. Nästa steg är särskild provning av lagringsgränsen.
 - 8. [Google-granskning](GOOGLE-POLICY-0.7.5.md). Lokala standarddirektiv i Diagnostik, inga riktiga 200-svar verifierade. 149 Node-fall och POLICY_TEST godkända i båda motorerna. Tidigare beständigt mejlminne endast i syntetisk testkopia.
 - 9. Aktuellt beslut ersätter etapp 0–6 för Gmail. Endast bankminne kan användas över sessionsgränser. Se [användning](SMART-MEMORY.md), [policy och öppna frågor](GOOGLE-POLICY-0.7.5.md), [testlogg](TESTRESULTAT.md) och [överlämning](OVERLAMNING.md). Inget klartecken för publicering.
+
+## 0.7.6 · Security & Email Hunter
+
+Bas 115c805, gren claude/security-email-hunter-0.7.6. Claude har tagit över programmeringen.
+- 0. Verifierat grenar, PR #11 och 149 tester. Kvoter och metodkostnader kontrollerade hos Google.
+- 1. Integritetsfilter, linjär mejltolkning, Balanserad, förlängning, återkallelse, flera avtal per leverantör och filgränser.
+- 2. Säkerhetscenter, nätspärr för arbetaren och webbläsartester.
+- 3. Prov i WebKitGTK.
+- 4. [Mätning](PRESTANDA-0.7.6.md) med facit. Kod-commit 4cdeb5d.
+- 5. Dokumentation. Läs [granskningen](GRANSKNING-0.7.6.md), [Email Hunter](EMAIL-HUNTER.md), [filtret](PRIVACY-SHIELD.md), [hotmodellen](HOTMODELL.md) och [överlämningen](CLAUDE-HANDOVER.md).

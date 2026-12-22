@@ -1,0 +1,27 @@
+# Checklista för iPad och iPhone · 0.7.6
+
+Börja med exempeldata och syntetiska filer. Dela aldrig skärmbilder med mejl, konton eller belopp. Rapportera bara "fungerar" eller "fungerar inte" och antal. Kräver att en testversion finns på en HTTPS-adress.
+
+| Nr | Prov | Förväntat | iPad | iPhone |
+|---:|---|---|---|---|
+| 1 | Öppna i Safari, läs Diagnostik | 0.7.6 överallt | | |
+| 2 | Installera på hemskärmen och öppna | Samma version | | |
+| 3 | Uppdatera från 0.7.4 | Ny version utan blandade filer | | |
+| 4 | Flygplansläge, öppna appen | Bankdelen fungerar | | |
+| 5 | Testa med exempeldata | 419 kr per månad | | |
+| 6 | Importera Handelsbanken | Samma serier som i 0.7.4 eller fler | | |
+| 7 | Anslut två Gmail-konton | Två separata rader | | |
+| 8 | Balanserad, 90 dagar | "Komplett för valt läge" | | |
+| 9 | Jämför med Grundlig, 90 dagar | Notera om något avtal bara hittas i Grundlig | | |
+| 10 | Lås skärmen under sökning, öppna igen | Fortsätter eller kan återupptas | | |
+| 11 | Stäng av nätet i 20 s | Nytt försök sker automatiskt | | |
+| 12 | Vänta 45 min, välj Förläng åtkomsten | Sökningen fortsätter, samma konto | | |
+| 13 | Återkalla Google-åtkomst | Besked om bekräftelse, kontot försvinner | | |
+| 14 | Kontrollera myaccount.google.com/connections | SubFinder finns inte kvar | | |
+| 15 | Skapa bankminne, stäng och öppna appen | Låst, öppnas med frasen | | |
+| 16 | Vänta 5 min utan att röra appen | Minnet låses | | |
+| 17 | Exportera kopia till Filer, radera, importera | Samma serier | | |
+| 18 | Kör säkerhetsdiagnostik | Inga avvikelser | | |
+| 19 | Rensa allt och radera bankminnet | Inget kvar | | |
+
+Punkt 9 och 13 är viktigast, eftersom de inte kan verifieras i simulering.

@@ -43,3 +43,13 @@
 - P1. Stora positiva datamängder kan ge höga minnestoppar vid inläsning och export. Ingen delvis import. Behåll kopior under 128 MiB. Förlorad fras kan inte återställas.
 - P2. Återbruk av ID:n fungerar inom sessionen. En ny flik kräver ny sökning. 404 medför ny genomgång. Bankmatchning med förenklade serier kan skilja sig från originalutdraget.
 - P1. 401 skiljer inte säkert utgången åtkomst från återkallelse. Automatisk återkallelse och direkt avisering saknas. Läs [Google-granskningen](GOOGLE-POLICY-0.7.5.md).
+
+## 0.7.6
+
+- P1, rättat. Kvitton med lösenordslänk, långt nummer eller BankID i texten kastades. tests/test_shield.cjs.
+- P1, rättat. Manipulerade mejl kunde låsa analysen. tests/test_shield.cjs.
+- P1, rättat. Två abonnemang hos samma leverantör gav ingen träff. tests/test_bank.cjs.
+- P1, öppet. Verklig återkallelse och förlängning hos Google är bara simulerade.
+- P1, öppet. Domänen lapaal84.github.io delas med andra projekt på kontot. [Hotmodell](HOTMODELL.md).
+- P2, öppet. Balanserad kan missa avtal utan sökbara ord. Använd Grundlig vid tvekan.
+- P2, öppet. Nätspärren för arbetaren gäller först när offlinepaketet är aktivt.

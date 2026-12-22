@@ -149,3 +149,7 @@ Tidigare och ny projektkvot var båda 1 200 000 enheter/minut. Tidigare använda
 - Ordinarie webbsviter för bankimport och e-post i båda motorerna godkända. Nio uppgraderingar inklusive tidigare utkast 49f0102 till nytt cachepaket i Chromium, även offline och felaktig uppdatering godkända. Projektkontroll och hashverifiering godkända.
 - Separat SMART_TEST=1 gäller labbkopia med mockad transport. En tvetydig testselektor vid återanslutning träffade tillfälligt två rader. Testet väntar nu på slutförd rad. Omprov godkänt i båda motorerna. Resultatet 6 000 plus 50 gäller bara denna försöksversion efter stängning.
 - Fem oautentiserade HTTP-prov gav 401 utan Cache-Control och Expires. Lyckade autentiserade svar, faktisk återkallelse, publicerad OAuth-konfiguration och fysiska Apple-enheter är ej verifierade. Se [policyunderlag](GOOGLE-POLICY-0.7.5.md).
+
+## 0.7.6 · 2026-12-22
+
+189 Node-tester, Chromium 159 och WebKitGTK 2.52.6 godkända med syntetiska data. Playwrights WebKit och fysiska enheter är inte provade. [Fullständigt resultat](TESTRESULTAT-0.7.6.md).

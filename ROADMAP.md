@@ -7,3 +7,11 @@
 - **Planerat 0.8** Fördjupa avstämningen efter enhetsprov. Utvärdera manuellt godkännande av osäkra kopplingar och fler namnvarianter.
 - **Uppskjutet** Vidareutveckling för Microsoft, Outlook, Hotmail, iCloud och Yahoo tills kärnflödena är tillförlitliga.
 - **Idéer** Fler lokala språkregler och förvalda officiella guider efter verifiering.
+
+## Versionsplan
+
+- **0.7.6 · för granskning** Security & Email Hunter. [Läge](CLAUDE-HANDOVER.md).
+- **0.7.7** [Archive Hunter](ARCHIVE-HUNTER-PLAN.md).
+- **0.7.8** Bättre samordning mellan bank, mejl och arkiv.
+- **0.7.9** Stabilisering och sluttestning.
+- **1.0.0** Stabil version efter godkända tester och granskningar. Egen domän bör vara på plats.
