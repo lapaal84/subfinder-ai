@@ -1,7 +1,7 @@
-// <shield> Källa: shield.js. tools/seal.py kopierar blocket till email.js och mail-worker.js.
-// Lokalt integritetsfilter utan nätanrop. Kompletterar men ersätter aldrig
-// fältlistor, kontoisolering, nätspärrar och bankOnly i memory.js.
-const Shield=(()=>{
+// <shield> Källa: shield.js. tools/seal.py kopierar blocket till index.html, email.js och mail-worker.js.
+// Lokalt integritetsfilter utan nätanrop. Varje miljö har en egen kopia så att ett fel i en modul
+// inte tar bort skyddet i en annan. Kompletterar fältlistor, kontoisolering och nätspärrar.
+var Shield=(()=>{
   const luhn=s=>{
     let sum=0;
     for(let i=s.length-1,twice=false;i>=0;i--,twice=!twice){
@@ -11,40 +11,106 @@ const Shield=(()=>{
     }
     return sum%10===0;
   };
+  function mod97(clean,end){
+    let rest=0;
+    for(const ch of clean.slice(4,end)+clean.slice(0,4)){
+      for(const d of String(parseInt(ch,36)))rest=(rest*10+Number(d))%97;
+    }
+    return rest===1;
+  }
   function iban(s){
-    const clean=s.replace(/ /g,'');
+    const clean=s.replace(/[^A-Z0-9]/g,'');
     // Efterföljande versaler kan ha följt med. Prova kortare längder.
     for(let end=clean.length;end>=15;end--){
-      let rest=0;
-      for(const ch of clean.slice(4,end)+clean.slice(0,4)){
-        for(const d of String(parseInt(ch,36)))rest=(rest*10+Number(d))%97;
-      }
-      if(rest!==1)continue;
+      if(!mod97(clean,end))continue;
       let at=0;
-      for(let n=0;n<end;at++)if(s[at]!==' ')n++;
+      for(let n=0;n<end;at++)if(/[A-Z0-9]/.test(s[at]))n++;
       return '…'+s.slice(at);
     }
     return s;
   }
+  const SEP="[ ./_·\\-]";
   // Mönster med fast övre gräns. Inga nästlade obegränsade upprepningar.
   const card=/(?:^|[^\d])(\d{13,19}|\d{4}([ .-])\d{4}\2\d{4}\2\d{1,7}|\d{4}([ .-])\d{6}\3\d{4,5})(?!\d)/g;
-  const account=/((?:kontonummer|kontonr|clearing(?:nummer|nr)?|account (?:number|no\.?))[^\n\d]{0,12})\d[\d ,.-]{4,22}/gi;
-  const person=/(^|[^\d-])((?:19|20)?\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]|6[1-9]|[78]\d|9[01])[-+]?\d{4})(?!\d)/g;
-  const mobile=/(^|[^\d])(?:\+46|0046|0)[ -]?(?:\(0\) ?)?7[02369](?:[ -]?\d){7}(?!\d)/g;
+  // Alla andra grupperingar. Kräver giltig kontrollsiffra eftersom datum och belopp kan stå intill.
+  const loose=new RegExp('\\d(?:'+SEP+'{0,3}\\d){12,40}','g');
+  function looseCard(run){
+    const parts=[...run.matchAll(/\d+/g)];
+    for(let i=0;i<parts.length;i++){
+      let digits='';
+      for(let j=i;j<parts.length&&digits.length<19;j++){
+        digits+=parts[j][0];
+        if(digits.length>=13&&digits.length<=19&&/^[2-6]/.test(digits)&&luhn(digits)){
+          const end=parts[j].index+parts[j][0].length;
+          return run.slice(0,parts[i].index)+'…'+looseCard(run.slice(end));
+        }
+      }
+    }
+    return run;
+  }
+  const account=new RegExp('((?:^|[^\\p{L}])(?:(?:bank|spar|löne|privat|mottagar|avsändar)?konto(?:nummer|nr)?|clearing(?:nummer|nr)?|account(?: (?:number|nr|no))?|acct|iban|personnummer|personnr|pers\\.?nr|samordningsnummer|social security(?: number)?|ssn)(?![\\p{L}])[ .:#=]{0,6}(?:(?:nr|nummer|no)[ .:#=]{1,4})?)\\d(?:[ .,/_·\\-]{0,3}\\d){5,26}','giu');
+  const person=new RegExp('(^|[^\\d])((?:19|20)?\\d\\d'+SEP+'?(?:0[1-9]|1[0-2])'+SEP+'?(?:0[1-9]|[12]\\d|3[01]|6[1-9]|[78]\\d|9[01])([ ./_·+\\-]{0,3})\\d{4})(?!\\d)','g');
+  const mobile=/(^|[^\d])(?:\+46|0046|0)[ ./_-]?(?:\(0\) ?)?7[02369](?:[ ./_-]{0,2}\d){7}(?!\d)/g;
   const secret=/\b(?:ya29\.[\w-]{16,512}|AIza[\w-]{30,64}|gh[pousr]_\w{30,255}|github_pat_\w{30,255}|sk-[\w-]{20,255}|xox[abprs]-[\w-]{10,255}|AKIA[A-Z0-9]{16}|eyJ[\w-]{10,2048}\.[\w-]{10,2048}(?:\.[\w-]{0,2048})?)/g;
+  // Andra skrivsätt för samma siffror och bindestreck får inte kringgå mönstren.
+  const plainDigits=s=>s.replace(/[\uff10-\uff19]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0))
+    .replace(/(\d ?)[\u2010-\u2015\u2212\ufe58\ufe63\uff0d](?= ?\d)/g,'$1-');
   // Maskera värden men behåll texten runt om. Används för bankrader, mappnamn och mejl.
   function mask(value){
     // Orimligt många IBAN-liknande följder maskeras utan kontrollräkning.
     let checks=0;
-    return String(value).replace(secret,'…')
-      .replace(/\b[A-Z]{2}\d\d(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g,m=>++checks>200?'…':iban(m))
-      .replace(card,(all,number)=>all.replace(number,'…'))
+    return plainDigits(String(value)).replace(secret,'…')
+      .replace(/(^|[^A-Za-z0-9])([A-Z]{2}\d\d(?:[ .-]?[A-Z0-9]{4}){2,7}(?:[ .-]?[A-Z0-9]{1,3})?)(?![A-Za-z0-9])/g,(all,before,m)=>before+(++checks>200?'…':iban(m)))
       .replace(account,'$1…')
-      .replace(person,(all,before,number)=>luhn(number.replace(/\D/g,'').slice(-10))?before+'…':all)
+      .replace(card,(all,number)=>all.replace(number,'…'))
+      .replace(loose,looseCard)
+      .replace(person,(all,before,number,gap)=>{
+        const digits=number.replace(/\D/g,'');
+        // Ett datum följt av ett fristående tal är oftast datum och belopp.
+        if(digits.length===12&&/^\d{4}\D/.test(number)&&!/[-+]/.test(gap))return all;
+        return luhn(digits.slice(-10))?before+'…':all;
+      })
       .replace(mobile,'$1…');
   }
-  const word=/\b(?:cvv|cvc|kortnummer|card number|pin|otp|2fa|mfa|token|reset|bankid)\b|password|lösenord|passcode|engångs(?:kod|lösen)|one.time (?:code|pin|pass)|säkerhetskod|verifieringskod|verification code|security code|recovery code|återställ|inloggningskod|sign.in code|leveransadress|fakturaadress|hemadress|(?:delivery|billing|shipping|home) address/i;
-  const given=/(?:lösenord|password|passcode)[^\n:=]{0,20}[:=]\s*(?!https?:)\S|(?:\b(?:otp|pin|2fa|mfa|token)\b|bankid.?kod|engångs(?:kod|lösen)|one.time (?:code|pin|pass)|säkerhetskod|verifieringskod|(?:verification|security|recovery) code|återställningskod|inloggningskod|sign.in code)[^\n\d]{0,30}\d[\d -]{3,9}(?!\d)/i;
+  // Strängare regel för en enskild identifierare. Skiljetecken, bokstäver och prefix ignoreras helt.
+  // Hellre ett tomt fält än ett känsligt nummer i ett uppsägningsutkast.
+  function unsafe(value){
+    const text=plainDigits(String(value)),digits=text.replace(/\D/g,'');
+    if(digits.length>=13||/\p{Nd}/u.test(text.replace(/\d/g,'')))return true;
+    if(mask(text)!==text)return true;
+    for(const size of [10,12])for(let i=0;i+size<=digits.length;i++){
+      const part=digits.slice(i,i+size),short=part.slice(-10);
+      if((size===10||/^(?:19|20)/.test(part))&&/^\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]|6[1-9]|[78]\d|9[01])/.test(short)&&luhn(short))return true;
+    }
+    if(/(?:46|0)7[02369]\d{7}$/.test(digits))return true;
+    const clean=text.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    for(let i=0;i+15<=clean.length;i++)if(/^[A-Z]{2}\d\d/.test(clean.slice(i,i+4))){
+      const rest=clean.slice(i,i+34);
+      for(let end=rest.length;end>=15;end--)if(mod97(rest,end))return true;
+    }
+    return false;
+  }
+  // Text som visas eller kopieras: varje sammanhängande sifferföljd granskas lika strängt som ett fält.
+  const run=/\d(?:[ ,./_·+()\-]{0,3}\d){8,60}/g;
+  const strict=value=>mask(value).replace(run,m=>unsafe(m)?'…':m);
+  const codeWords='(?:cvv2?|cvc2?|otp|2fa|mfa|totp|pin(?:[- ]?kod(?:en)?|[- ]?code)?|token)(?![\\p{L}])|engångs(?:kod|lösen)|(?:verifierings|verifikations|säkerhets|inloggnings|aktiverings|autentiserings|kontroll|återställnings|bekräftelse|bankid)[- ]?kod|(?:verification|security|recovery|activation|authentication|login|sign.in|access|one.time) (?:code|pin|pass)';
+  const passWords='password|passwd|pwd|passcode|passphrase|lösenord|lösenfras|(?:pass|lösen)(?![\\p{L}])';
+  const START='(?:^|[^\\p{L}\\d])';
+  const word=new RegExp(START+'(?:'+codeWords+'|(?:kortnummer|card number|reset|bankid)(?![\\p{L}]))|'+START+'(?:pass|lösen)\\s{0,2}[:=]|password|passwd|passcode|passphrase|lösenord|lösenfras|återställ|leveransadress|fakturaadress|hemadress|(?:delivery|billing|shipping|home) address','iu');
+  // Ett faktiskt värde efter ordet gör hela mejlet till ett säkerhetsmeddelande.
+  const given=new RegExp([
+    START+'(?:'+passWords+')[^\\n:=]{0,20}[:=]\\s{0,4}(?!https?:)\\S',
+    '(?:lösenord|lösenordet|lösenfras|password|passcode|passphrase)\\s(?:är|blir|is|was)\\s{0,2}:?\\s{0,2}(?!(?:inte|nu|ej|personligt|ändrat|uppdaterat|återställt|giltigt|minst|skyddat|viktigt|not|now|required|changed|updated|reset|protected|personal|important)(?![\\p{L}]))\\S',
+    START+'(?:'+codeWords+')[^\\n\\d]{0,30}\\d[\\d -]{3,9}(?!\\d)',
+    START+'(?:'+codeWords+')\\s{0,3}[:=]?\\s{0,2}\\n\\s{0,3}\\d[\\d -]{3,8}(?:\\n|$)',
+    START+'(?:'+codeWords+')\\s{0,2}[:=]\\s{0,4}(?=[A-Z-]{0,11}\\d)[A-Z0-9-]{4,12}(?![\\p{L}])',
+    START+'(?:kod|koden|code)\\s{0,2}(?:är|is|:)\\s{0,2}:?\\s{0,2}\\d[\\d -]{3,8}(?!\\d)'
+  ].join('|'),'iu');
+  const cut=new RegExp('(?:'+word.source+'|'+given.source+').*','isu');
+  // Korta etiketter: mappnamn och banktext. Allt från det känsliga ordet och framåt tas bort.
+  function describe(value){
+    return strict(tidy(String(value))).replace(/(?:\d[ -]?){13,19}/g,'…').replace(cut,m=>(/[\s…]/.test(m[0])?m[0]:'')+'…');
+  }
   // Normalisera osynliga tecken och sammansatta bokstäver så att filter inte kan kringgås.
   function tidy(value){
     return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u00ad\u034f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'')
@@ -56,13 +122,20 @@ const Shield=(()=>{
   // Annars tas bara meningar med känsliga ord bort, så att ett kvitto med
   // "Glömt lösenord?" i sidfoten fortfarande kan granskas.
   function mail(subject,body){
-    const head=squeeze(tidy(subject)),text=squeeze(tidy(body));
+    // Adresser tas bort först. Parametrar som token= är inga koder i mejltexten.
+    const head=squeeze(tidy(subject)),text=squeeze(tidy(body)).replace(/https?:\/\/\S{0,2048}/gi,'https://');
     if(word.test(head)||given.test(text))return null;
-    const clean=text.replace(/https?:\/\/\S{0,2048}/gi,'https://')
-      .replace(card,(all,number)=>all.replace(number,'\u0001'));
+    const clean=text.replace(card,(all,number)=>all.replace(number,'\u0001'));
     const parts=clean.match(/[^\n.!?;|]*[\n.!?;|]?/g)||[];
     return {subject:mask(head),body:squeeze(mask(parts.filter(s=>!s.includes('\u0001')&&!word.test(s)).join('')))};
   }
-  return Object.freeze({mask,mail,tidy});
+  // Självtest inför bankimport. Ett skadat filter ska stoppa visningen, inte släppa igenom råtext.
+  function healthy(){
+    try{
+      return mask('4111 1111 1111 1111')==='…'&&describe('A SE45 5000 0000 0583 9825 7466')==='A …'&&
+        unsafe('DEMO-8112289874')&&!unsafe('C-129')&&describe('Studio 99')==='Studio 99'&&mail('A','Din engångskod är 123456')===null;
+    }catch{return false}
+  }
+  return Object.freeze({mask,strict,mail,tidy,unsafe,describe,healthy});
 })();
 // </shield>

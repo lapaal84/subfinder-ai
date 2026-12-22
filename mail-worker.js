@@ -6,10 +6,10 @@ const REVOKE='https://oauth2.googleapis.com/revoke';
 const TOKEN='https://login.microsoftonline.com/common/oauth2/v2.0/token';
 const scopes='https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/User.Read';
 const fail=message=>{throw new Error(message)};
-// <shield> Källa: shield.js. tools/seal.py kopierar blocket till email.js och mail-worker.js.
-// Lokalt integritetsfilter utan nätanrop. Kompletterar men ersätter aldrig
-// fältlistor, kontoisolering, nätspärrar och bankOnly i memory.js.
-const Shield=(()=>{
+// <shield> Källa: shield.js. tools/seal.py kopierar blocket till index.html, email.js och mail-worker.js.
+// Lokalt integritetsfilter utan nätanrop. Varje miljö har en egen kopia så att ett fel i en modul
+// inte tar bort skyddet i en annan. Kompletterar fältlistor, kontoisolering och nätspärrar.
+var Shield=(()=>{
   const luhn=s=>{
     let sum=0;
     for(let i=s.length-1,twice=false;i>=0;i--,twice=!twice){
@@ -19,40 +19,106 @@ const Shield=(()=>{
     }
     return sum%10===0;
   };
+  function mod97(clean,end){
+    let rest=0;
+    for(const ch of clean.slice(4,end)+clean.slice(0,4)){
+      for(const d of String(parseInt(ch,36)))rest=(rest*10+Number(d))%97;
+    }
+    return rest===1;
+  }
   function iban(s){
-    const clean=s.replace(/ /g,'');
+    const clean=s.replace(/[^A-Z0-9]/g,'');
     // Efterföljande versaler kan ha följt med. Prova kortare längder.
     for(let end=clean.length;end>=15;end--){
-      let rest=0;
-      for(const ch of clean.slice(4,end)+clean.slice(0,4)){
-        for(const d of String(parseInt(ch,36)))rest=(rest*10+Number(d))%97;
-      }
-      if(rest!==1)continue;
+      if(!mod97(clean,end))continue;
       let at=0;
-      for(let n=0;n<end;at++)if(s[at]!==' ')n++;
+      for(let n=0;n<end;at++)if(/[A-Z0-9]/.test(s[at]))n++;
       return '…'+s.slice(at);
     }
     return s;
   }
+  const SEP="[ ./_·\\-]";
   // Mönster med fast övre gräns. Inga nästlade obegränsade upprepningar.
   const card=/(?:^|[^\d])(\d{13,19}|\d{4}([ .-])\d{4}\2\d{4}\2\d{1,7}|\d{4}([ .-])\d{6}\3\d{4,5})(?!\d)/g;
-  const account=/((?:kontonummer|kontonr|clearing(?:nummer|nr)?|account (?:number|no\.?))[^\n\d]{0,12})\d[\d ,.-]{4,22}/gi;
-  const person=/(^|[^\d-])((?:19|20)?\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]|6[1-9]|[78]\d|9[01])[-+]?\d{4})(?!\d)/g;
-  const mobile=/(^|[^\d])(?:\+46|0046|0)[ -]?(?:\(0\) ?)?7[02369](?:[ -]?\d){7}(?!\d)/g;
+  // Alla andra grupperingar. Kräver giltig kontrollsiffra eftersom datum och belopp kan stå intill.
+  const loose=new RegExp('\\d(?:'+SEP+'{0,3}\\d){12,40}','g');
+  function looseCard(run){
+    const parts=[...run.matchAll(/\d+/g)];
+    for(let i=0;i<parts.length;i++){
+      let digits='';
+      for(let j=i;j<parts.length&&digits.length<19;j++){
+        digits+=parts[j][0];
+        if(digits.length>=13&&digits.length<=19&&/^[2-6]/.test(digits)&&luhn(digits)){
+          const end=parts[j].index+parts[j][0].length;
+          return run.slice(0,parts[i].index)+'…'+looseCard(run.slice(end));
+        }
+      }
+    }
+    return run;
+  }
+  const account=new RegExp('((?:^|[^\\p{L}])(?:(?:bank|spar|löne|privat|mottagar|avsändar)?konto(?:nummer|nr)?|clearing(?:nummer|nr)?|account(?: (?:number|nr|no))?|acct|iban|personnummer|personnr|pers\\.?nr|samordningsnummer|social security(?: number)?|ssn)(?![\\p{L}])[ .:#=]{0,6}(?:(?:nr|nummer|no)[ .:#=]{1,4})?)\\d(?:[ .,/_·\\-]{0,3}\\d){5,26}','giu');
+  const person=new RegExp('(^|[^\\d])((?:19|20)?\\d\\d'+SEP+'?(?:0[1-9]|1[0-2])'+SEP+'?(?:0[1-9]|[12]\\d|3[01]|6[1-9]|[78]\\d|9[01])([ ./_·+\\-]{0,3})\\d{4})(?!\\d)','g');
+  const mobile=/(^|[^\d])(?:\+46|0046|0)[ ./_-]?(?:\(0\) ?)?7[02369](?:[ ./_-]{0,2}\d){7}(?!\d)/g;
   const secret=/\b(?:ya29\.[\w-]{16,512}|AIza[\w-]{30,64}|gh[pousr]_\w{30,255}|github_pat_\w{30,255}|sk-[\w-]{20,255}|xox[abprs]-[\w-]{10,255}|AKIA[A-Z0-9]{16}|eyJ[\w-]{10,2048}\.[\w-]{10,2048}(?:\.[\w-]{0,2048})?)/g;
+  // Andra skrivsätt för samma siffror och bindestreck får inte kringgå mönstren.
+  const plainDigits=s=>s.replace(/[\uff10-\uff19]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0))
+    .replace(/(\d ?)[\u2010-\u2015\u2212\ufe58\ufe63\uff0d](?= ?\d)/g,'$1-');
   // Maskera värden men behåll texten runt om. Används för bankrader, mappnamn och mejl.
   function mask(value){
     // Orimligt många IBAN-liknande följder maskeras utan kontrollräkning.
     let checks=0;
-    return String(value).replace(secret,'…')
-      .replace(/\b[A-Z]{2}\d\d(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g,m=>++checks>200?'…':iban(m))
-      .replace(card,(all,number)=>all.replace(number,'…'))
+    return plainDigits(String(value)).replace(secret,'…')
+      .replace(/(^|[^A-Za-z0-9])([A-Z]{2}\d\d(?:[ .-]?[A-Z0-9]{4}){2,7}(?:[ .-]?[A-Z0-9]{1,3})?)(?![A-Za-z0-9])/g,(all,before,m)=>before+(++checks>200?'…':iban(m)))
       .replace(account,'$1…')
-      .replace(person,(all,before,number)=>luhn(number.replace(/\D/g,'').slice(-10))?before+'…':all)
+      .replace(card,(all,number)=>all.replace(number,'…'))
+      .replace(loose,looseCard)
+      .replace(person,(all,before,number,gap)=>{
+        const digits=number.replace(/\D/g,'');
+        // Ett datum följt av ett fristående tal är oftast datum och belopp.
+        if(digits.length===12&&/^\d{4}\D/.test(number)&&!/[-+]/.test(gap))return all;
+        return luhn(digits.slice(-10))?before+'…':all;
+      })
       .replace(mobile,'$1…');
   }
-  const word=/\b(?:cvv|cvc|kortnummer|card number|pin|otp|2fa|mfa|token|reset|bankid)\b|password|lösenord|passcode|engångs(?:kod|lösen)|one.time (?:code|pin|pass)|säkerhetskod|verifieringskod|verification code|security code|recovery code|återställ|inloggningskod|sign.in code|leveransadress|fakturaadress|hemadress|(?:delivery|billing|shipping|home) address/i;
-  const given=/(?:lösenord|password|passcode)[^\n:=]{0,20}[:=]\s*(?!https?:)\S|(?:\b(?:otp|pin|2fa|mfa|token)\b|bankid.?kod|engångs(?:kod|lösen)|one.time (?:code|pin|pass)|säkerhetskod|verifieringskod|(?:verification|security|recovery) code|återställningskod|inloggningskod|sign.in code)[^\n\d]{0,30}\d[\d -]{3,9}(?!\d)/i;
+  // Strängare regel för en enskild identifierare. Skiljetecken, bokstäver och prefix ignoreras helt.
+  // Hellre ett tomt fält än ett känsligt nummer i ett uppsägningsutkast.
+  function unsafe(value){
+    const text=plainDigits(String(value)),digits=text.replace(/\D/g,'');
+    if(digits.length>=13||/\p{Nd}/u.test(text.replace(/\d/g,'')))return true;
+    if(mask(text)!==text)return true;
+    for(const size of [10,12])for(let i=0;i+size<=digits.length;i++){
+      const part=digits.slice(i,i+size),short=part.slice(-10);
+      if((size===10||/^(?:19|20)/.test(part))&&/^\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]|6[1-9]|[78]\d|9[01])/.test(short)&&luhn(short))return true;
+    }
+    if(/(?:46|0)7[02369]\d{7}$/.test(digits))return true;
+    const clean=text.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    for(let i=0;i+15<=clean.length;i++)if(/^[A-Z]{2}\d\d/.test(clean.slice(i,i+4))){
+      const rest=clean.slice(i,i+34);
+      for(let end=rest.length;end>=15;end--)if(mod97(rest,end))return true;
+    }
+    return false;
+  }
+  // Text som visas eller kopieras: varje sammanhängande sifferföljd granskas lika strängt som ett fält.
+  const run=/\d(?:[ ,./_·+()\-]{0,3}\d){8,60}/g;
+  const strict=value=>mask(value).replace(run,m=>unsafe(m)?'…':m);
+  const codeWords='(?:cvv2?|cvc2?|otp|2fa|mfa|totp|pin(?:[- ]?kod(?:en)?|[- ]?code)?|token)(?![\\p{L}])|engångs(?:kod|lösen)|(?:verifierings|verifikations|säkerhets|inloggnings|aktiverings|autentiserings|kontroll|återställnings|bekräftelse|bankid)[- ]?kod|(?:verification|security|recovery|activation|authentication|login|sign.in|access|one.time) (?:code|pin|pass)';
+  const passWords='password|passwd|pwd|passcode|passphrase|lösenord|lösenfras|(?:pass|lösen)(?![\\p{L}])';
+  const START='(?:^|[^\\p{L}\\d])';
+  const word=new RegExp(START+'(?:'+codeWords+'|(?:kortnummer|card number|reset|bankid)(?![\\p{L}]))|'+START+'(?:pass|lösen)\\s{0,2}[:=]|password|passwd|passcode|passphrase|lösenord|lösenfras|återställ|leveransadress|fakturaadress|hemadress|(?:delivery|billing|shipping|home) address','iu');
+  // Ett faktiskt värde efter ordet gör hela mejlet till ett säkerhetsmeddelande.
+  const given=new RegExp([
+    START+'(?:'+passWords+')[^\\n:=]{0,20}[:=]\\s{0,4}(?!https?:)\\S',
+    '(?:lösenord|lösenordet|lösenfras|password|passcode|passphrase)\\s(?:är|blir|is|was)\\s{0,2}:?\\s{0,2}(?!(?:inte|nu|ej|personligt|ändrat|uppdaterat|återställt|giltigt|minst|skyddat|viktigt|not|now|required|changed|updated|reset|protected|personal|important)(?![\\p{L}]))\\S',
+    START+'(?:'+codeWords+')[^\\n\\d]{0,30}\\d[\\d -]{3,9}(?!\\d)',
+    START+'(?:'+codeWords+')\\s{0,3}[:=]?\\s{0,2}\\n\\s{0,3}\\d[\\d -]{3,8}(?:\\n|$)',
+    START+'(?:'+codeWords+')\\s{0,2}[:=]\\s{0,4}(?=[A-Z-]{0,11}\\d)[A-Z0-9-]{4,12}(?![\\p{L}])',
+    START+'(?:kod|koden|code)\\s{0,2}(?:är|is|:)\\s{0,2}:?\\s{0,2}\\d[\\d -]{3,8}(?!\\d)'
+  ].join('|'),'iu');
+  const cut=new RegExp('(?:'+word.source+'|'+given.source+').*','isu');
+  // Korta etiketter: mappnamn och banktext. Allt från det känsliga ordet och framåt tas bort.
+  function describe(value){
+    return strict(tidy(String(value))).replace(/(?:\d[ -]?){13,19}/g,'…').replace(cut,m=>(/[\s…]/.test(m[0])?m[0]:'')+'…');
+  }
   // Normalisera osynliga tecken och sammansatta bokstäver så att filter inte kan kringgås.
   function tidy(value){
     return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u00ad\u034f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'')
@@ -64,14 +130,21 @@ const Shield=(()=>{
   // Annars tas bara meningar med känsliga ord bort, så att ett kvitto med
   // "Glömt lösenord?" i sidfoten fortfarande kan granskas.
   function mail(subject,body){
-    const head=squeeze(tidy(subject)),text=squeeze(tidy(body));
+    // Adresser tas bort först. Parametrar som token= är inga koder i mejltexten.
+    const head=squeeze(tidy(subject)),text=squeeze(tidy(body)).replace(/https?:\/\/\S{0,2048}/gi,'https://');
     if(word.test(head)||given.test(text))return null;
-    const clean=text.replace(/https?:\/\/\S{0,2048}/gi,'https://')
-      .replace(card,(all,number)=>all.replace(number,'\u0001'));
+    const clean=text.replace(card,(all,number)=>all.replace(number,'\u0001'));
     const parts=clean.match(/[^\n.!?;|]*[\n.!?;|]?/g)||[];
     return {subject:mask(head),body:squeeze(mask(parts.filter(s=>!s.includes('\u0001')&&!word.test(s)).join('')))};
   }
-  return Object.freeze({mask,mail,tidy});
+  // Självtest inför bankimport. Ett skadat filter ska stoppa visningen, inte släppa igenom råtext.
+  function healthy(){
+    try{
+      return mask('4111 1111 1111 1111')==='…'&&describe('A SE45 5000 0000 0583 9825 7466')==='A …'&&
+        unsafe('DEMO-8112289874')&&!unsafe('C-129')&&describe('Studio 99')==='Studio 99'&&mail('A','Din engångskod är 123456')===null;
+    }catch{return false}
+  }
+  return Object.freeze({mask,strict,mail,tidy,unsafe,describe,healthy});
 })();
 // </shield>
 // Bara kostnad och löpnummer går till den gemensamma kön i huvudfliken.
@@ -225,22 +298,32 @@ function decodeText(bytes,headers){
   const charset=type.match(/charset\s?=\s?"?([a-z0-9-]{3,20})/i)?.[1].toLowerCase();
   return new TextDecoder(['iso-8859-2','iso-8859-15','windows-1250','windows-1251','koi8-r'].includes(charset)?charset:'windows-1252').decode(bytes);
 }
+// Behåll början och slutet av långa texter. Kvittouppgifter ligger ofta sist.
+function clip(text,limit){
+  if(text.length<=limit)return text;
+  const tail=Math.floor(limit/4);
+  return text.slice(0,limit-tail-1)+'\n'+text.slice(-tail);
+}
 function gmailBody(part,depth=0,flags={}){
   flags.left??=480000;
-  if(depth>12||flags.left<=0||part.filename||part.body?.attachmentId||part.headers?.some(h=>
+  if(depth>12||flags.left<=0){flags.limited=true;return ''}
+  if(part.filename||part.body?.attachmentId||part.headers?.some(h=>
       h.name.toLowerCase()==='content-disposition'&&/attachment/i.test(h.value)))return '';
   if(part.mimeType?.startsWith('multipart/')){
+    if(part.parts?.length>100)flags.limited=true;
     const parts=(part.parts||[]).slice(0,100);
+    const cap=text=>{if(text.length>100000)flags.limited=true;return clip(text,100000)};
     const text=part.mimeType==='multipart/alternative'&&parts.find(p=>p.mimeType==='text/plain'&&!p.filename);
     if(text){
       const body=gmailBody(text,depth+1,flags);
       // En kort textversion är ofta bara en hänvisning till HTML-versionen.
-      if(body.trim().length>=160)return body.slice(0,100000);
-      return [body,...parts.filter(p=>p!==text).map(p=>gmailBody(p,depth+1,flags))].join('\n').slice(0,100000);
+      if(body.trim().length>=160)return cap(body);
+      return cap([body,...parts.filter(p=>p!==text).map(p=>gmailBody(p,depth+1,flags))].join('\n'));
     }
-    return parts.map(p=>gmailBody(p,depth+1,flags)).join('\n').slice(0,100000);
+    return cap(parts.map(p=>gmailBody(p,depth+1,flags)).join('\n'));
   }
   if(!['text/plain','text/html'].includes(part.mimeType)||!part.body?.data)return '';
+  if(part.body.data.length>240000)flags.limited=true;
   const data=part.body.data.slice(0,240000).replace(/-/g,'+').replace(/_/g,'/');
   flags.left-=data.length;
   const binary=atob(data),bytes=new Uint8Array(binary.length);
@@ -269,7 +352,13 @@ const clue=/abonnem|prenumer|medlem|subscri|member|renew|förny|receipt|kvitt|in
 // Endast fasta termer får bli Gmail-frågor. Inga bankfält interpoleras.
 const summaries=new Map();
 // Mejl där bara rubrik och förhandstext granskats. Räknas aldrig som fullständig analys.
-const screened=new Set();
+// Domänen sparas så att bortvalet kan omprövas när ny kunskap tillkommer.
+const screened=new Map();
+// Mejl utan träff där bara en del av innehållet kunde analyseras.
+const limited=new Set();
+// Domäner med verkliga träffar i den här sessionen.
+const trusted=new Set();
+const learn=hit=>{if(hit&&!hit.blocked&&!hit.risk&&hit.domain)trusted.add(hit.domain)};
 function hunterQuery(names){
   const allowed='ccbill verotel vtsup epoch segpay apple google paypal klarna stripe paddle adyen fastspring '+
     '2checkout cleverbridge xsolla digitalriver qliro probiller';
@@ -298,7 +387,7 @@ async function changes(a,signal,task){
         for(const field of ['messagesAdded','labelsAdded','labelsRemoved'])
           for(const change of row[field]||[])deleted.add(String(change.message.id));
       }
-      for(const id of deleted){summaries.delete(id);screened.delete(id)}
+      for(const id of deleted){summaries.delete(id);screened.delete(id);limited.delete(id)}
       if(deleted.size)postMessage({type:'deleted',ids:[...deleted]});
       if(!page.nextPageToken){task.nextHistory=page.historyId||a.history;return}
       if(pages.has(page.nextPageToken))fail('pagination');
@@ -306,7 +395,7 @@ async function changes(a,signal,task){
     }
   }catch(e){
     if(e.message!=='missing')throw e;
-    summaries.clear();screened.clear();
+    summaries.clear();screened.clear();limited.clear();trusted.clear();
     postMessage({type:'invalidate'});
     task.nextHistory=(await request(a,GMAIL+'/profile',signal)).historyId;
   }
@@ -324,12 +413,17 @@ async function readFull(a,job,id,signal,visit,progress){
   if(!job.force&&summaries.has(id)){
     const hit=summaries.get(id);
     if(hit&&hit.time>=job.from)postMessage({type:'hit',hit,cached:true});
-    if(!hit||hit.time>=job.from){job.count++;job.reused++}
+    if(!hit||hit.time>=job.from){job.count++;job.reused++;if(hit?.limited)job.limited++}
     job.seen.add(id);
     if(job.reused%100===0){
       progress();
       await new Promise(resolve=>setTimeout(resolve,0));
     }
+    return;
+  }
+  if(!job.force&&limited.has(id)){
+    // Samma gränser gäller vid ny läsning. Återanvänd bedömningen men fortsätt varna.
+    job.count++;job.reused++;job.limited++;job.seen.add(id);
     return;
   }
   let m;
@@ -345,24 +439,25 @@ async function readFull(a,job,id,signal,visit,progress){
       let body='';
       const flags={};
       try{body=gmailBody(m.payload,0,flags)}catch{job.skipped++;flags.incomplete=true}
-      visit({incomplete:flags.incomplete,gmailId:id,links:flags.links,date:+m.internalDate,subject:header('subject'),sender:header('from'),body:body||m.snippet||'',
+      visit({incomplete:flags.incomplete,limited:flags.limited,gmailId:id,links:flags.links,date:+m.internalDate,subject:header('subject'),sender:header('from'),body:body||m.snippet||'',
         folder:folders.join(' / '),risk:ids.some(id=>['SPAM','TRASH','SENT'].includes(id))||
         /(?:dmarc|spf|dkim)=(?:fail|softfail)/i.test(header('authentication-results'))});
     }
   }
   job.seen.add(id);
 }
+const relevantDomain=domain=>!domain||trusted.has(domain)||processorHost(domain)||
+  brands.some(([,host])=>domain===host||domain.endsWith('.'+host));
 // Vid minsta tvekan läses hela mejlet. Saknad förhandstext räcker som skäl.
 function worthReading(m,job){
   if(typeof m.snippet!=='string'||m.snippet.trim().length<12)return true;
-  const domain=domainOf(headerOf(m,'from'));
-  if(!domain||job.domains.has(domain)||processorHost(domain)||
-     brands.some(([,host])=>domain===host||domain.endsWith('.'+host)))return true;
+  if(relevantDomain(domainOf(headerOf(m,'from'))))return true;
   return clue.test(Shield.tidy(headerOf(m,'subject').slice(0,512)+'\n'+m.snippet.slice(0,1000)));
 }
 async function screen(a,job,id,signal,visit,progress){
-  if(!job.force&&summaries.has(id)||job.direct)return readFull(a,job,id,signal,visit,progress);
+  if(!job.force&&(summaries.has(id)||limited.has(id)||screened.has(id)&&relevantDomain(screened.get(id)))||job.direct)return readFull(a,job,id,signal,visit,progress);
   if(!job.force&&screened.has(id)){
+    job.dropped.set(id,screened.get(id));
     job.seen.add(id);job.count++;job.reused++;job.screened++;
     if(job.reused%100===0){progress();await new Promise(resolve=>setTimeout(resolve,0))}
     return;
@@ -378,7 +473,8 @@ async function screen(a,job,id,signal,visit,progress){
     if(++job.worth>job.tried*2/3&&job.tried>=60)job.direct=true;
     return readFull(a,job,id,signal,visit,progress);
   }
-  screened.add(id);
+  const domain=domainOf(headerOf(m,'from'));
+  screened.set(id,domain);job.dropped.set(id,domain);
   job.seen.add(id);job.count++;job.screened++;
   if(job.count%20===0)progress();
 }
@@ -431,8 +527,20 @@ async function planned(a,job,signal,visit,progress){
     plan.all.clear();plan.wide.clear();
     job.exact=true;plan.step=3;progress();
   }
+  if(plan.again)await lanes(job,plan.again,job.parallel,signal,(id,s)=>readFull(a,job,id,s,visit,progress));
   await lanes(job,plan.first,job.parallel,signal,(id,s)=>readFull(a,job,id,s,visit,progress));
   await lanes(job,plan.rest,job.parallel*2,signal,(id,s)=>screen(a,job,id,s,visit,progress));
+  // En träff sent i körningen kan ge skäl att läsa tidigare bortval från samma domän.
+  for(;;){
+    const again=[...job.dropped].filter(([,domain])=>relevantDomain(domain)).map(([id])=>id);
+    if(!again.length)break;
+    for(const id of again){
+      job.dropped.delete(id);screened.delete(id);
+      job.seen.delete(id);job.count--;job.screened--;
+      plan.again??=[];plan.again.push(id);
+    }
+    await lanes(job,plan.again,job.parallel,signal,(id,s)=>readFull(a,job,id,s,visit,progress));
+  }
 }
 async function gmail(a,job,signal,visit,progress){
   if(job.mode==='smart')return planned(a,job,signal,visit,progress);
@@ -605,11 +713,12 @@ const identifiers=[
 ];
 // Uppmaningar som ofta används i nätfiske. Vanliga sidfötter om konto och betalning räcker inte.
 const phishing=/verify (?:your )?(?:account|identity)|verifiera (?:ditt )?(?:konto|bankid)|(?:bekräfta|verifiera|identifiera dig|legitimera dig|logga in) med (?:mobilt )?bankid|bankid.{0,40}(?:spärr|upphör|löper ut|går ut)|bitcoin|(?:pay|send).{0,30}gift card|(?:betala|skicka).{0,30}presentkort|urgent action|omedelbar åtgärd/i;
+const tooLong=m=>m.subject.length>512||m.body.length>80000;
 function shielded(m){
   if(m.shielded)return m;
-  const subject=m.subject.slice(0,512),body=m.body.slice(0,80000);
+  const subject=m.subject.slice(0,512),body=clip(m.body,80000);
   const safe=Shield.mail(subject,body);
-  return safe&&{...m,...safe,shielded:true,folder:Shield.mask(m.folder),
+  return safe&&{...m,...safe,shielded:true,folder:Shield.describe(m.folder.slice(0,350)),limited:!!m.limited||tooLong(m),
     suspicious:phishing.test(Shield.tidy(subject+'\n'+body)),links:m.links||/https?:\/\/|www\./i.test(body)};
 }
 function detailsFrom(body,conflicts=[]){
@@ -623,6 +732,8 @@ function detailsFrom(body,conflicts=[]){
     const field=identifiers.find(([,re])=>re.test(label)||re.test(stem))?.[0];
     if(!field||conflicts.includes(field))continue;
     const value=pair[3];
+    // Kassera hela uppgiften om någon del kan vara ett känsligt nummer.
+    if(Shield.unsafe(value)){conflicts.push(field);delete values[field];continue}
     if(field.endsWith('nummer')&&label===stem&&pair[2]!=='#')continue;
     const email=/^[a-z0-9._+-]{1,60}@[a-z0-9.-]{1,60}\.[a-z]{2,20}$/i.test(value);
     const valid=field.endsWith('datum')?/^\d{4}-\d\d-\d\d$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().startsWith(value):
@@ -638,6 +749,13 @@ function detailsFrom(body,conflicts=[]){
   return values;
 }
 
+// Sista kontrollen innan ett resultat lämnar arbetaren. Oberoende av hur fälten togs fram.
+function cleanHit(h){
+  if(!h)return h;
+  for(const key of ['service','provider','domain','folder'])if(typeof h[key]==='string')h[key]=Shield.describe(h[key]);
+  h.fields=Object.fromEntries(Object.entries(h.fields||{}).filter(([,value])=>!Shield.unsafe(value)));
+  return h;
+}
 function analyse(m){
   if(!Number.isFinite(m.date)||m.date<0||m.date>Date.now()+86400000)return;
   m=shielded(m);
@@ -685,7 +803,7 @@ function analyse(m){
 let account,controller,expiry;
 function sessionState(){
   // Avsiktligt bara analysdata och historikmarkör, aldrig kontots åtkomst.
-  return {summaries,screened,history:account?.history};
+  return {summaries,screened,limited,history:account?.history};
 }
 function forget(){
   clearTimeout(expiry);
@@ -716,27 +834,25 @@ async function renew(grant){
     reply(true);
   }catch{reply(false,'error')}finally{next.token=''}
 }
-// Åtkomsten lämnar aldrig arbetaren. Svaret från Google kan vara oläsbart här (CORS),
-// så resultatet bekräftas genom att samma åtkomst nekas med 401.
+// Åtkomsten lämnar aldrig arbetaren. Bara ett läsbart framgångssvar från Googles
+// återkallelsetjänst räknas som bekräftelse. Nätfel, oläsbara svar, utgången tid och
+// ogiltig token säger inget säkert om medgivandet hos Google.
 async function revoke(){
   const a=account;
-  let result='expired';
-  if(a?.provider==='gmail'&&a.token&&Date.now()<a.expires){
+  let result='expired',token=a?.token;
+  if(a?.provider==='gmail'&&token&&Date.now()<a.expires){
     result='unknown';
-    const probe={provider:'gmail',token:a.token,expires:a.expires};
     controller?.abort();
     const limit=new AbortController(),timer=setTimeout(()=>limit.abort(),30000);
     try{
-      await fetch(REVOKE,{method:'POST',body:new URLSearchParams({token:probe.token}),cache:'no-store',
-        credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:limit.signal}).catch(()=>{});
-      for(const wait of [0,1500,4000]){
-        await new Promise(resolve=>setTimeout(resolve,wait));
-        try{await request(probe,GMAIL+'/profile',limit.signal)}
-        catch(e){if(e.message==='expired')result='confirmed';break}
-      }
-    }catch{}finally{clearTimeout(timer);probe.token=''}
+      const response=await fetch(REVOKE,{method:'POST',body:new URLSearchParams({token}),mode:'cors',cache:'no-store',
+        credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:limit.signal});
+      if(response.ok===true)result='confirmed';
+      else if(response.status===400&&(await response.json().catch(()=>({}))).error==='invalid_token')result='invalid';
+    }catch{}finally{clearTimeout(timer);token=''}
   }
-  job=null;forget();summaries.clear();screened.clear();
+  token='';job=null;forget();
+  summaries.clear();screened.clear();limited.clear();trusted.clear();
   postMessage({type:'revoked',result});
 }
 async function connect(data,signal){
@@ -774,20 +890,24 @@ function outlook(){
   return first*60+Math.max(0,rest)*(job.direct?60:20+60*(job.tried>=20?job.worth/job.tried:.25));
 }
 function stats(){
-  return job?{count:job.count,reused:job.reused,estimate:job.estimate,skipped:job.skipped,screened:job.screened,
+  return job?{count:job.count,reused:job.reused,estimate:job.estimate,skipped:job.skipped,screened:job.screened,limited:job.limited,
     remaining:job.remember?(job.plan?[...job.plan.first,...job.plan.rest]:job.page)?.filter(id=>!job.seen.has(id)):undefined,
     found:job.found,exact:job.exact,wait:job.wait,network:job.network,spent:job.spent,left:outlook()}:{};
 }
 async function search(data,signal){
   if(data.type==='search'){
-    job={remember:data.remember,force:!!data.force,reused:0,screened:0,tried:0,worth:0,spent:0,domains:new Set(),parallel:data.parallel||1,network:0,wait:0,providers:data.providers||[],mode:data.mode,from:data.from,count:0,skipped:0,seen:new Set(),urls:new Set()};
+    job={remember:data.remember,force:!!data.force,reused:0,screened:0,tried:0,worth:0,spent:0,dropped:new Map(),limited:0,parallel:data.parallel||1,network:0,wait:0,providers:data.providers||[],mode:data.mode,from:data.from,count:0,skipped:0,seen:new Set(),urls:new Set()};
   }else if(!job)fail('missing');
   const progress=()=>postMessage({type:'progress',...stats()});
   const visit=m=>{
-    const hit=reviewMessage(m);
+    const part=!!m.limited||tooLong(m);
+    const hit=cleanHit(reviewMessage(m));
+    if(hit&&part)hit.limited=true;
+    if(part)job.limited++;
     if(m.gmailId){
       if(hit)hit.gmailId=m.gmailId;
-      if(!m.incomplete)summaries.set(m.gmailId,hit||null);
+      if(!m.incomplete&&!hit&&part)limited.add(m.gmailId);
+      else if(!m.incomplete)summaries.set(m.gmailId,hit||null);
       else{
         summaries.delete(m.gmailId);
         if(job.remember)postMessage({type:'uncached',id:m.gmailId});
@@ -795,16 +915,29 @@ async function search(data,signal){
       if(job.remember&&!hit&&!m.incomplete)postMessage({type:'negative',id:m.gmailId});
     }
     job.count++;
-    if(hit&&!hit.blocked&&hit.domain)job.domains.add(hit.domain);
+    learn(hit);
     if(hit){hit.sequence=job.count;postMessage({type:'hit',hit,incomplete:m.incomplete})}
     if(job.count===1||job.count%20===0||Date.now()-(job.progressAt||0)>=4500){job.progressAt=Date.now();progress()}
   };
+  // Träffar från tidigare sökningar i sessionen ger också domänkunskap.
+  for(const hit of summaries.values())learn(hit);
   await adapters[account.provider].scan(account,job,signal,visit,progress);
   if(!job.skipped&&job.nextHistory)account.history=job.nextHistory;
   postMessage({type:'done',history:account.history,...stats()});
   job=null;
 }
+// Provar nätspärren mot appens egen fil, som finns på servern och annars hade laddats.
+async function policyTest(){
+  let violation=false,resolved=false;
+  const note=e=>{if(/connect-src|default-src/.test(e.effectiveDirective||e.violatedDirective||''))violation=true};
+  self.addEventListener('securitypolicyviolation',note);
+  try{await fetch('./manifest.webmanifest',{cache:'no-store',credentials:'omit'});resolved=true}catch{}
+  await new Promise(resolve=>setTimeout(resolve,150));
+  self.removeEventListener('securitypolicyviolation',note);
+  postMessage({type:'policy',violation,resolved});
+}
 self.onmessage=async({data})=>{
+  if(data.type==='policy-test'){await policyTest();return}
   if(data.type==='version'){postMessage({type:'version',version:'0.7.6'});return}
   if(data.type==='permit'){
     waiting.get(data.id)?.();
@@ -826,7 +959,8 @@ self.onmessage=async({data})=>{
       job=data.job;
       if(data.cache){
         for(const [id,hit] of data.cache.summaries)summaries.set(id,hit);
-        for(const id of data.cache.screened||[])screened.add(id);
+        for(const [id,domain] of data.cache.screened||[])screened.set(id,domain);
+        for(const id of data.cache.limited||[])limited.add(id);
         account.history=data.cache.history||account.history;
       }
     }
@@ -863,6 +997,9 @@ function contextOf(raw,folder){
 const instalment=/delbetal|avbetal|pay in \d|instal+ment|köp nu.{0,12}betala sen/i;
 const credit=/kredit(?:gräns|belopp|utrymme|kort|erbjudande|limit)?\b|kreditavtal|låne|(?:^|\s)lån\b|total skuld|credit (?:limit|offer|balance)|\bloan\b|ränta|skuldsaldo/i;
 const once=/engångsköp|engångsbetalning|one[- ]time (?:purchase|payment)|non[- ]recurring|ej återkommande/i;
+const freeText=/gratis (?:medlemskap|medlem)|kostnadsfritt medlemskap|free membership|membership is free|avgiftsfritt|utan medlemsavgift/i;
+// Uppmaningar och valbara erbjudanden. Sådana meningar beskriver inte den aktuella betalningen.
+const offer=/skaffa|ansök|behöver du|vill du|välj (?:att|själv)|du kan|kan du|möjlighet|dela upp|låna |låna$|upp till|från \d|gå med|bli medlem|prova|testa|jämför|erbjud|apply (?:now|for|today)|get (?:a|your) |do you need|you can|split (?:your|the)|join (?:now|us|our)|up to|from \d/i;
 const excluded=['Kundklubb','Bonusprogram','Gratis medlemskap','Nyhetsbrev','Förbrukning','Reklam','Engångsköp','Avbetalning','Kredit','Faktura','Okänd betalning','Otillräckligt'];
 function reviewMessage(m){
   if(!Number.isFinite(m.date)||m.date<0||m.date>Date.now()+86400000)return;
@@ -874,7 +1011,7 @@ function reviewMessage(m){
   const hostCandidate=domain.match(/(?:^|\.)(paypal|klarna|stripe|paddle|ccbill|segpay|adyen|vtsup|fastspring|epoch|verotel|apple|google|2checkout|cleverbridge|xsolla|digitalriver|qliro|probiller)\.(?:com|net|eu|se)$/)?.[1];
   const host=hostCandidate&&processorHost(domain)?hostCandidate:null;
   const generic=raw.match(/(?:^|\n)\s*(?:payment processor|payment processed by|betalningsförmedlare|betalningen hanteras av)\s*:?\s*([\p{L}\d][\p{L}\d &-]{1,34})(?=\s*(?:[|;,\n]|$))/imu)?.[1]?.trim();
-  const free=/gratis (?:medlemskap|medlem)|kostnadsfritt medlemskap|free membership|membership is free|avgiftsfritt|utan medlemsavgift/i.test(raw);
+  const free=freeText.test(raw);
   const club=/kundklubb|customer club/i.test(raw);
   const bonus=/bonusprogram|bonuspoäng|loyalty (?:program|points)|rewards program/i.test(raw);
   const usage=/elfaktura|elavtal|elhandel|elnät|förbrukningsbaserad|elförbrukning|electricity (?:bill|usage)|\bkwh\b|vattenförbrukning/i.test(raw);
@@ -917,14 +1054,19 @@ function reviewMessage(m){
     ctx.proof&&(upcoming||/förnyat|prishöjning|nytt pris|price (?:change|increase)|aktivt? abonnemang|active subscription/i.test(clean)));
   if(!h.next&&(trial||upcoming))h.next=writtenDate(clean,m.date);
   const paidPlan=paid&&/betalt medlemskap|medlemsavgift|paid membership|subscription (?:fee|payment)|abonnemangsavgift/i.test(clean);
+  // När mejlet har en egen personlig betalning eller avtalsbekräftelse bedöms övriga kategorier
+  // bara på meningar som inte är erbjudanden. Annars gäller hela mejlet, som tidigare.
+  const settled=ctx.proof&&recurring&&(paid||confirmed||upcoming);
+  const scope=settled?ctx.usable.filter(s=>!offer.test(s)).join('\n'):raw;
+  h.settled=settled;
   let kind,reason;
-  if(instalment.test(raw)) [kind,reason]=['Avbetalning','Delbetalning eller avbetalningsplan'];
-  else if(credit.test(raw)) [kind,reason]=['Kredit','Kredit, lån eller skuld'];
-  else if(once.test(raw)) [kind,reason]=['Engångsköp','Uttryckligen ett enstaka köp'];
+  if(instalment.test(scope)) [kind,reason]=['Avbetalning','Delbetalning eller avbetalningsplan'];
+  else if(credit.test(scope)) [kind,reason]=['Kredit','Kredit, lån eller skuld'];
+  else if(once.test(scope)) [kind,reason]=['Engångsköp','Uttryckligen ett enstaka köp'];
   else if(usage) [kind,reason]=['Förbrukning','Förbrukningsberoende belopp ger ingen fast abonnemangsavgift'];
-  else if(free&&!trial) [kind,reason]=['Gratis medlemskap','Avgiftsfritt medlemskap'];
-  else if(club&&!paidPlan) [kind,reason]=['Kundklubb','Kundklubb utan styrkt abonnemangsavgift'];
-  else if(bonus&&!paidPlan) [kind,reason]=['Bonusprogram','Bonusinformation utan styrkt avgift'];
+  else if((settled?freeText.test(scope):free)&&!trial) [kind,reason]=['Gratis medlemskap','Avgiftsfritt medlemskap'];
+  else if((settled?/kundklubb|customer club/i.test(scope):club)&&!paidPlan) [kind,reason]=['Kundklubb','Kundklubb utan styrkt abonnemangsavgift'];
+  else if((settled?/bonusprogram|bonuspoäng|loyalty (?:program|points)|rewards program/i.test(scope):bonus)&&!paidPlan) [kind,reason]=['Bonusprogram','Bonusinformation utan styrkt avgift'];
   else if(/nyhetsbrev|newsletter/i.test(raw)&&!paid&&!confirmed&&!ended) [kind,reason]=['Nyhetsbrev','Nyhetsbrev utan betalningsbesked'];
   else if(ctx.marketing) [kind,reason]=['Reklam','Erbjudande utan personlig bekräftelse'];
   else if(h.unresolved) [kind,reason]=['Okänd betalning','Förmedlare utan identifierad säljare'];
@@ -953,6 +1095,7 @@ function reviewMessage(m){
   Object.assign(h,{kind,reason:reason+(ctx.category?' · Gmail Kampanjer':''),blocked,proof:proof&&kind!=='Konto',paid,recurring,
     fields:blocked&&!['Faktura','Okänd betalning'].includes(kind)?{}:fields,detected:h.detected.length?h.detected:[kind]});
   h.fee=pricing(ctx,h);
+  delete h.settled;
   h.cents=h.fee?.cents||0;
   if(blocked)Object.assign(h,{period:0,next:''});
   return h;
@@ -982,6 +1125,7 @@ function pricing(ctx,h){
   if(h.blocked||h.generic||!h.proof||h.risk||['Avslutat','Provperiod'].includes(h.kind))return;
   const charges=[],other=[];
   for(const part of ctx.usable){
+    if(h.settled&&(offer.test(part)||credit.test(part)||instalment.test(part)||once.test(part)))continue;
     if(/faktura(?:belopp|total)|totalt|total due|balance|skuld|avgift för uppsägning|uppsägningsavgift|cancellation fee|ordinarie|regular price|sparar|discount|rabatt|från endast|up to|upp till|frakt|moms|tax\b/i.test(part))continue;
     const change=/prishöjning|priset höjs|nytt pris|price (?:increase|change)|new price/i.test(part);
     const line=change?part.split(/\s(?:till|to)\s/i).at(-1):part;

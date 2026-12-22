@@ -1,4 +1,4 @@
-<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102e49"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-5IiDjWEloAD2iedA4wXTDakkaH8ZP9Jlka2w3d+x33M='; style-src 'sha256-RFJBg+py4S5siKSNM4c9Uk0kMMNbEv+CCWDuNn0yNZA='; worker-src 'self'; manifest-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
+<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102e49"><meta name="apple-mobile-web-app-capable" content="yes"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-lnnnWelDuJqVKSRymek8MbwN8VW7lK8nL2IBj+UcFCE='; style-src 'sha256-RFJBg+py4S5siKSNM4c9Uk0kMMNbEv+CCWDuNn0yNZA='; worker-src 'self'; manifest-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./touch.png">
@@ -133,14 +133,14 @@ dialog button{width:100%;margin-top:8px}
 <h2>Smart Memory · frivilligt bankminne</h2>
 <p id="mem-state" role="status">Kontrollerar lokal lagring …</p>
 <details id="mem-controls"><summary>Hantera krypterat analysminne</summary>
-<p>Endast bankserier du väljer att spara och dina egna namn och klassificeringar för dessa kan ingå i minnet och kopian. Gmail-resultat, kontokopplingar och val på e-postkort stannar i sessionen. Äldre minnen och kopior blockeras. Radera äldre minnen nedan och kopior i Filer separat.</p>
+<p>Endast bankserier du väljer att spara kan ingå i minnet och kopian. Egna namn och klassificeringar följer bara med när du väljer Spara även i bankminnet på kortet. Gmail-resultat, kontokopplingar och val på e-postkort stannar i sessionen. Äldre minnen och kopior blockeras. Radera äldre minnen nedan och kopior i Filer separat.</p>
 <p>Välj en separat lång lösenfras. Utan den kan varken vi eller du återställa minnet. Safari kan rensa webbplatsdata, särskilt i privat läge. Spara en krypterad kopia i Filer. Rensa på sidan tömmer arbetsvyn. Radera minnet här för permanent borttagning på enheten.</p>
 <div id="mem-entry">
 <label>Lösenfras, minst 12 tecken <input type="password" autocomplete="off" id="mem-pass" maxlength="512"></label>
 <div class="actions"><button id="mem-create" disabled>Aktivera analysminne</button><button id="mem-open" hidden>Lås upp</button>
 <label class="pick" id="mem-import" hidden>Importera krypterad kopia<input type="file" id="mem-file" accept=".sfm"></label></div></div>
 <div id="mem-active" hidden>
-<label><input type="checkbox" id="mem-bank"> Spara härledda bankserier och egna val tills jag raderar dem</label>
+<label><input type="checkbox" id="mem-bank"> Spara härledda bankserier tills jag raderar dem</label>
 <p><label>Lås efter inaktivitet <select id="mem-delay"><option value="5">5 minuter</option><option value="15" selected>15 minuter</option><option value="60">60 minuter</option></select></label></p>
 <div id="mem-gmail" hidden><p id="mem-info"></p><label>Gmail-konto <select id="mem-owner"></select></label>
 <div class="actions"><button id="mem-continue">Fortsätt tidigare sökning</button><button id="mem-sync">Sök endast efter nya och ändrade mejl</button>
@@ -244,6 +244,149 @@ dialog button{width:100%;margin-top:8px}
 <p>Kontoutdrag bearbetas lokalt. Om du väljer bankminne sparas krypterade serier med normaliserat namn, datum, belopp och egna val på enheten tills du raderar dem eller webbläsaren rensar lagringen. Radera i Smart Memory och ta bort egna kopior separat. Lämna aldrig privata uppgifter i offentliga felrapporter.</p></section>
 <section id="villkor"><h2>Användarvillkor</h2><p>Använd endast uppgifter som du har rätt att behandla. Kontrollera resultat, avtalsvillkor och mottagare själv. Appen skickar inga mejl och avslutar inga avtal. Skydda lösenfras och säkerhetskopior. Förlorad lösenfras kan inte återställas.</p></section></main><script>
 'use strict';
+// <shield> Källa: shield.js. tools/seal.py kopierar blocket till index.html, email.js och mail-worker.js.
+// Lokalt integritetsfilter utan nätanrop. Varje miljö har en egen kopia så att ett fel i en modul
+// inte tar bort skyddet i en annan. Kompletterar fältlistor, kontoisolering och nätspärrar.
+var Shield=(()=>{
+  const luhn=s=>{
+    let sum=0;
+    for(let i=s.length-1,twice=false;i>=0;i--,twice=!twice){
+      let n=s.charCodeAt(i)-48;
+      if(twice&&(n*=2)>9)n-=9;
+      sum+=n;
+    }
+    return sum%10===0;
+  };
+  function mod97(clean,end){
+    let rest=0;
+    for(const ch of clean.slice(4,end)+clean.slice(0,4)){
+      for(const d of String(parseInt(ch,36)))rest=(rest*10+Number(d))%97;
+    }
+    return rest===1;
+  }
+  function iban(s){
+    const clean=s.replace(/[^A-Z0-9]/g,'');
+    // Efterföljande versaler kan ha följt med. Prova kortare längder.
+    for(let end=clean.length;end>=15;end--){
+      if(!mod97(clean,end))continue;
+      let at=0;
+      for(let n=0;n<end;at++)if(/[A-Z0-9]/.test(s[at]))n++;
+      return '…'+s.slice(at);
+    }
+    return s;
+  }
+  const SEP="[ ./_·\\-]";
+  // Mönster med fast övre gräns. Inga nästlade obegränsade upprepningar.
+  const card=/(?:^|[^\d])(\d{13,19}|\d{4}([ .-])\d{4}\2\d{4}\2\d{1,7}|\d{4}([ .-])\d{6}\3\d{4,5})(?!\d)/g;
+  // Alla andra grupperingar. Kräver giltig kontrollsiffra eftersom datum och belopp kan stå intill.
+  const loose=new RegExp('\\d(?:'+SEP+'{0,3}\\d){12,40}','g');
+  function looseCard(run){
+    const parts=[...run.matchAll(/\d+/g)];
+    for(let i=0;i<parts.length;i++){
+      let digits='';
+      for(let j=i;j<parts.length&&digits.length<19;j++){
+        digits+=parts[j][0];
+        if(digits.length>=13&&digits.length<=19&&/^[2-6]/.test(digits)&&luhn(digits)){
+          const end=parts[j].index+parts[j][0].length;
+          return run.slice(0,parts[i].index)+'…'+looseCard(run.slice(end));
+        }
+      }
+    }
+    return run;
+  }
+  const account=new RegExp('((?:^|[^\\p{L}])(?:(?:bank|spar|löne|privat|mottagar|avsändar)?konto(?:nummer|nr)?|clearing(?:nummer|nr)?|account(?: (?:number|nr|no))?|acct|iban|personnummer|personnr|pers\\.?nr|samordningsnummer|social security(?: number)?|ssn)(?![\\p{L}])[ .:#=]{0,6}(?:(?:nr|nummer|no)[ .:#=]{1,4})?)\\d(?:[ .,/_·\\-]{0,3}\\d){5,26}','giu');
+  const person=new RegExp('(^|[^\\d])((?:19|20)?\\d\\d'+SEP+'?(?:0[1-9]|1[0-2])'+SEP+'?(?:0[1-9]|[12]\\d|3[01]|6[1-9]|[78]\\d|9[01])([ ./_·+\\-]{0,3})\\d{4})(?!\\d)','g');
+  const mobile=/(^|[^\d])(?:\+46|0046|0)[ ./_-]?(?:\(0\) ?)?7[02369](?:[ ./_-]{0,2}\d){7}(?!\d)/g;
+  const secret=/\b(?:ya29\.[\w-]{16,512}|AIza[\w-]{30,64}|gh[pousr]_\w{30,255}|github_pat_\w{30,255}|sk-[\w-]{20,255}|xox[abprs]-[\w-]{10,255}|AKIA[A-Z0-9]{16}|eyJ[\w-]{10,2048}\.[\w-]{10,2048}(?:\.[\w-]{0,2048})?)/g;
+  // Andra skrivsätt för samma siffror och bindestreck får inte kringgå mönstren.
+  const plainDigits=s=>s.replace(/[\uff10-\uff19]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0))
+    .replace(/(\d ?)[\u2010-\u2015\u2212\ufe58\ufe63\uff0d](?= ?\d)/g,'$1-');
+  // Maskera värden men behåll texten runt om. Används för bankrader, mappnamn och mejl.
+  function mask(value){
+    // Orimligt många IBAN-liknande följder maskeras utan kontrollräkning.
+    let checks=0;
+    return plainDigits(String(value)).replace(secret,'…')
+      .replace(/(^|[^A-Za-z0-9])([A-Z]{2}\d\d(?:[ .-]?[A-Z0-9]{4}){2,7}(?:[ .-]?[A-Z0-9]{1,3})?)(?![A-Za-z0-9])/g,(all,before,m)=>before+(++checks>200?'…':iban(m)))
+      .replace(account,'$1…')
+      .replace(card,(all,number)=>all.replace(number,'…'))
+      .replace(loose,looseCard)
+      .replace(person,(all,before,number,gap)=>{
+        const digits=number.replace(/\D/g,'');
+        // Ett datum följt av ett fristående tal är oftast datum och belopp.
+        if(digits.length===12&&/^\d{4}\D/.test(number)&&!/[-+]/.test(gap))return all;
+        return luhn(digits.slice(-10))?before+'…':all;
+      })
+      .replace(mobile,'$1…');
+  }
+  // Strängare regel för en enskild identifierare. Skiljetecken, bokstäver och prefix ignoreras helt.
+  // Hellre ett tomt fält än ett känsligt nummer i ett uppsägningsutkast.
+  function unsafe(value){
+    const text=plainDigits(String(value)),digits=text.replace(/\D/g,'');
+    if(digits.length>=13||/\p{Nd}/u.test(text.replace(/\d/g,'')))return true;
+    if(mask(text)!==text)return true;
+    for(const size of [10,12])for(let i=0;i+size<=digits.length;i++){
+      const part=digits.slice(i,i+size),short=part.slice(-10);
+      if((size===10||/^(?:19|20)/.test(part))&&/^\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]|6[1-9]|[78]\d|9[01])/.test(short)&&luhn(short))return true;
+    }
+    if(/(?:46|0)7[02369]\d{7}$/.test(digits))return true;
+    const clean=text.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    for(let i=0;i+15<=clean.length;i++)if(/^[A-Z]{2}\d\d/.test(clean.slice(i,i+4))){
+      const rest=clean.slice(i,i+34);
+      for(let end=rest.length;end>=15;end--)if(mod97(rest,end))return true;
+    }
+    return false;
+  }
+  // Text som visas eller kopieras: varje sammanhängande sifferföljd granskas lika strängt som ett fält.
+  const run=/\d(?:[ ,./_·+()\-]{0,3}\d){8,60}/g;
+  const strict=value=>mask(value).replace(run,m=>unsafe(m)?'…':m);
+  const codeWords='(?:cvv2?|cvc2?|otp|2fa|mfa|totp|pin(?:[- ]?kod(?:en)?|[- ]?code)?|token)(?![\\p{L}])|engångs(?:kod|lösen)|(?:verifierings|verifikations|säkerhets|inloggnings|aktiverings|autentiserings|kontroll|återställnings|bekräftelse|bankid)[- ]?kod|(?:verification|security|recovery|activation|authentication|login|sign.in|access|one.time) (?:code|pin|pass)';
+  const passWords='password|passwd|pwd|passcode|passphrase|lösenord|lösenfras|(?:pass|lösen)(?![\\p{L}])';
+  const START='(?:^|[^\\p{L}\\d])';
+  const word=new RegExp(START+'(?:'+codeWords+'|(?:kortnummer|card number|reset|bankid)(?![\\p{L}]))|'+START+'(?:pass|lösen)\\s{0,2}[:=]|password|passwd|passcode|passphrase|lösenord|lösenfras|återställ|leveransadress|fakturaadress|hemadress|(?:delivery|billing|shipping|home) address','iu');
+  // Ett faktiskt värde efter ordet gör hela mejlet till ett säkerhetsmeddelande.
+  const given=new RegExp([
+    START+'(?:'+passWords+')[^\\n:=]{0,20}[:=]\\s{0,4}(?!https?:)\\S',
+    '(?:lösenord|lösenordet|lösenfras|password|passcode|passphrase)\\s(?:är|blir|is|was)\\s{0,2}:?\\s{0,2}(?!(?:inte|nu|ej|personligt|ändrat|uppdaterat|återställt|giltigt|minst|skyddat|viktigt|not|now|required|changed|updated|reset|protected|personal|important)(?![\\p{L}]))\\S',
+    START+'(?:'+codeWords+')[^\\n\\d]{0,30}\\d[\\d -]{3,9}(?!\\d)',
+    START+'(?:'+codeWords+')\\s{0,3}[:=]?\\s{0,2}\\n\\s{0,3}\\d[\\d -]{3,8}(?:\\n|$)',
+    START+'(?:'+codeWords+')\\s{0,2}[:=]\\s{0,4}(?=[A-Z-]{0,11}\\d)[A-Z0-9-]{4,12}(?![\\p{L}])',
+    START+'(?:kod|koden|code)\\s{0,2}(?:är|is|:)\\s{0,2}:?\\s{0,2}\\d[\\d -]{3,8}(?!\\d)'
+  ].join('|'),'iu');
+  const cut=new RegExp('(?:'+word.source+'|'+given.source+').*','isu');
+  // Korta etiketter: mappnamn och banktext. Allt från det känsliga ordet och framåt tas bort.
+  function describe(value){
+    return strict(tidy(String(value))).replace(/(?:\d[ -]?){13,19}/g,'…').replace(cut,m=>(/[\s…]/.test(m[0])?m[0]:'')+'…');
+  }
+  // Normalisera osynliga tecken och sammansatta bokstäver så att filter inte kan kringgås.
+  function tidy(value){
+    return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u00ad\u034f\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'')
+      .replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g,' ').normalize('NFC');
+  }
+  // Långa blankstegsföljder ger annars kvadratisk tid i senare mönster.
+  const squeeze=s=>s.replace(/\s{2,}/g,m=>m.includes('\n')?'\n':' ');
+  // null betyder säkerhetsmeddelande: varken innehåll eller fält får analyseras.
+  // Annars tas bara meningar med känsliga ord bort, så att ett kvitto med
+  // "Glömt lösenord?" i sidfoten fortfarande kan granskas.
+  function mail(subject,body){
+    // Adresser tas bort först. Parametrar som token= är inga koder i mejltexten.
+    const head=squeeze(tidy(subject)),text=squeeze(tidy(body)).replace(/https?:\/\/\S{0,2048}/gi,'https://');
+    if(word.test(head)||given.test(text))return null;
+    const clean=text.replace(card,(all,number)=>all.replace(number,'\u0001'));
+    const parts=clean.match(/[^\n.!?;|]*[\n.!?;|]?/g)||[];
+    return {subject:mask(head),body:squeeze(mask(parts.filter(s=>!s.includes('\u0001')&&!word.test(s)).join('')))};
+  }
+  // Självtest inför bankimport. Ett skadat filter ska stoppa visningen, inte släppa igenom råtext.
+  function healthy(){
+    try{
+      return mask('4111 1111 1111 1111')==='…'&&describe('A SE45 5000 0000 0583 9825 7466')==='A …'&&
+        unsafe('DEMO-8112289874')&&!unsafe('C-129')&&describe('Studio 99')==='Studio 99'&&mail('A','Din engångskod är 123456')===null;
+    }catch{return false}
+  }
+  return Object.freeze({mask,strict,mail,tidy,unsafe,describe,healthy});
+})();
+// </shield>
+// Fast egen referens. Bankdelen använder aldrig e-postmodulens kod för att skydda text.
+const BankShield=Shield;
 const $=id=>document.getElementById(id);
 function check(ok,msg='Filen är skadad eller har ett format som inte stöds.'){if(!ok)throw new Error(msg)}
 function date(value,excel=false,epoch=false){
@@ -292,12 +435,17 @@ function read(list,excel=false,epoch=false){
  if(i<0)return null;
  return {rows:list.slice(i).filter(r=>r.some(x=>String(x??'').trim())),excel,epoch}
 }
+// Utan fungerande filter visas eller sparas ingenting från utdraget.
+function requireShield(){
+ if(typeof BankShield?.healthy!=='function'||!BankShield.healthy())throw Error('Integritetsskyddet kunde inte starta. Bankanalysen är stoppad och inget från filen visas. Ladda om appen.');
+}
 function setup(data){
+ requireShield();
  ({rows,excel,epoch}=data);check(rows.length>1,'Inga transaktioner hittades.');
  let h=rows[0],indices=columns(h);
  for(let [j,id] of fields.entries()){
  let sel=$(id);sel.replaceChildren(new Option('Välj kolumn','-1'));
- Array.from(h,(x,i)=>sel.add(new Option(String(x||'Kolumn '+(i+1)).slice(0,100),i)));sel.value=indices[j]
+ Array.from(h,(x,i)=>sel.add(new Option(BankShield.describe(String(x||'Kolumn '+(i+1))).slice(0,100),i)));sel.value=indices[j]
  }$('mapping').hidden=false;scan()
 }
 function parseText(b){
@@ -384,7 +532,7 @@ function topic(k){
 
 // Ta bara bort valutabelopp från namnet. Använd bankens bokförda belopp i SEK.
 function merchant(text){
- const d=typeof descriptor==='function'?descriptor(text):null;
+ const d=typeof descriptor==='function'?descriptor(BankShield.describe(text)):null;
  const base=key((d?.parts||text).replace(foreignPrice,' '));
  return base+(d?.contract?' avtal '+d.contract.toLowerCase():'');
 }
@@ -551,7 +699,7 @@ function scan(){
  for(let r of rows.slice(1)){
  if(!excel&&r.length!==rows[0].length){bad++;continue}
  let d=date(r[ids[0]],excel,epoch),a=amount(r[ids[2]]),n=String(r[ids[1]]??'').trim();
- if(typeof safeDescription==="function")n=safeDescription(n);
+ n=BankShield.describe(n).trim();
  if(!d||a===null||!n||n.length>500||(!bookedSEK&&r[currency]&&String(r[currency]).trim().toUpperCase()!=='SEK')){bad++;continue}
  let t=d.getTime()/86400000;latest=Math.max(latest,t);
  if($('sign').value==='negative'?a>=0:a<=0){skip++;continue}
@@ -704,7 +852,7 @@ function render(){
  });
 }
 function reset(){$('scan-feedback').textContent='';bankAnalysis();serial++;rows=[];candidates=[];source='';excel=epoch=false;$('file').value='';$('sign').value='negative';for(let id of fields)$(id).replaceChildren();$('mapping').hidden=true;$('status').textContent='Data rensad.';render()}
-$('file').onchange=async e=>{let f=e.target.files[0];if(!f)return;reset();let id=serial;source=f.name;$('status').textContent='Läser filen lokalt …';try{check(f.size<=8000000,'Välj en fil på högst 8 MB.');let b=new Uint8Array(await f.arrayBuffer());if(id!==serial)return;let data=b[0]===80&&b[1]===75?await unpack(b):parseText(b);if(id===serial)setup(data)}catch(err){if(id!==serial)return;reset();$('status').textContent=err.constructor===Error?err.message:'Kunde inte läsa filen. Kontrollera formatet eller prova CSV.'}};
+$('file').onchange=async e=>{let f=e.target.files[0];if(!f)return;reset();let id=serial;try{requireShield()}catch(err){$('status').textContent=err.message;return}source=BankShield.describe(f.name);$('status').textContent='Läser filen lokalt …';try{check(f.size<=8000000,'Välj en fil på högst 8 MB.');let b=new Uint8Array(await f.arrayBuffer());if(id!==serial)return;let data=b[0]===80&&b[1]===75?await unpack(b):parseText(b);if(id===serial)setup(data)}catch(err){if(id!==serial)return;reset();$('status').textContent=err.constructor===Error?err.message:'Kunde inte läsa filen. Kontrollera formatet eller prova CSV.'}};
 $('mapping').onchange=()=>{$('scan-feedback').textContent='';$('to-common').hidden=true;bankAnalysis();candidates=[];render();$('status').textContent='Tryck på Analysera för att använda ändringarna.'};$('scan').onclick=()=>{
  scan();
  const b=$('scan');
@@ -786,7 +934,7 @@ if('serviceWorker' in navigator&&window.isSecureContext&&location.protocol!=='fi
  }).then(inspect).catch(()=>{status.textContent='Det gick inte att aktivera offlineläget.'});
 }
 </script>
-<script defer src="./mail-queue.js?v=0.7.6" integrity="sha256-QC5+tO8mLE3q9K4gYkReIaqEQwV1MTQ9/yFDM8hSwHY="></script>
-<script defer src="./memory.js?v=0.7.6" integrity="sha256-7dDjr9N/TuWHVVsdX4rGusLNHzkGXWDbTwAzw22tme0="></script>
-<script defer src="./email.js?v=0.7.6" integrity="sha256-f9dCz0RKaBHSyo04czfWukVuTTHsANRskTpAA6kKufY="></script>
+<script defer src="./mail-queue.js?v=0.7.6" integrity="sha256-+LOS0ppahGqjz5k0wUhZh1oGkBH5YgO/SyMVfYvrvQQ="></script>
+<script defer src="./memory.js?v=0.7.6" integrity="sha256-oXuvOd04l0jRZc/+KRdz6i3GunGbtwYZ1iCipcPuzdI="></script>
+<script defer src="./email.js?v=0.7.6" integrity="sha256-LSRV0h+K3CsL38+ZH1Zcnyvasuf047t07+U33DbF/r0="></script>
 </html>

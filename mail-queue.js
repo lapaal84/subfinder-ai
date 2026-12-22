@@ -3,7 +3,7 @@
 // Varje konto flyttas sist efter beviljad biljett.
 function createMailQueue(now=Date.now,schedule=setTimeout,cancel=clearTimeout,ceiling=2){
   const pending=new Map(),limits=new Map();
-  let active=0,timer,next=0,gmailNext=0;
+  let active=0,timer,next=0,gmailNext=0,gate=0;
   function pump(){
     cancel(timer);
     if(active>=8)return;
@@ -14,7 +14,7 @@ function createMailQueue(now=Date.now,schedule=setTimeout,cancel=clearTimeout,ce
       // Fulla svar begränsas av kvoten. Lätta rubriksvar behöver fler samtidiga
       // anrop för att nå samma kvottakt, eftersom svarstiden då är flaskhalsen.
       if(limit.live.size>=(item.cost>20?Math.min(limit.width,ceiling):limit.width))continue;
-      const due=Math.max(next,limit.next,item.cost?gmailNext:0);
+      const due=Math.max(next,limit.next,item.cost?gmailNext:0,item.cost>=5?gate:0);
       if(due>time){wake=Math.min(wake,due);continue}
       pending.delete(owner);
       list.shift();
@@ -37,6 +37,8 @@ function createMailQueue(now=Date.now,schedule=setTimeout,cancel=clearTimeout,ce
     pump();
   }
   return {
+    // Flera flikar delar kvot. Profil, etiketter och historik (högst 2 enheter) får passera.
+    hold(until){gate=until;pump()},
     handle(owner,data){
       if(data.type==='enqueue'){
         if(!limits.has(owner))limits.set(owner,{next:0,factor:1,live:new Map(),width:1,good:0});

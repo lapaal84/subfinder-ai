@@ -4,6 +4,7 @@ from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 import base64,hashlib,re
 import os,shutil,tempfile,threading
 from playwright.sync_api import sync_playwright
+from engines import selected,skipped,not_run
 
 root=Path(__file__).resolve().parents[1]
 tmp=tempfile.TemporaryDirectory()
@@ -28,7 +29,7 @@ server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
 threading.Thread(target=server.serve_forever,daemon=True).start()
 url=f'http://127.0.0.1:{server.server_port}/subfinder-ai/'
 with sync_playwright() as pw:
- for engine in [pw.chromium,pw.webkit]:
+ for engine in selected(pw):
   options={}
   if engine==pw.chromium and os.getenv('CHROMIUM'):
    options['executable_path']=os.environ['CHROMIUM']
@@ -196,7 +197,7 @@ with sync_playwright() as pw:
    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
    series('Nextory',[99,100,101])
    if engine==pw.chromium:
-    assert sorted(p.evaluate('caches.keys()'))==['another-app','subfinder:'+url+':0.7.6']
+    assert sorted(p.evaluate('caches.keys()'))==['another-app','subfinder:'+url+':0.7.6-r2']
     paths=p.evaluate('async()=> (await (await caches.open((await caches.keys()).find(k=>k.startsWith("subfinder:")))).keys()).map(r=>r.url.split("?")[0])')
     assert sorted(paths)==sorted(url+x for x in assets if x!='sw.js'),paths
     p.context.set_offline(True)
@@ -207,5 +208,7 @@ with sync_playwright() as pw:
    assert not errors,errors
    print(engine.name,b.version,width,'OK',flush=True)
    p.close()
+  if engine==pw.webkit:not_run('webkit','offlineomladdning och cachenamn i test_app')
   b.close()
+skipped('test_app')
 server.shutdown()

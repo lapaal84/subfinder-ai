@@ -2,13 +2,14 @@
 const version='0.7.6';
 const scope=self.registration.scope;
 const prefix='subfinder:'+scope+':';
-const cacheName=prefix+version;
+// Ny byggbeteckning när innehållet ändras under samma versionsnummer.
+const cacheName=prefix+version+'-r2';
 const hashes={
-  'index.html':'rggxhW8GbRvc2gdr2RB5PMQl6asx2a622xeeQXVn+hg=',
-  'email.js':'f9dCz0RKaBHSyo04czfWukVuTTHsANRskTpAA6kKufY=',
-  'memory.js':'7dDjr9N/TuWHVVsdX4rGusLNHzkGXWDbTwAzw22tme0=',
-  'mail-queue.js':'QC5+tO8mLE3q9K4gYkReIaqEQwV1MTQ9/yFDM8hSwHY=',
-  'mail-worker.js':'ymr80Zk2v068QESRXVqnJ/YGQtEucKl1tLQga8b8lz8=',
+  'index.html':'jW/xgqLltDbyMq4o5SblggJZA0QnxXbf7rrEs0ZJQ8Y=',
+  'email.js':'LSRV0h+K3CsL38+ZH1Zcnyvasuf047t07+U33DbF/r0=',
+  'memory.js':'oXuvOd04l0jRZc/+KRdz6i3GunGbtwYZ1iCipcPuzdI=',
+  'mail-queue.js':'+LOS0ppahGqjz5k0wUhZh1oGkBH5YgO/SyMVfYvrvQQ=',
+  'mail-worker.js':'CQLzZ+9k3G2lCHnxMzeNQ6KwTBinNmVPZ72zuEoVA1k=',
   'manifest.webmanifest':'129LeaDlBU9gLKvkxiptpJt0gZX3Ej3b1uMK9yceT90=',
   'icon-192.png':'e40ucFQDWgu7ZEmRHtMKiVw8ZDeB823FwZQGfIpJVcM=',
   'icon-512.png':'dvCab4CUkgxbn+J/Dbh/xrCZRvUWSFAutVnN4Z6SRyc=',
@@ -52,6 +53,8 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
 
 self.addEventListener('message',event=>{
   if(event.data?.type==='version')event.source?.postMessage({type:'version',version});
+  // Publika hashvärden för appfilerna. Säkerhetscentret jämför dem med den faktiska cachen.
+  if(event.data?.type==='files')event.ports[0]?.postMessage({version,files:hashes});
 });
 self.addEventListener('fetch',event=>{
   const request=event.request;

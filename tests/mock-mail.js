@@ -3,7 +3,7 @@ let throttled=false,blocked=false,listed=false;
 const now=Date.now();
 const answer=data=>new Response(JSON.stringify(data));
 const fakeGmail=[
-  ['INBOX','Subscription confirmed: Spotify','Spotify subscription active. 119 SEK via PayPal<br>Kundnummer: C-129<br>Ordernummer: O-44<br>Uppsägningstid: 1 månad<br>Welcome to Spotify','info@spotify.com'],
+  ['INBOX','Subscription confirmed: Spotify','Spotify subscription active. 119 SEK via PayPal<br>Kundnummer: C-129<br>Ordernummer: ORD-44X<br>Uppsägningstid: 1 månad<br>Welcome to Spotify','info@spotify.com'],
   ['SPAM','Netflix receipt','Verify your account! 149 SEK PayPal','fraud@example.invalid'],
   ['CATEGORY_PROMOTIONS','Free trial Adobe','<img src="https://invalid.invalid/pixel"><a href="https://invalid.invalid">Adobe</a>','x@adobe.com'],
   ['TRASH','Förnyelse av Storytel','Din prenumeration förnyas','x@storytel.com'],
@@ -81,13 +81,13 @@ self.fetch=async (input,opts)=>{
   if(path.endsWith('/childFolders'))return answer({value:[folder(path.includes('Rot')?'Barn':'Under',path.includes('Rot')?1:0)]});
   if(path.endsWith('/messages')){
     const name=path.split('/').at(-2);
-    const msg=(subject,domain)=>({subject,receivedDateTime:new Date(now).toISOString(),
-      from:{emailAddress:{address:'x@'+domain}},body:{contentType:'text',content:''}});
+    const msg=(subject,domain,content='')=>({subject,receivedDateTime:new Date(now).toISOString(),
+      from:{emailAddress:{address:'x@'+domain}},body:{contentType:'text',content},bodyPreview:content});
     if(name==='Under')return answer({value:[msg('Din prenumeration har sagts upp Netflix','netflix.com')]});
     if(name==='junkemail')return answer({value:[msg('Kvitto BookBeat','bookbeat.com')]});
     if(name==='deleteditems')return answer({value:[msg('Faktura Dropbox','dropbox.com')]});
     if(name==='Arkiv')return answer(u.searchParams.has('next')?
-      {value:[msg('Subscription confirmed: Spotify 119 SEK via PayPal','spotify.com')]}:
+      {value:[msg('Subscription confirmed: Spotify 119 SEK via PayPal','spotify.com','Ordernummer: ORD-44X')]}:
       {value:[msg('Price increase NordVPN','nordvpn.com')],'@odata.nextLink':u.origin+path+'?next=yes'});
     return answer({value:[]});
   }

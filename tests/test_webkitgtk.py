@@ -59,7 +59,23 @@ self.onmessage=async e=>{if(!e.data.probe)return old(e);let state;
   for target in [url2+'manifest.webmanifest',url2+'email.js']:
    assert d.execute_async_script(probe,target)[0]=='failed',target
   click('#sec-test');wait('#sec-results','Kontrollerna gäller')
-  result=text('#sec-results');assert 'Avvikelse' not in result and 'Kunde inte' not in result,result
+  result=text('#sec-results')
+  assert 'Underkänt' not in result and 'Verifierat · Offlinepaketets filer och hashar · 9 filer' in result and 'Verifierat · Sidans nätspärr' in result,result
+  # Motorn anger ingen orsak i arbetare. Då får kontrollen inte bli godkänd.
+  assert 'Kunde inte verifieras · E-postarbetarens nätspärr' in result,result
+  # H2: bankskyddet står kvar när e-postmodulen saknas, är trasig eller kraschar
+  card='4111 1111 1111 1111'
+  for case,body in [('saknad',None),('syntaxfel','function ('),('krasch',"throw Error('x')")]:
+   lost=Path(tmp)/case;lost.mkdir();deploy(lost)
+   f=lost/'email.js'
+   if body is None:f.unlink()
+   else:
+    f.write_text(body);h=lost/'index.html'
+    h.write_text(re.sub(r'(email\.js\?v=[0-9.]+" integrity="sha256-)[^"]+',lambda m:m[1]+digest(f.read_bytes()),h.read_text()))
+   s3,url3=serve(lost);d.get(url3)
+   upload(case+'.csv',('Datum;Text;Belopp\n'+''.join(f'2026-{m:02}-05;SPOTIFY {card};-99\n' for m in range(1,8))).encode())
+   wait('#results','SPOTIFY');assert '4111' not in text('main'),case
+   s3.shutdown()
   # 2. Bankserier och säkra filgränser
   d.get(url);wait('#mail-start','redo')
   now=datetime.date.today()
@@ -88,9 +104,10 @@ self.onmessage=async e=>{if(!e.data.probe)return old(e);let state;
   sign('#mail-gmail',None,'short',800);wait('.mail-account:last-child','short@example.invalid')
   sign('.mail-account:last-child button','Förläng åtkomsten utan avbrott','fresh');wait('#mail-note','förlängd')
   click('.mail-account:first-child button','Återkalla Google-åtkomst');d.switch_to.alert.accept()
-  wait('#mail-note','Google bekräftar');assert 'bulk@' not in text('#mail-results')
+  wait('#mail-note','Google har bekräftat');assert 'bulk@' not in text('#mail-results')
   click('#sec-delete');d.switch_to.alert.accept();wait('#sec-memory','Avaktiverat')
   assert d.execute_script('return localStorage.length+sessionStorage.length')==0
-  print('WebKitGTK',d.capabilities['browserVersion'],'paket, nätspärr, bank, minne, tvåsteg, förlängning och återkallelse OK')
+  print('WebKitGTK',d.capabilities['browserVersion'],'paket, nätspärr, modulfel, bank, minne, tvåsteg, förlängning och återkallelse OK')
+  for what in ['test_app','test_mail','test_upgrade','test_security_center','test_correction_browser']:print('INTE KÖRT · Playwrights WebKit ·',what)
  finally:
   d.quit();server.shutdown();server2.shutdown()

@@ -155,20 +155,21 @@ test('Förlängning med fel konto eller ogiltigt svar ändrar inte åtkomsten',a
   assert.deepEqual(sim.events.map(e=>[e.ok,e.reason]),[[false,'account'],[false,'gone']]);
   assert.equal(vm.runInNewContext('account.token',sim.env),'gammal');
 });
-test('Återkallelse går bara till Googles adress, bekräftas med 401 och rensar allt',async()=>{
-  const calls=[];let revoked=false;
+// Ändrat efter Codex-fynd H3: 401 på ett profilanrop räknas inte längre som bekräftelse.
+test('Återkallelse går bara till Googles adress, bekräftas av läsbart svar och rensar allt',async()=>{
+  const calls=[];
   const sim=simulate(async(u,o)=>{
     calls.push([String(u),o.method||'GET']);
     if(String(u)==='https://oauth2.googleapis.com/revoke'){
       assert.equal(String(o.body),'token=gammal');assert.equal(o.redirect,'error');assert.equal(o.credentials,'omit');
-      revoked=true;throw new TypeError('CORS');
+      return ok({});
     }
-    return revoked?error(401):ok({emailAddress:'a@example.invalid'});
+    return assert.fail('inga andra anrop');
   });
-  vm.runInNewContext("summaries.set('a',null);screened.add('b')",sim.env);
+  vm.runInNewContext("summaries.set('a',null);screened.set('b','')",sim.env);
   await sim.send({type:'revoke'});
   assert.equal(JSON.stringify(sim.last()),'{"type":"revoked","result":"confirmed"}');
-  assert.deepEqual(calls.map(c=>c[0]),['https://oauth2.googleapis.com/revoke','https://gmail.googleapis.com/gmail/v1/users/me/profile']);
+  assert.deepEqual(calls.map(c=>c[0]),['https://oauth2.googleapis.com/revoke']);
   assert.ok(!calls.some(c=>c[0].includes('gammal')),'åtkomsten får inte ligga i en adress');
   assert.equal(vm.runInNewContext('summaries.size+screened.size+(account?1:0)',sim.env),0);
 });

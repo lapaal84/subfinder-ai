@@ -12,8 +12,8 @@ self.fetch=async(input,opts)=>{
   const u=new URL(input),token=opts.headers?.Authorization?.slice(7);
   if(u.host==='oauth2.googleapis.com'){
     if(opts.method!=='POST'||u.search||opts.redirect!=='error')throw Error('policy');
-    const t=opts.body.get('token');if(t!=='stuck')gone.add(t);
-    throw new TypeError('CORS');
+    const t=opts.body.get('token');if(t==='stuck')throw new TypeError('CORS');gone.add(t);
+    return new Response('{}');
   }
   if(gone.has(token))return new Response('{}',{status:401});
   if(token==='fresh')opts={...opts,headers:{...opts.headers,Authorization:'Bearer short'}};

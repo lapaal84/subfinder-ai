@@ -96,6 +96,8 @@ const SmartMemory=(()=>{
       if(head)store.put(head,'head');
     });
   }
+  // Oberoende spärr före skrivning. Bankfiltret ska redan ha maskerat långa sifferföljder.
+  const noNumbers=text=>!/\d(?:[^\p{L}\d]{0,3}\d){12}/u.test(text);
   const erase=id=>commit(id,null,[],true);
   // Spara bara analysens fält. Nya fält i arbetaren kräver ett aktivt beslut.
   const allowed=new Set(('gmailId service provider domain event cents time day folder risk aligned recurring period next '+
@@ -156,7 +158,7 @@ const SmartMemory=(()=>{
     return {salt,key:await derive(phrase,salt),meta:{ids:[]},records:new Map(),bytes:0};
   }
   async function save(session,state,rows,replace=false,valid=()=>true){
-    if(!allowMail){check(!rows.length);bankOnly(state)}
+    if(!allowMail){check(!rows.length);bankOnly(state);check(state.bank.every(c=>noNumbers(c.k)&&noNumbers(c.manual?.name||'')))}
     const {key,salt,rev}=session,parts=[];
     for(let i=0;i<rows.length;i+=500)parts.push(await seal(key,rows.slice(i,i+500)));
     const ids=(replace?[]:session.meta.ids).concat(parts.map(p=>p.id));

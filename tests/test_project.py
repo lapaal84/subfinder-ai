@@ -45,4 +45,12 @@ assert "connect-src 'none'" in read('index.html')
 for file in ['email.js','mail-worker.js']:
     for api in ['localStorage','sessionStorage','indexedDB','innerHTML','eval(','document.write(','sendBeacon']:
         assert api not in read(file),file
+# Leveranshygien: inga byggrester, paket, säkerhetskopior eller hemligheter i Git-trädet.
+import subprocess
+if (root/'.git').exists():
+    tracked = subprocess.check_output(['git','ls-files'],cwd=root,text=True).split('\n')
+    waste = [f for f in tracked if re.search(r'__pycache__|\.(?:pyc|pyo|whl|zip|bundle|sfm|log|tmp|orig|rej|swp)$|(?:^|/)\.(?:env|DS_Store)',f)]
+    assert not waste,waste
+shield = lambda name: read(name).split('// <shield>')[1].split('// </shield>')[0]
+assert all(shield(n)==shield('shield.js') for n in ['index.html','email.js','mail-worker.js'])
 print('Projektminne, lokala länkar, version, skriptintegritet och offlinepaket OK')

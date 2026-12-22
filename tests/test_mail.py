@@ -5,6 +5,7 @@ from urllib.parse import urlparse,parse_qs
 from datetime import datetime,timezone,timedelta
 import tempfile,threading,os,shutil,json
 from playwright.sync_api import sync_playwright,expect
+from engines import selected,skipped
 
 root=Path(__file__).resolve().parents[1]
 tmp=tempfile.TemporaryDirectory()
@@ -30,7 +31,7 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 url=f'http://127.0.0.1:{server.server_port}/'
 today=datetime.now(timezone.utc).date().isoformat()
 with sync_playwright() as pw:
- for engine in [pw.chromium,pw.webkit]:
+ for engine in selected(pw):
   opts={'executable_path':os.getenv('CHROMIUM')} if engine==pw.chromium and os.getenv('CHROMIUM') else {}
   browser=engine.launch(**opts)
   ctx=browser.new_context(service_workers='block',viewport={'width':390,'height':844},has_touch=True)
@@ -169,7 +170,7 @@ with sync_playwright() as pw:
   spotify.get_by_text('Utkast · one@example.invalid',exact=True).click()
   draft=spotify.locator('textarea')
   assert 'Kundnummer: C-129' in draft.input_value()
-  assert 'Ordernummer: O-44' in draft.input_value()
+  assert 'Ordernummer: ORD-44X' in draft.input_value()
   assert 'two@' not in draft.input_value()
   draft.fill('Ändrad text')
   spotify.get_by_text('Markera avslutat',exact=True).click()
@@ -371,4 +372,5 @@ with sync_playwright() as pw:
   assert not errors,errors
   print(engine.name,'simulerad OAuth och e-post OK',flush=True)
   browser.close()
+skipped('test_mail')
 server.shutdown()
