@@ -11,7 +11,9 @@ function createMailQueue(now=Date.now,schedule=setTimeout,cancel=clearTimeout,ce
     let wake=Infinity;
     for(const [owner,list] of pending){
       const limit=limits.get(owner),item=list[0];
-      if(limit.live.size>=limit.width)continue;
+      // Fulla svar begränsas av kvoten. Lätta rubriksvar behöver fler samtidiga
+      // anrop för att nå samma kvottakt, eftersom svarstiden då är flaskhalsen.
+      if(limit.live.size>=(item.cost>20?Math.min(limit.width,ceiling):limit.width))continue;
       const due=Math.max(next,limit.next,item.cost?gmailNext:0);
       if(due>time){wake=Math.min(wake,due);continue}
       pending.delete(owner);
@@ -60,7 +62,7 @@ function createMailQueue(now=Date.now,schedule=setTimeout,cancel=clearTimeout,ce
             if(data.project)gmailNext=Math.max(gmailNext,limit.next);
           }else{
             limit.factor=Math.max(1,limit.factor*.95);
-            if(++limit.good>=6){limit.width=Math.min(ceiling,limit.width+1);limit.good=0}
+            if(++limit.good>=6){limit.width=Math.min(ceiling*2,limit.width+1);limit.good=0}
           }
         }
       }else return false;
@@ -76,4 +78,4 @@ function createMailQueue(now=Date.now,schedule=setTimeout,cancel=clearTimeout,ce
     }
   };
 }
-createMailQueue.version='0.7.5';
+createMailQueue.version='0.7.6';

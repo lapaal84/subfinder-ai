@@ -6,6 +6,14 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 
+# Integritetsfiltret har en enda källa men måste finnas i två isolerade miljöer.
+shield = (root/'shield.js').read_text()
+for name in ['email.js','mail-worker.js']:
+    path = root/name
+    text = path.read_text()
+    end = '// </shield>\n'
+    path.write_text(text[:text.index('// <shield>')]+shield+text[text.index(end)+len(end):])
+
 def digest(data):
     return base64.b64encode(hashlib.sha256(data).digest()).decode()
 

@@ -1,5 +1,5 @@
 'use strict';
-const version='0.7.5';
+const version='0.7.6';
 // Separat flik utan opener. Microsofts kod och OAuth-state kommer i fragmentet.
 const params=new URLSearchParams(location.hash.slice(1));
 history.replaceState(null,'',location.pathname);
@@ -35,7 +35,8 @@ if(/^[a-f0-9]{64}$/.test(state)){
           const scope='https://www.googleapis.com/auth/gmail.readonly';
           const client=google.accounts.oauth2.initTokenClient({
             client_id:data.clientId,scope,include_granted_scopes:false,state,
-            prompt:'select_account',
+            // Vid förlängning föreslås samma konto. Arbetaren kontrollerar ändå kontot.
+            ...(typeof data.hint==='string'&&/^[^\s@]{1,64}@[^\s@]{1,255}$/.test(data.hint)?{prompt:'',login_hint:data.hint}:{prompt:'select_account'}),
             callback:r=>{
               if(r.error||!google.accounts.oauth2.hasGrantedAllScopes(r,scope)){
                 finish({type:'error'});return;

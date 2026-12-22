@@ -13,7 +13,7 @@ files = 'index.html sw.js memory.js email.js mail-worker.js mail-queue.js manife
 def deploy(ref=None):
     for name in files:
         dest = site/name
-        if ref and ref!='49f0102' and name=='memory.js' or ref == '79a3ea1' and name == 'mail-queue.js':
+        if ref and ref not in ('49f0102','115c805') and name=='memory.js' or ref == '79a3ea1' and name == 'mail-queue.js':
             dest.unlink(missing_ok=True)
             continue
         dest.write_bytes(subprocess.check_output(['git','show',ref+':'+name],cwd=root)
@@ -51,7 +51,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         options = {'executable_path':os.getenv('CHROMIUM')} if engine==pw.chromium else {}
         b = engine.launch(**options)
         if engine==pw.chromium:
-            for ref,version in [('79a3ea1','0.6.1'),('125bd42','0.6.2'),('e7f13d8','0.6.3'),('8e6f5d2','0.7'),('79a09df','0.7.1'),('c5f75cc','0.7.2'),('587813f','0.7.3'),('9010f77','0.7.4'),('49f0102','0.7.5')]:
+            for ref,version in [('79a3ea1','0.6.1'),('125bd42','0.6.2'),('e7f13d8','0.6.3'),('8e6f5d2','0.7'),('79a09df','0.7.1'),('c5f75cc','0.7.2'),('587813f','0.7.3'),('9010f77','0.7.4'),('49f0102','0.7.5'),('115c805','0.7.5-bank1')]:
                 deploy(ref)
                 p=b.new_page(is_mobile=True,has_touch=True,viewport=dict(width=820,height=1024))
                 p.goto(url)
@@ -65,15 +65,15 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
                 assert p.evaluate('caches.keys()')==old
                 deploy()
                 assert p.evaluate(update)=='activated'
-                assert p.evaluate('caches.keys()')==['subfinder:'+url+':0.7.5-bank1']
+                assert p.evaluate('caches.keys()')==['subfinder:'+url+':0.7.6']
                 p.context.set_offline(True)
                 p.reload()
-                expect(p.locator('#diag-cache')).to_have_text('0.7.5')
+                expect(p.locator('#diag-cache')).to_have_text('0.7.6')
                 expect(p.locator('#mail-start')).to_have_text('E-postmodulen är redo.')
                 p.locator('#mail-gmail').tap()
                 expect(p.locator('#mail-note')).to_contain_text('internet')
                 p.context.close()
-                print(version,'→ 0.7.5 OK',flush=True)
+                print(version,'→ 0.7.6 OK',flush=True)
         deploy()
         for width in [390,820]:
             for bad in ['mail-queue.js','email.js','popup','channel']:

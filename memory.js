@@ -10,11 +10,12 @@ const SmartMemory=(()=>{
     check(keys(state,['schema','rules','cursor','ids','saved','accounts','choices','bank','keep','delay']));
     check(Array.isArray(state.accounts)&&!state.accounts.length&&Array.isArray(state.choices)&&!state.choices.length);
     check(Array.isArray(state.bank)&&(!state.bank.length||state.keep===true));
+    check(state.bank.length<=5000);
     for(const c of state.bank){
-      check(keys(c,['k','coverage','g','manual'])&&typeof c.k==='string'&&Number.isFinite(c.coverage));
-      check(Array.isArray(c.g)&&c.g.length>=2&&c.g.every(x=>keys(x,['t','a'])&&Number.isFinite(x.t)&&Number.isFinite(x.a)));
-      if(c.manual!==undefined)check(keys(c.manual,['name','kind'])&&typeof c.manual.name==='string'&&
-        !/[@:/]|[0-9]{5}/.test(c.manual.name)&&typeof c.manual.kind==='string');
+      check(keys(c,['k','coverage','g','manual'])&&typeof c.k==='string'&&c.k.length<=600&&Number.isFinite(c.coverage));
+      check(Array.isArray(c.g)&&c.g.length>=2&&c.g.length<=60000&&c.g.every(x=>keys(x,['t','a'])&&Number.isFinite(x.t)&&Number.isFinite(x.a)));
+      if(c.manual!==undefined)check(keys(c.manual,['name','kind'])&&typeof c.manual.name==='string'&&c.manual.name.length<=200&&
+        !/[@:/]|[0-9]{5}/.test(c.manual.name)&&typeof c.manual.kind==='string'&&c.manual.kind.length<=40);
     }
   }
   const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
