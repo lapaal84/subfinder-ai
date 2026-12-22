@@ -27,16 +27,20 @@ Rubrikgranskade mejl sparas i en egen mängd (`screened`) och räknas aldrig som
 - Vid nätavbrott försöker appen igen efter 8, 20 och 60 sekunder. Vid kvotpaus fortsätter den efter den väntetid Google anger. Båda kräver att appen är synlig.
 - Skärmen hålls tänd under sökning där webbläsaren stödjer det.
 - Nekad åtkomst mer än två minuter före sluttiden behandlas som möjlig återkallelse. Uppgifterna rensas efter tio minuter om kontot inte återansluts.
-- **Återkalla Google-åtkomst** skickar begäran inifrån arbetaren och bekräftar den genom att samma åtkomst nekas med 401. Utan bekräftelse sägs det tydligt. Lokala uppgifter rensas alltid.
+- **Återkalla Google-åtkomst** skickar begäran inifrån arbetaren och räknar den som bekräftad bara vid ett läsbart framgångssvar från Google. Annars visas utgången, ogiltig eller okänd status och en länk till Googles sida. Lokala uppgifter rensas alltid.
 
 ## Förlopp
 
-Balanserad hämtar hela ID-listan först och ger därför ett exakt antal. Återstående tid räknas i kvotarbete, eftersom rubriksvar går fortare än hela mejl. "Komplett för valt läge" visas bara när allt i urvalet är behandlat utan överhoppade delar.
+Balanserad hämtar hela ID-listan först och ger därför ett exakt antal. Återstående tid räknas i kvotarbete, eftersom rubriksvar går fortare än hela mejl. "Komplett för valt läge" visas bara när allt i urvalet är behandlat utan överhoppade eller avkortade delar. Mycket långa mejl märks som begränsat analyserade.
 
 ## Dubbelräkning
 
-Samma kvitto i två brevlådor kopplas via order-, transaktions- eller fakturanummer, eller via samma avsändare, belopp och tid inom tio minuter. Olika avtalsnummer eller registrerade adresser slås aldrig ihop.
+Två brevlådor kopplas bara av ett gemensamt avtals-, order-, transaktions- eller fakturanummer. Osäkra kopior visas separat och räknas en gång tills användaren bekräftar dem. Olika avtalsnummer eller registrerade adresser slås aldrig ihop.
 
 ## Kod
 
 `planned`, `screen`, `worthReading`, `readFull`, `lanes`, `renew` och `revoke` i mail-worker.js. `retryLater`, `revokeAccess` och `linkCopies` i email.js. Tester i tests/test_email_hunter.cjs och tests/test_security_center.py.
+
+## Flera flikar
+
+Bara en flik i taget läser Gmail. Nästa väntar tills kvotminuten har löpt ut. Se [korrigeringen](KORRIGERING-0.7.6.md) för begränsningar.

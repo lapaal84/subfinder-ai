@@ -16,12 +16,20 @@ Börja med exempeldata och syntetiska filer. Dela aldrig skärmbilder med mejl, 
 | 10 | Lås skärmen under sökning, öppna igen | Fortsätter eller kan återupptas | | |
 | 11 | Stäng av nätet i 20 s | Nytt försök sker automatiskt | | |
 | 12 | Vänta 45 min, välj Förläng åtkomsten | Sökningen fortsätter, samma konto | | |
-| 13 | Återkalla Google-åtkomst | Besked om bekräftelse, kontot försvinner | | |
+| 13 | Återkalla Google-åtkomst | Kontot försvinner. Notera om status är bekräftad eller okänd | | |
 | 14 | Kontrollera myaccount.google.com/connections | SubFinder finns inte kvar | | |
 | 15 | Skapa bankminne, stäng och öppna appen | Låst, öppnas med frasen | | |
 | 16 | Vänta 5 min utan att röra appen | Minnet låses | | |
 | 17 | Exportera kopia till Filer, radera, importera | Samma serier | | |
-| 18 | Kör säkerhetsdiagnostik | Inga avvikelser | | |
+| 18 | Kör säkerhetsdiagnostik | Inget är Underkänt. "Kunde inte verifieras" för arbetarens nätspärr är väntat | | |
 | 19 | Rensa allt och radera bankminnet | Inget kvar | | |
 
 Punkt 9 och 13 är viktigast, eftersom de inte kan verifieras i simulering.
+
+Tillägg efter korrigeringen:
+
+| Nr | Prov | Förväntat | iPad | iPhone |
+|---:|---|---|---|---|
+| 20 | Sök i två flikar samtidigt | Den andra visar att den väntar | | |
+| 21 | Spara ett namn för sessionen, lås och öppna minnet | Namnet är borta | | |
+| 22 | Spara ett namn i bankminnet, lås och öppna | Namnet finns kvar | | |

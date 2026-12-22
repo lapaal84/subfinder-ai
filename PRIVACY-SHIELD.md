@@ -1,6 +1,6 @@
 # Privacy Shield 0.7.6
 
-Lokalt filter i [shield.js](shield.js). `tools/seal.py` kopierar det till e-postarbetaren och gränssnittet. Ett test kontrollerar att kopiorna är identiska. Inga nätanrop.
+Lokalt filter i [shield.js](shield.js). `tools/seal.py` kopierar det till bankdelen, e-postdelen och e-postarbetaren. Bankdelen är oberoende av e-postmodulen och stoppas om filtret inte klarar sitt självtest. Ett test kontrollerar att kopiorna är identiska. Inga nätanrop.
 
 | Uppgift | Behandling |
 |---|---|
@@ -10,10 +10,15 @@ Lokalt filter i [shield.js](shield.js). `tools/seal.py` kopierar det till e-post
 | IBAN | Maskeras efter kontrollräkning |
 | Personnummer och samordningsnummer | Maskeras vid giltigt datum och kontrollsiffra |
 | Svenska mobilnummer | Maskeras |
+| Mappnamn och banktext med ord för kod eller lösenord | Allt från ordet och framåt tas bort |
 | Kontonummer | Maskeras bara när det står en etikett som "Kontonummer" före |
 | Kända format för API-nycklar, OAuth-token och JWT | Maskeras |
 
 Belopp, datum, organisationsnummer, order- och kundnummer bevaras, eftersom de behövs för uppsägning och matchning.
+
+## Identifierare och utkast
+
+Kundnummer och liknande granskas enbart på sina siffror. Prefix, bokstäver och avgränsare spelar ingen roll. Osäkra värden kasseras helt. Samma kontroll görs på text som visas, redigeras eller kopieras.
 
 ## Gränser
 

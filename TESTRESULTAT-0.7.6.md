@@ -36,3 +36,18 @@ python tests/test_upgrade.py
 python tests/test_security_center.py
 xvfb-run -a python tests/test_webkitgtk.py
 ```
+
+## Efter korrigering, c53ac08
+
+Tabellen ovan gäller den första leveransen. Resultat efter korrigeringen, 2026-12-23:
+
+| Kontroll | Chromium 159 | WebKitGTK 2.52.6 | Playwrights WebKit |
+|---|---|---|---|
+| test_app.py | Godkänt | Ej tillämpligt | **Inte kört** |
+| test_mail.py, även POLICY_TEST och SMART_TEST | Godkänt | Ej tillämpligt | **Inte kört** |
+| test_upgrade.py, elva äldre byggen | Godkänt | Ej tillämpligt | **Inte kört** |
+| test_security_center.py | Godkänt | Ej tillämpligt | **Inte kört** |
+| test_correction_browser.py | Godkänt | Ej tillämpligt | **Inte kört** |
+| test_webkitgtk.py: paket, nätspärr, modulfel, bank, minne, tvåsteg, förlängning, återkallelse | Ej tillämpligt | Godkänt | Ej tillämpligt |
+
+Node: 215 av 215. 189 tidigare, varav ett ändrat enligt H3, och 26 nya. Mot den granskade koden faller 19 av de 26. De sju övriga skyddar beteende som redan höll, bland annat kvottakten. Historiska uppgraderingar provas bara i Chromium. Kvotprovet är en simulering av kön, inte en mätning mot Google.

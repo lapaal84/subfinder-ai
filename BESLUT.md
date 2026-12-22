@@ -45,8 +45,17 @@ Detta ersätter tidigare beslut om beständig Gmail-analys. Endast bankserier me
 
 - Tvåstegsläge som eget val. Grundlig är oförändrad, eftersom Balanserad i sällsynta fall kan missa avtal. Ompröva standardvalet efter fysisk jämförelse.
 - Bara meningen med ett känsligt ord tas bort, inte hela mejlet, om det inte innehåller en faktisk kod. Den gamla regeln kastade riktiga kvitton.
-- Återkallelse sker i arbetaren så att åtkomsten aldrig lämnar den. Resultatet bekräftas med 401 i stället för att antas.
+- Återkallelse sker i arbetaren så att åtkomsten aldrig lämnar den. Bekräftelse med 401 underkändes av Codex, se nedan.
 - Tidigt nekad åtkomst rensas efter tio minuter. Google skiljer inte återkallad från utgången åtkomst i svaret.
 - Nätspärr för arbetaren via service worker, eftersom GitHub Pages inte kan sätta huvuden.
 - Nya förmedlare visas utan länk tills en officiell adress har verifierats.
 - Batchanrop införs fortfarande inte. De sparar ingen kvot.
+
+## 0.7.6 · efter Codex-granskningen
+
+- Osäkra kundnummer kasseras helt i stället för att maskeras delvis. Några legitima nummer försvinner hellre än att ett känsligt når ett utkast.
+- Integritetsfiltret finns i tre egna kopior med en källa. Duplicering är priset för att ett modulfel inte ska ta bort skyddet. Ett test kräver att kopiorna är lika.
+- Bara ett läsbart framgångssvar från Google bekräftar återkallelse. Detta ersätter beslutet om 401 ovan.
+- Olika brevlådor kopplas bara av en stark gemensam referens. Osäkra kopior visas separat och räknas en gång tills användaren bekräftar.
+- Sessionsval och bankminnesval är skilda knappar och skilda listor.
+- Bara en flik i taget läser Gmail. Enklare och säkrare än att dela en räknare mellan flikar.

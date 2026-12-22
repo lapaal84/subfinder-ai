@@ -34,3 +34,7 @@ Appen har inga externa programbibliotek. Det enda externa skriptet är Google Id
 - Om Googles villkor tillåter permanent lagring. Den är fortsatt avstängd, se [villkorsgranskningen](GOOGLE-POLICY-0.7.5.md).
 
 Inga kända kritiska eller höga brister är öppna i koden. Den delade domänen i hotmodellen bör lösas före 1.0.
+
+## Efter Codex-granskningen
+
+Den oberoende [granskningen](CODEX-REVIEW.md) fann tre höga brister som den interna granskningen ovan missade. Slutsatsen att inga höga brister var öppna var alltså fel. Alla tolv fynd är [korrigerade](KORRIGERING-0.7.6.md) i c53ac08 men inte oberoende verifierade. Publiceringsstoppet gäller.

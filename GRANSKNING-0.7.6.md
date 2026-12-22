@@ -2,6 +2,8 @@
 
 Gren claude/security-email-hunter-0.7.6 från 115c805 (0.7.5). Kod-commit 4cdeb5d. Inte publicerad.
 
+**Uppdatering:** Codex gav publiceringsstopp. Se [korrigeringen](KORRIGERING-0.7.6.md).
+
 ## Ändringar
 
 - Email Hunter: läget Balanserad, förlängning av åtkomst, automatiska återförsök, exaktare förlopp och bredare sökord. [Detaljer](EMAIL-HUNTER.md) och [mätningar](PRESTANDA-0.7.6.md).

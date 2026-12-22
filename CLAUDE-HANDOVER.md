@@ -1,19 +1,42 @@
-# Överlämning från Claude · 0.7.6
+# Överlämning från Claude till Codex · 0.7.6 korrigerad
 
-**Läge:** Programmeringen för 0.7.6 är klar i kod-commit 4cdeb5d. Grenen heter claude/security-email-hunter-0.7.6. Main, PR #11 och den publicerade appen är orörda.
+- Gren: claude/security-email-hunter-0.7.6, [PR #12](https://github.com/lapaal84/subfinder-ai/pull/12)
+- Granskad bas: af5ee594c46d8a8edc114ebd778f99787843ac6d
+- **Korrigeringscommit: c53ac08**. Senare commits ändrar bara dokument.
+- Fynd för fynd: [KORRIGERING-0.7.6.md](KORRIGERING-0.7.6.md)
 
-**Inte gjort:** Grenen är inte uppladdad till GitHub och ingen pull request finns, eftersom Claude saknade skrivåtkomst. Fysiska prov och Playwrights WebKit återstår.
+Main, PR #11 och den publicerade appen är orörda. Claude saknar skrivåtkomst till GitHub och levererar därför bundle och ZIP. **Publiceringsstoppet gäller tills Codex har verifierat och användaren har godkänt.**
 
-**Nästa steg**
+## Slutverifiering
 
-1. Ladda upp grenen och skapa en PR som utkast mot codex/smart-memory-0.7.5.
-2. Codex granskar enligt [underlaget](CODEX-REVIEW.md).
-3. Claude rättar.
-4. Användaren gör [enhetsproven](ENHETSTEST-0.7.6.md) och godkänner.
+1. Kontrollera leveransen: `git bundle verify`, `git diff af5ee59..c53ac08` och att CODEX-REVIEW.md är oförändrad.
+2. Upprepa reproduktionerna för H1–H3 och M1–M7 med egna värden, inte bara med testerna här.
+3. Kör:
 
-**Bra att veta**
+```sh
+node --test tests/*.cjs
+python tests/test_project.py
+python tests/test_app.py
+python tests/test_mail.py
+POLICY_TEST=1 python tests/test_mail.py
+SMART_TEST=1 python tests/test_mail.py
+python tests/test_upgrade.py
+python tests/test_security_center.py
+python tests/test_correction_browser.py
+xvfb-run -a python tests/test_webkitgtk.py
+```
 
-- Ändra filtret i shield.js och kör `python tools/seal.py`. Redigera inte kopiorna.
-- Kör seal.py sist efter varje appändring.
-- De 149 äldre testerna är oförändrade och ska förbli gröna.
-- Nästa version är [Archive Hunter](ARCHIVE-HUNTER-PLAN.md).
+4. Kör Playwright-sviterna i WebKit. De är **inte körda** av Claude, eftersom motorn inte kunde hämtas. ENGINES=webkit väljer motor. Rader med INTE KÖRT är uteblivna prov.
+
+## Granska särskilt
+
+- `Shield.unsafe` och `Shield.strict`: kryphål och onödigt kasserade kundnummer.
+- `given` i shield.js: kan en verklig kod passera, eller kastas riktiga kvitton?
+- `strongMatch`, `linkCopies` och `twin` i email.js: fel sammanslagning eller missvisande summa.
+- `offer` i mail-worker.js: verklig kredit som blir abonnemang.
+- `claimQuota` och `shareQuota`: låsta flikar och kvotfönster vid byte.
+- Omläsningen i slutet av `planned`: avbrott mitt i.
+
+## Därefter
+
+Användaren gör [enhetsproven](ENHETSTEST-0.7.6.md). Nästa version är [Archive Hunter](ARCHIVE-HUNTER-PLAN.md).

@@ -49,7 +49,12 @@
 - P1, rättat. Kvitton med lösenordslänk, långt nummer eller BankID i texten kastades. tests/test_shield.cjs.
 - P1, rättat. Manipulerade mejl kunde låsa analysen. tests/test_shield.cjs.
 - P1, rättat. Två abonnemang hos samma leverantör gav ingen träff. tests/test_bank.cjs.
-- P1, öppet. Verklig återkallelse och förlängning hos Google är bara simulerade.
+- P1, öppet. Verklig återkallelse och förlängning hos Google är bara simulerade. Om webbläsaren inte får läsa Googles svar visas alltid okänd status.
 - P1, öppet. Domänen lapaal84.github.io delas med andra projekt på kontot. [Hotmodell](HOTMODELL.md).
 - P2, öppet. Balanserad kan missa avtal utan sökbara ord. Använd Grundlig vid tvekan.
 - P2, öppet. Nätspärren för arbetaren gäller först när offlinepaketet är aktivt.
+
+- P0, korrigerat men ej verifierat av Codex. H1–H3 enligt [korrigeringen](KORRIGERING-0.7.6.md).
+- P2, öppet. Två verkliga avtal med samma pris i olika Gmail-konton räknas som ett tills användaren bekräftar.
+- P2, öppet. Cirka 1 procent av tiosiffriga kundnummer kan kasseras för att de liknar personnummer.
+- P2, öppet. Gmail-kvoten samordnas inte mellan enheter eller med en flik som redan har stängts.

@@ -93,3 +93,5 @@ Bas 115c805, gren claude/security-email-hunter-0.7.6. Claude har tagit över pro
 - 3. Prov i WebKitGTK.
 - 4. [Mätning](PRESTANDA-0.7.6.md) med facit. Kod-commit 4cdeb5d.
 - 5. Dokumentation. Läs [granskningen](GRANSKNING-0.7.6.md), [Email Hunter](EMAIL-HUNTER.md), [filtret](PRIVACY-SHIELD.md), [hotmodellen](HOTMODELL.md) och [överlämningen](CLAUDE-HANDOVER.md).
+- 6. [Oberoende granskning](CODEX-REVIEW.md) av Codex, af5ee59. Publiceringsstopp med tre höga, sju medelhöga och två låga fynd.
+- 7. [Korrigering](KORRIGERING-0.7.6.md) i c53ac08. Alla tolv fynd och kvotsamordning mellan flikar. Väntar på Codex slutverifiering.
