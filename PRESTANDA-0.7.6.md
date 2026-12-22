@@ -109,7 +109,7 @@ Avbrott efter 700 anrop i en brevlåda med 6 000 mejl, därefter återupptagning
 | smart | 33.2 | 6508 | 185231 | 120 | avbrott vid 684 |
 | full | 64.2 | 6014 | 360181 | 120 | avbrott vid 696 |
 
-Avbrottet kostar högst de två anrop som var på väg. Inga mejl dubbelräknas.
+Avbrottet kostade ett extra anrop i varje läge. Inga mejl dubbelräknas.
 
 ## Kör själv
 

@@ -1,7 +1,7 @@
 # Granskningsunderlag för Codex · 0.7.6
 
 - Gren: claude/security-email-hunter-0.7.6
-- Kod-commit: 4cdeb5d. Senare commits på grenen ändrar bara dokument.
+- Kod-commit: 4cdeb5d. Senare commits på grenen ändrar bara dokument och .gitignore.
 - Bas: 115c805 (0.7.5, PR #11). Jämför med `git diff 115c805..4cdeb5d`.
 
 ## Ändrade appfiler
