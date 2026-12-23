@@ -161,3 +161,7 @@ Tidigare och ny projektkvot var båda 1 200 000 enheter/minut. Tidigare använda
 ### Omgång 3, 2026-12-23
 
 261 av 261 Node-tester, varav 46 nya för fynden A–F. Chromium 159 och WebKitGTK 2.52.6 godkända. Playwrights WebKit är inte kört av Claude. [Detaljer](KORRIGERING-3-0.7.6.md).
+
+## 0.7.6 · korrigeringsomgång 4 (r4)
+
+295 av 295 Node-tester på 812883c, varav 34 nya. 19 av de 34 föll mot ffa2565. Samtliga webbläsarsviter i Chromium, uppgradering från tretton äldre byggen, WebKitGTK 2.52.6 och projektkontrollen är godkända. Syntetisk mätning gav oförändrade träffar och kvotåtgång. **Inte kört:** Playwrights WebKit, fysisk iPad och iPhone, verklig Gmail. Detaljer i [KORRIGERING-4-0.7.6.md](KORRIGERING-4-0.7.6.md).

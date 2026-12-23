@@ -1,6 +1,6 @@
 # Checklista för iPad och iPhone · 0.7.6
 
-Börja med exempeldata och syntetiska filer. Dela aldrig skärmbilder med mejl, konton eller belopp. Rapportera bara "fungerar" eller "fungerar inte" och antal. Kräver att en testversion finns på en HTTPS-adress.
+Gör först [de syntetiska proven för r4](ENHETSTEST-R4-GUIDE.md). Dela aldrig skärmbilder med mejl, konton eller belopp. Rapportera bara "fungerar" eller "fungerar inte" och antal. Kräver att en testversion finns på en HTTPS-adress.
 
 | Nr | Prov | Förväntat | iPad | iPhone |
 |---:|---|---|---|---|

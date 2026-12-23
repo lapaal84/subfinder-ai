@@ -97,3 +97,5 @@ Bas 115c805, gren claude/security-email-hunter-0.7.6. Claude har tagit över pro
 - 7. [Korrigering](KORRIGERING-0.7.6.md) i c53ac08. Alla tolv fynd och kvotsamordning mellan flikar. Väntar på Codex slutverifiering.
 - 8. [Slutgranskning](CODEX-SLUTGRANSKNING-0.7.6.md) av Codex, d9d4695. Sju fynd verifierat åtgärdade, fem delvis. Sex medelhöga fynd A–F.
 - 9. [Korrigeringsomgång 3](KORRIGERING-3-0.7.6.md) i 7c1f553. Väntar på riktad verifiering.
+- 10. [Slutverifiering r3](CODEX-SLUTVERIFIERING-R3.md) av Codex, ffa2565. B och F åtgärdade, A, C, D och E delvis.
+- 11. [Korrigeringsomgång 4](KORRIGERING-4-0.7.6.md) i 812883c, r4. Fyra avvikelser åtgärdade och [syntetiskt enhetstestpaket](ENHETSTEST-R4-GUIDE.md) förberett. Väntar på riktad verifiering.

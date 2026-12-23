@@ -68,3 +68,10 @@ Detta ersätter tidigare beslut om beständig Gmail-analys. Endast bankserier me
 - Kreditreklam behöver inte kännas igen. I stället krävs belägg för att krediten är den som debiteras.
 - Mejltext som Gmail lagrar separat hämtas inte. Den märks som ej läst.
 - Flikar delar faktisk förbrukning i stället för en fast minut. Konto skickas aldrig mellan flikar.
+
+## 0.7.6 · omgång 4
+
+- Undantag i integritetsfiltret prövas mot hela värdet, aldrig mot början. Vid tvekan stoppas kopieringen, eftersom användaren ser vad som maskeras.
+- Bara den sida som styrker högst belopp räknas när avtal och bankserier kan gälla samma betalningar. En för låg summa är bättre än dubbelräkning, och användaren kan bekräfta egna avtal.
+- En användares Bekräfta väger lika tungt som ett avtalsnummer i kostnadssumman.
+- Enhetsprov görs på separat adress med en oförändrad app och en märkt mejlsimulering.
