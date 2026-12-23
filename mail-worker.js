@@ -1224,7 +1224,11 @@ function figures(line){
 function pricing(ctx,h){
   if(h.blocked||h.generic||!h.proof||h.risk||['Avslutat','Provperiod'].includes(h.kind))return;
   const charges=[],other=[];
+  // Finns en mening som både beskriver debiteringen och anger ett belopp styr den priset.
+  // Meningar utan debitering eller abonnemangsord kan då varken ändra eller upphäva det.
+  const direct=h.settled&&ctx.usable.some(s=>chargedVerb.test(s)&&!Object.values(supports).some(test=>test(s))&&figures(s).length===1);
   for(const part of ctx.usable){
+    if(direct&&!chargedVerb.test(part)&&!planWord.test(part))continue;
     // Belopp i meningar om kredit, delbetalning eller engångsköp hör inte till abonnemanget.
     // Undantag: samma mening beskriver debiteringen och krediten bara är betalsättet.
     if(h.settled&&(credit.test(part)||/kreditkort|credit card/i.test(part)||loanWord.test(part)||partWord.test(part)||once.test(part))&&
