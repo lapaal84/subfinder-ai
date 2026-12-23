@@ -54,3 +54,7 @@ Startsidan länkar till integritetspolicy och användarvillkor i appen. Samtycke
 ## Alternativ med Google Takeout
 
 [Google Takeout](https://takeout.google.com/) och [officiell nedladdningsguide](https://support.google.com/accounts/answer/3024190) ger användaren möjlighet att själv välja e-post. Google beskriver bland annat X-Gmail-Labels. Föreslagen framtida funktion är ett lokalt filval av ett redan nedladdat arkiv, strömmande MBOX-tolkning i separat arbetare efter formatkontroll, storleksgränser, ingen aktiv HTML och inga externa bilder eller bilagor. Separat ursprung och nyckelrymd per import. Återanvänd aldrig API-ID:n eller API-resultat i det beständiga filminnet. Hantera dubletter och borttagningar via uttryckligt ersättningsval. Filen är en ögonblicksbild och innebär ingen kontinuerlig synk. Säkerhets- och rättighetsgranskning krävs även för användarfiler. Importen är utredd, inte implementerad.
+
+## Tillägg 0.7.6
+
+Återkallelse från appen är nu implementerad, se [Email Hunter](EMAIL-HUNTER.md). Avsnittet ovan om att automatisk återkallelse saknas gäller 0.7.5. Beslutet om noll permanent Gmail-lagring står fast.

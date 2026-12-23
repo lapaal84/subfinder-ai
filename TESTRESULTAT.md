@@ -149,3 +149,23 @@ Tidigare och ny projektkvot var båda 1 200 000 enheter/minut. Tidigare använda
 - Ordinarie webbsviter för bankimport och e-post i båda motorerna godkända. Nio uppgraderingar inklusive tidigare utkast 49f0102 till nytt cachepaket i Chromium, även offline och felaktig uppdatering godkända. Projektkontroll och hashverifiering godkända.
 - Separat SMART_TEST=1 gäller labbkopia med mockad transport. En tvetydig testselektor vid återanslutning träffade tillfälligt två rader. Testet väntar nu på slutförd rad. Omprov godkänt i båda motorerna. Resultatet 6 000 plus 50 gäller bara denna försöksversion efter stängning.
 - Fem oautentiserade HTTP-prov gav 401 utan Cache-Control och Expires. Lyckade autentiserade svar, faktisk återkallelse, publicerad OAuth-konfiguration och fysiska Apple-enheter är ej verifierade. Se [policyunderlag](GOOGLE-POLICY-0.7.5.md).
+
+## 0.7.6 · 2026-12-22
+
+189 Node-tester, Chromium 159 och WebKitGTK 2.52.6 godkända med syntetiska data. Playwrights WebKit och fysiska enheter är inte provade. [Fullständigt resultat](TESTRESULTAT-0.7.6.md).
+
+### Efter korrigering 2026-12-23
+
+215 av 215 Node-tester, varav 26 nya för Codex-fynden. Chromium 159 och WebKitGTK 2.52.6 godkända. Playwrights WebKit är inte kört av Claude. Codex körde den tidigare versionen i WebKit 26.5.
+
+### Omgång 3, 2026-12-23
+
+261 av 261 Node-tester, varav 46 nya för fynden A–F. Chromium 159 och WebKitGTK 2.52.6 godkända. Playwrights WebKit är inte kört av Claude. [Detaljer](KORRIGERING-3-0.7.6.md).
+
+## 0.7.6 · korrigeringsomgång 4 (r4)
+
+295 av 295 Node-tester på 812883c, varav 34 nya. 19 av de 34 föll mot ffa2565. Samtliga webbläsarsviter i Chromium, uppgradering från tretton äldre byggen, WebKitGTK 2.52.6 och projektkontrollen är godkända. Syntetisk mätning gav oförändrade träffar och kvotåtgång. **Inte kört:** Playwrights WebKit, fysisk iPad och iPhone, verklig Gmail. Detaljer i [KORRIGERING-4-0.7.6.md](KORRIGERING-4-0.7.6.md).
+
+## 0.7.6 · korrigeringsomgång 5 (r5)
+
+313 av 313 Node-tester på b1bbfcd, varav 18 nya. 15 av de 18 föll mot 1c49e22. Samtliga webbläsarsviter i Chromium, uppgradering från fjorton äldre byggen, WebKitGTK 2.52.6 och projektkontrollen är godkända. **Inte kört:** Playwrights WebKit, fysisk iPad och iPhone, verklig Gmail. Detaljer i [KORRIGERING-5-0.7.6.md](KORRIGERING-5-0.7.6.md).

@@ -2,12 +2,8 @@
 
 [GitHub](https://github.com/lapaal84/subfinder-ai) · [Publicerad app](https://lapaal84.github.io/subfinder-ai/)
 
-Main 0.7.4 (9010f77), PR #10 sammanfogad. Gren codex/smart-memory-0.7.5. Se [kvotkontroll](TESTRESULTAT.md).
+Main är 0.7.4 (9010f77). [PR #11](https://github.com/lapaal84/subfinder-ai/pull/11) med 0.7.5 är ett orört utkast. [PR #12](https://github.com/lapaal84/subfinder-ai/pull/12) är 0.7.6 på claude/security-email-hunter-0.7.6.
 
-Läs [AGENTS.md](AGENTS.md) och följ rutinen där. [Projektminnet](PROJEKTMEMORY.md) länkar kod, historik och testlogg. För kostnader, börja i [problem](KANDA-PROBLEM.md) och [beslut](BESLUT.md).
+**Läge:** Codex [verifiering av r4](CODEX-SLUTVERIFIERING-R4.md) godkände A, C och D och fann ett kvarstående fel, E4, dubbelräkning vid prisändring. Det är korrigerat i b1bbfcd (r5) och väntar på riktad verifiering. Läs [AGENTS.md](AGENTS.md), [korrigeringsomgång 5](KORRIGERING-5-0.7.6.md) och [överlämningen](CLAUDE-HANDOVER.md). [Projektminnet](PROJEKTMEMORY.md) länkar resten.
 
-Etapp 9 klar. Läs [Google-granskningen](GOOGLE-POLICY-0.7.5.md) innan ändringar. Gmail är sessionsbaserat. Behåll PR #11 som utkast.
-
-Produktionskoden tillåter enbart frivilligt bankminne. 6 000 plus 50 efter stängd flik gäller en isolerad laboratorieversion. 149 Node-fall och POLICY_TEST godkända. Kontrollera lyckade Gmail-svar i Diagnostik och återkallelse utan att publicera känsliga uppgifter. Se [Smart Memory](SMART-MEMORY.md), [granskning](GRANSKNING-0.7.5.md) och [prestanda](PRESTANDA-0.7.5.md). Verifiera Google-villkor före publicering. Fysiska prov återstår. Ändra inte main utan godkännande.
-
-[PR #11](https://github.com/lapaal84/subfinder-ai/pull/11) är ett öppet utkast för 0.7.5.
+313 Node-tester, Chromium och WebKitGTK är godkända. Playwrights WebKit, fysiska enheter och verklig Gmail återstår. Gmail är bara sessionsbaserat. Ett [syntetiskt enhetsprov](ENHETSTEST-R5-GUIDE.md) är förberett. Inga prov med privata konton före Codex godkännande. Ändra inte main och publicera inget utan godkännande.

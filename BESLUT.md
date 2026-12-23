@@ -40,3 +40,45 @@ Alternativ anges där de framgår av kraven. Historiska diskussioner utöver und
 ## 0.7.5 · beslut efter integritetsgranskning 2026-12-13
 
 Detta ersätter tidigare beslut om beständig Gmail-analys. Endast bankserier med separat aktivt val och manuella namn och klassificeringar för dessa får lagras i SF-BANK-1. Avtalsuppgifter, manuella val på mejlkort och Gmail-ID:n får inte gå till bankminnet. En generell tidsgräns kunde inte beläggas. Ingen sjudagarsregel antas. Inga äldre Gmail-kopior importeras. Ompröva efter skriftligt klarlagda villkor, förnyad säkerhetsgranskning och godkännande. Alternativ med [Takeout och källor](GOOGLE-POLICY-0.7.5.md).
+
+## 0.7.6
+
+- Tvåstegsläge som eget val. Grundlig är oförändrad, eftersom Balanserad i sällsynta fall kan missa avtal. Ompröva standardvalet efter fysisk jämförelse.
+- Bara meningen med ett känsligt ord tas bort, inte hela mejlet, om det inte innehåller en faktisk kod. Den gamla regeln kastade riktiga kvitton.
+- Återkallelse sker i arbetaren så att åtkomsten aldrig lämnar den. Bekräftelse med 401 underkändes av Codex, se nedan.
+- Tidigt nekad åtkomst rensas efter tio minuter. Google skiljer inte återkallad från utgången åtkomst i svaret.
+- Nätspärr för arbetaren via service worker, eftersom GitHub Pages inte kan sätta huvuden.
+- Nya förmedlare visas utan länk tills en officiell adress har verifierats.
+- Batchanrop införs fortfarande inte. De sparar ingen kvot.
+
+## 0.7.6 · efter Codex-granskningen
+
+- Osäkra kundnummer kasseras helt i stället för att maskeras delvis. Några legitima nummer försvinner hellre än att ett känsligt når ett utkast.
+- Integritetsfiltret finns i tre egna kopior med en källa. Duplicering är priset för att ett modulfel inte ska ta bort skyddet. Ett test kräver att kopiorna är lika.
+- Bara ett läsbart framgångssvar från Google bekräftar återkallelse. Detta ersätter beslutet om 401 ovan.
+- Olika brevlådor kopplas bara av en stark gemensam referens. Osäkra kopior visas separat och räknas en gång tills användaren bekräftar.
+- Sessionsval och bankminnesval är skilda knappar och skilda listor.
+- Bara en flik i taget läser Gmail. Enklare och säkrare än att dela en räknare mellan flikar.
+
+## 0.7.6 · omgång 3
+
+- Känslig text i ett utkast stoppas och visas maskerad i stället för att maskeras tyst. Användaren ser vad som tas bort. Ersätter tidigare beteende.
+- Avtalsidentitet är typ och värde. Vid motstridiga uppgifter hålls alla kort isär i stället för att ordningen avgör.
+- Styrkta avtal räknas före osäkra. Osäkra belopp redovisas separat och ingår aldrig i summan.
+- Kreditreklam behöver inte kännas igen. I stället krävs belägg för att krediten är den som debiteras.
+- Mejltext som Gmail lagrar separat hämtas inte. Den märks som ej läst.
+- Flikar delar faktisk förbrukning i stället för en fast minut. Konto skickas aldrig mellan flikar.
+
+## 0.7.6 · omgång 4
+
+- Undantag i integritetsfiltret prövas mot hela värdet, aldrig mot början. Vid tvekan stoppas kopieringen, eftersom användaren ser vad som maskeras.
+- Bara den sida som styrker högst belopp räknas när avtal och bankserier kan gälla samma betalningar. En för låg summa är bättre än dubbelräkning, och användaren kan bekräfta egna avtal.
+- En användares Bekräfta väger lika tungt som ett avtalsnummer i kostnadssumman.
+- Enhetsprov görs på separat adress med en oförändrad app och en märkt mejlsimulering.
+
+## 0.7.6 · omgång 5
+
+- Bekräfta, Samma som och Separat är tre skilda val. Bara Separat, eller underlag som tydligt visar två betalningar, får lägga till en kostnad vid sidan av ett avtal. Ersätter regeln att en bekräftad serie med annat pris alltid räknas.
+- Samma avtalsnummer, konto och prishistorik väger tyngre än en prisskillnad.
+- Senaste bankpris gäller. Ett kvitto går före bara när det är nyare än utdraget.
+- Kopplingen mellan bankserie och mejl gäller bara sessionen, eftersom den bygger på Gmail-data.

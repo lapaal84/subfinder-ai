@@ -3,7 +3,20 @@
 // Varje konto flyttas sist efter beviljad biljett.
 function createMailQueue(now=Date.now,schedule=setTimeout,cancel=clearTimeout,ceiling=2){
   const pending=new Map(),limits=new Map();
-  let active=0,timer,next=0,gmailNext=0;
+  // Faktisk förbrukning den senaste minuten i andra flikar och i frånkopplade konton här.
+  let foreign=[];
+  const quota=6000,span=60000;
+  let active=0,timer,next=0,gmailNext=0,gate=0;
+  // Tidigaste tid då anropet ryms i kontots rullande minut tillsammans med övriga flikar.
+  function ready(limit,cost,time){
+    const live=e=>e.t>time-span;
+    foreign=foreign.filter(live);limit.log=limit.log.filter(live);
+    const all=foreign.concat(limit.log).sort((a,b)=>a.t-b.t);
+    let sum=all.reduce((n,e)=>n+e.cost,0);
+    if(sum+cost<=quota)return time;
+    for(const e of all){sum-=e.cost;if(sum+cost<=quota)return e.t+span}
+    return time+span;
+  }
   function pump(){
     cancel(timer);
     if(active>=8)return;
@@ -11,13 +24,16 @@ function createMailQueue(now=Date.now,schedule=setTimeout,cancel=clearTimeout,ce
     let wake=Infinity;
     for(const [owner,list] of pending){
       const limit=limits.get(owner),item=list[0];
-      if(limit.live.size>=limit.width)continue;
-      const due=Math.max(next,limit.next,item.cost?gmailNext:0);
+      // Fulla svar begränsas av kvoten. Lätta rubriksvar behöver fler samtidiga
+      // anrop för att nå samma kvottakt, eftersom svarstiden då är flaskhalsen.
+      if(limit.live.size>=(item.cost>20?Math.min(limit.width,ceiling):limit.width))continue;
+      const due=Math.max(next,limit.next,item.cost?gmailNext:0,item.cost>=5?gate:0,item.cost?ready(limit,item.cost,time):0);
       if(due>time){wake=Math.min(wake,due);continue}
       pending.delete(owner);
       list.shift();
       if(list.length)pending.set(owner,list);
       limit.live.set(item.id,time);active++;
+      if(item.cost){limit.log.push({t:time,cost:item.cost});api.onUse?.(time,item.cost)}
       // 60 enheter var 640 ms ger högst 94 fullsvar per minut.
       // 40 ms globalt ger högst 90 000 enheter/minut för den här fliken.
       next=time+40;
@@ -34,10 +50,15 @@ function createMailQueue(now=Date.now,schedule=setTimeout,cancel=clearTimeout,ce
     if(limit){active-=limit.live.size;limit.live.clear()}
     pump();
   }
-  return {
+  const api={
+    onUse:null,
+    // Förbrukning som en annan flik har rapporterat. Tiden kommer från samma enhets klocka.
+    foreign(t,cost){if(t>now()-span&&t<=now()+1000&&cost>0&&cost<=quota){foreign.push({t,cost});pump()}},
+    // Flera flikar delar kvot. Profil, etiketter och historik (högst 2 enheter) får passera.
+    hold(until){gate=until;pump()},
     handle(owner,data){
       if(data.type==='enqueue'){
-        if(!limits.has(owner))limits.set(owner,{next:0,factor:1,live:new Map(),width:1,good:0});
+        if(!limits.has(owner))limits.set(owner,{next:0,factor:1,live:new Map(),width:1,good:0,log:[]});
         if(!pending.has(owner))pending.set(owner,[]);
         pending.get(owner).push(data);
       }else if(data.type==='release'){
@@ -60,7 +81,7 @@ function createMailQueue(now=Date.now,schedule=setTimeout,cancel=clearTimeout,ce
             if(data.project)gmailNext=Math.max(gmailNext,limit.next);
           }else{
             limit.factor=Math.max(1,limit.factor*.95);
-            if(++limit.good>=6){limit.width=Math.min(ceiling,limit.width+1);limit.good=0}
+            if(++limit.good>=6){limit.width=Math.min(ceiling*2,limit.width+1);limit.good=0}
           }
         }
       }else return false;
@@ -68,12 +89,17 @@ function createMailQueue(now=Date.now,schedule=setTimeout,cancel=clearTimeout,ce
       return true;
     },
     release,
-    remove(owner){release(owner);limits.delete(owner)},
+    remove(owner){
+      // Ett nytt konto i samma flik får inte börja om på en full kvot.
+      const log=limits.get(owner)?.log||[];
+      release(owner);limits.delete(owner);foreign.push(...log);
+    },
     transfer(previous,owner){
       const old=limits.get(previous);
-      this.remove(previous);
-      if(old)limits.set(owner,old);
+      release(previous);limits.delete(previous);
+      if(old){const extra=limits.get(owner)?.log||[];old.log.push(...extra);limits.set(owner,old)}
     }
   };
+  return api;
 }
-createMailQueue.version='0.7.5';
+createMailQueue.version='0.7.6';

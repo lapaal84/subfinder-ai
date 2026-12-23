@@ -5,7 +5,7 @@
 1. Standardläget är enbart session. Gmail-analys, historikmarkör och mejlrelaterade val kan återanvändas tills sessionen rensas eller stängs. Därefter krävs ny sökning. Kontokopplingar sparas aldrig. Inga token lagras på disk.
 2. För bankserier kan du aktivera Smart Memory med en separat unik lösenfras, minst 12 tecken. Kryssa dessutom för lagring av härledda bankserier. Då sparas normaliserad seriebeteckning, täckning, belopp, datum och egna manuella namn och klassificeringar för återkommande bankserier. Undvik att skriva kunduppgifter i namnfältet. Inga kompletta kontoutdrag sparas. Matchning mot e-post sker på nytt i sessionen.
 3. Kontrollera senaste sparning. Låsning efter 5, 15 eller 60 minuters inaktivitet avslutar också e-postsessioner. Lås upp bankminnet före ny import eller inloggning. Förlorad lösenfras kan inte återställas.
-4. Spara krypterad bankkopia i Filer på en plats du kontrollerar. Molnsynk styrs av dig. Import kräver ett tomt lokalt minne, originalfrasen och en komplett SF-BANK-1-fil på högst 128 MiB. Radera hela analysminnet tömmer objektlagret efter bekräftelse. Radera egna filer separat. Gamla minnen från utkastet kan raderas men är blockerade för upplåsning och import.
+4. Spara krypterad bankkopia i Filer på en plats du kontrollerar. Molnsynk styrs av dig. Import kräver ett tomt lokalt minne, originalfrasen och en komplett SF-BANK-1-fil på högst 16 MiB (sänkt i 0.7.6). Radera hela analysminnet tömmer objektlagret efter bekräftelse. Radera egna filer separat. Gamla minnen från utkastet kan raderas men är blockerade för upplåsning och import.
 
 ## Lagringsmodell
 

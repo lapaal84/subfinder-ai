@@ -10,11 +10,12 @@ const SmartMemory=(()=>{
     check(keys(state,['schema','rules','cursor','ids','saved','accounts','choices','bank','keep','delay']));
     check(Array.isArray(state.accounts)&&!state.accounts.length&&Array.isArray(state.choices)&&!state.choices.length);
     check(Array.isArray(state.bank)&&(!state.bank.length||state.keep===true));
+    check(state.bank.length<=5000);
     for(const c of state.bank){
-      check(keys(c,['k','coverage','g','manual'])&&typeof c.k==='string'&&Number.isFinite(c.coverage));
-      check(Array.isArray(c.g)&&c.g.length>=2&&c.g.every(x=>keys(x,['t','a'])&&Number.isFinite(x.t)&&Number.isFinite(x.a)));
-      if(c.manual!==undefined)check(keys(c.manual,['name','kind'])&&typeof c.manual.name==='string'&&
-        !/[@:/]|[0-9]{5}/.test(c.manual.name)&&typeof c.manual.kind==='string');
+      check(keys(c,['k','coverage','g','manual'])&&typeof c.k==='string'&&c.k.length<=600&&Number.isFinite(c.coverage));
+      check(Array.isArray(c.g)&&c.g.length>=2&&c.g.length<=60000&&c.g.every(x=>keys(x,['t','a'])&&Number.isFinite(x.t)&&Number.isFinite(x.a)));
+      if(c.manual!==undefined)check(keys(c.manual,['name','kind'])&&typeof c.manual.name==='string'&&c.manual.name.length<=200&&
+        !/[@:/]|[0-9]{5}/.test(c.manual.name)&&typeof c.manual.kind==='string'&&c.manual.kind.length<=40);
     }
   }
   const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
@@ -95,6 +96,8 @@ const SmartMemory=(()=>{
       if(head)store.put(head,'head');
     });
   }
+  // Oberoende spärr före skrivning. Bankfiltret ska redan ha maskerat långa sifferföljder.
+  const noNumbers=text=>!/\d(?:[^\p{L}\d]{0,3}\d){12}/u.test(text);
   const erase=id=>commit(id,null,[],true);
   // Spara bara analysens fält. Nya fält i arbetaren kräver ett aktivt beslut.
   const allowed=new Set(('gmailId service provider domain event cents time day folder risk aligned recurring period next '+
@@ -155,7 +158,7 @@ const SmartMemory=(()=>{
     return {salt,key:await derive(phrase,salt),meta:{ids:[]},records:new Map(),bytes:0};
   }
   async function save(session,state,rows,replace=false,valid=()=>true){
-    if(!allowMail){check(!rows.length);bankOnly(state)}
+    if(!allowMail){check(!rows.length);bankOnly(state);check(state.bank.every(c=>noNumbers(c.k)&&noNumbers(c.manual?.name||'')))}
     const {key,salt,rev}=session,parts=[];
     for(let i=0;i<rows.length;i+=500)parts.push(await seal(key,rows.slice(i,i+500)));
     const ids=(replace?[]:session.meta.ids).concat(parts.map(p=>p.id));

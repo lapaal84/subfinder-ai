@@ -43,3 +43,26 @@
 - P1. Stora positiva datamängder kan ge höga minnestoppar vid inläsning och export. Ingen delvis import. Behåll kopior under 128 MiB. Förlorad fras kan inte återställas.
 - P2. Återbruk av ID:n fungerar inom sessionen. En ny flik kräver ny sökning. 404 medför ny genomgång. Bankmatchning med förenklade serier kan skilja sig från originalutdraget.
 - P1. 401 skiljer inte säkert utgången åtkomst från återkallelse. Automatisk återkallelse och direkt avisering saknas. Läs [Google-granskningen](GOOGLE-POLICY-0.7.5.md).
+
+## 0.7.6
+
+- P1, rättat. Kvitton med lösenordslänk, långt nummer eller BankID i texten kastades. tests/test_shield.cjs.
+- P1, rättat. Manipulerade mejl kunde låsa analysen. tests/test_shield.cjs.
+- P1, rättat. Två abonnemang hos samma leverantör gav ingen träff. tests/test_bank.cjs.
+- P1, öppet. Verklig återkallelse och förlängning hos Google är bara simulerade. Om webbläsaren inte får läsa Googles svar visas alltid okänd status.
+- P1, öppet. Domänen lapaal84.github.io delas med andra projekt på kontot. [Hotmodell](HOTMODELL.md).
+- P2, öppet. Balanserad kan missa avtal utan sökbara ord. Använd Grundlig vid tvekan.
+- P2, öppet. Nätspärren för arbetaren gäller först när offlinepaketet är aktivt.
+
+- P0, korrigerat men ej verifierat av Codex. H1–H3 enligt [korrigeringen](KORRIGERING-0.7.6.md).
+- P2, öppet. Två verkliga avtal utan avtalsnummer och med samma pris i olika Gmail-konton räknas som ett tills användaren bekräftar. Beloppet visas som osäkert.
+- P2, öppet. Cirka 1 procent av tiosiffriga kundnummer kan kasseras för att de liknar personnummer.
+- P2, öppet. Gmail-kvoten samordnas inte mellan enheter eller med en flik som redan har stängts.
+
+- P1, B och F verifierade av Codex. A, C och D korrigerade i [omgång 4](KORRIGERING-4-0.7.6.md) och verifierade. E4, dubbelräkning vid prisändring, korrigerad i [omgång 5](KORRIGERING-5-0.7.6.md), ej verifierad.
+- P2, öppet. Hemligheter utan förklarande ord kan inte kännas igen i egna utkast.
+- P2, öppet. Långa mejltexter som Gmail lagrar separat läses inte, men antalet visas.
+- P2, öppet. Dela, Översätt, skärmbilder och liknande systemfunktioner kan läsa text i utkast utan att appen kan stoppa det.
+- P2, öppet. Har avtal och överlappande bankserier olika priser kan årssumman bli för låg tills användaren bekräftar posterna.
+- P2, öppet. Att Gmails storleksuppgift alltid avser avkodade byte är inte prövat mot verklig Gmail. En avvikelse skulle ge onödiga varningar.
+- P2, öppet. Två avtal med samma pris där bara det ena har höjts: utan uppgift om vilket bankserien gäller används det gamla priset för båda. Koppla serien till rätt kort.
