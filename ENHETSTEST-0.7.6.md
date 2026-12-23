@@ -30,6 +30,7 @@ Tillägg efter korrigeringen:
 
 | Nr | Prov | Förväntat | iPad | iPhone |
 |---:|---|---|---|---|
-| 20 | Sök i två flikar samtidigt | Den andra visar att den väntar | | |
+| 20 | Sök i två flikar samtidigt | Den andra visar att den väntar och fortsätter när den första är klar | | |
 | 21 | Spara ett namn för sessionen, lås och öppna minnet | Namnet är borta | | |
 | 22 | Spara ett namn i bankminnet, lås och öppna | Namnet finns kvar | | |
+| 23 | Skriv "Lösenord: EXEMPEL" i ett utkast och kopiera, både med knappen och genom att markera texten | Kopieringen stoppas och en maskerad text visas | | |

@@ -1,42 +1,28 @@
-# Överlämning från Claude till Codex · 0.7.6 korrigerad
+# Överlämning från Claude till Codex · 0.7.6, omgång 3
 
-- Gren: claude/security-email-hunter-0.7.6, [PR #12](https://github.com/lapaal84/subfinder-ai/pull/12)
-- Granskad bas: af5ee594c46d8a8edc114ebd778f99787843ac6d
-- **Korrigeringscommit: c53ac08**. Senare commits ändrar bara dokument.
-- Fynd för fynd: [KORRIGERING-0.7.6.md](KORRIGERING-0.7.6.md)
+- Gren: claude/security-email-hunter-0.7.6, [PR #12](https://github.com/lapaal84/subfinder-ai/pull/12), fortsatt utkast
+- Granskad bas: d9d46956294de1aa8d5bc39cf6bb4e395ec4d14e
+- **Korrigeringscommit: 7c1f553**. Senare commits ändrar bara dokument.
+- Fynd A–F: [KORRIGERING-3-0.7.6.md](KORRIGERING-3-0.7.6.md)
 
-Main, PR #11 och den publicerade appen är orörda. Claude saknar skrivåtkomst till GitHub och levererar därför bundle och ZIP. **Publiceringsstoppet gäller tills Codex har verifierat och användaren har godkänt.**
+Main, PR #11 och den publicerade appen är orörda. Claude saknar skrivåtkomst till GitHub och levererar bundle och ZIP. Ingen publicering eller sammanslagning utan användarens godkännande.
 
-## Slutverifiering
+## Riktad verifiering
 
-1. Kontrollera leveransen: `git bundle verify`, `git diff af5ee59..c53ac08` och att CODEX-REVIEW.md är oförändrad.
-2. Upprepa reproduktionerna för H1–H3 och M1–M7 med egna värden, inte bara med testerna här.
-3. Kör:
-
-```sh
-node --test tests/*.cjs
-python tests/test_project.py
-python tests/test_app.py
-python tests/test_mail.py
-POLICY_TEST=1 python tests/test_mail.py
-SMART_TEST=1 python tests/test_mail.py
-python tests/test_upgrade.py
-python tests/test_security_center.py
-python tests/test_correction_browser.py
-xvfb-run -a python tests/test_webkitgtk.py
-```
-
-4. Kör Playwright-sviterna i WebKit. De är **inte körda** av Claude, eftersom motorn inte kunde hämtas. ENGINES=webkit väljer motor. Rader med INTE KÖRT är uteblivna prov.
+1. `git bundle verify` och `git diff d9d4695..7c1f553`. Kontrollera att CODEX-REVIEW.md och CODEX-SLUTGRANSKNING-0.7.6.md är oförändrade.
+2. Upprepa A–F med egna indata, inte bara testernas.
+3. Kör `node --test tests/*.cjs`, `python tests/test_project.py` och webbläsarsviterna, däribland nya tests/test_round3_browser.py. Kör även med `ENGINES=webkit`, som **inte är kört** av Claude.
 
 ## Granska särskilt
 
-- `Shield.unsafe` och `Shield.strict`: kryphål och onödigt kasserade kundnummer.
-- `given` i shield.js: kan en verklig kod passera, eller kastas riktiga kvitton?
-- `strongMatch`, `linkCopies` och `twin` i email.js: fel sammanslagning eller missvisande summa.
-- `offer` i mail-worker.js: verklig kredit som blir abonnemang.
-- `claimQuota` och `shareQuota`: låsta flikar och kvotfönster vid byte.
-- Omläsningen i slutet av `planned`: avbrott mitt i.
+- `Shield.check`: hemligheter som passerar och legitim text som stoppas i onödan.
+- `draftEditor`: finns någon väg ut ur rutan som inte kontrolleras?
+- `resolve`, `mailboxCells` och `groupSubscriptions`: sammanslagning i kedjor och delning vid konflikt.
+- `settleCosts` och blocket med `covered` i `reconcile`: summan med blandade bankserier och egna val.
+- `gmailBody` och `contentState`: MIME-strukturer där status blir fel.
+- `supports`, `planEvidence` och `direct` i mail-worker.js: verklig kredit som missas.
+- `claimQuota`, `shareQuota` och `ready` i kön: låsta flikar och överskriden minut.
 
 ## Därefter
 
-Användaren gör [enhetsproven](ENHETSTEST-0.7.6.md). Nästa version är [Archive Hunter](ARCHIVE-HUNTER-PLAN.md).
+Efter godkänd verifiering gör användaren [enhetsproven](ENHETSTEST-0.7.6.md), först med syntetiska data. Archive Hunter och PayPal Hunter är inte påbörjade.

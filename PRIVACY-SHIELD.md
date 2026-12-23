@@ -18,7 +18,7 @@ Belopp, datum, organisationsnummer, order- och kundnummer bevaras, eftersom de b
 
 ## Identifierare och utkast
 
-Kundnummer och liknande granskas enbart på sina siffror. Prefix, bokstäver och avgränsare spelar ingen roll. Osäkra värden kasseras helt. Samma kontroll görs på text som visas, redigeras eller kopieras.
+Kundnummer och liknande granskas enbart på sina siffror. Prefix, bokstäver och avgränsare spelar ingen roll. Osäkra värden kasseras helt. All text som visas i utkast eller kopieras går genom samma slutkontroll. Hittas något känsligt kopieras ingenting förrän användaren har godtagit den maskerade texten.
 
 ## Gränser
 

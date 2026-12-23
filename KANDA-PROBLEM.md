@@ -55,6 +55,10 @@
 - P2, öppet. Nätspärren för arbetaren gäller först när offlinepaketet är aktivt.
 
 - P0, korrigerat men ej verifierat av Codex. H1–H3 enligt [korrigeringen](KORRIGERING-0.7.6.md).
-- P2, öppet. Två verkliga avtal med samma pris i olika Gmail-konton räknas som ett tills användaren bekräftar.
+- P2, öppet. Två verkliga avtal utan avtalsnummer och med samma pris i olika Gmail-konton räknas som ett tills användaren bekräftar. Beloppet visas som osäkert.
 - P2, öppet. Cirka 1 procent av tiosiffriga kundnummer kan kasseras för att de liknar personnummer.
 - P2, öppet. Gmail-kvoten samordnas inte mellan enheter eller med en flik som redan har stängts.
+
+- P1, korrigerat men ej verifierat av Codex. A–F enligt [omgång 3](KORRIGERING-3-0.7.6.md).
+- P2, öppet. Hemligheter utan förklarande ord kan inte kännas igen i egna utkast.
+- P2, öppet. Långa mejltexter som Gmail lagrar separat läses inte, men antalet visas.

@@ -157,3 +157,7 @@ Tidigare och ny projektkvot var båda 1 200 000 enheter/minut. Tidigare använda
 ### Efter korrigering 2026-12-23
 
 215 av 215 Node-tester, varav 26 nya för Codex-fynden. Chromium 159 och WebKitGTK 2.52.6 godkända. Playwrights WebKit är inte kört av Claude. Codex körde den tidigare versionen i WebKit 26.5.
+
+### Omgång 3, 2026-12-23
+
+261 av 261 Node-tester, varav 46 nya för fynden A–F. Chromium 159 och WebKitGTK 2.52.6 godkända. Playwrights WebKit är inte kört av Claude. [Detaljer](KORRIGERING-3-0.7.6.md).

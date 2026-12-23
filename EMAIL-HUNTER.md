@@ -43,4 +43,4 @@ Två brevlådor kopplas bara av ett gemensamt avtals-, order-, transaktions- ell
 
 ## Flera flikar
 
-Bara en flik i taget läser Gmail. Nästa väntar tills kvotminuten har löpt ut. Se [korrigeringen](KORRIGERING-0.7.6.md) för begränsningar.
+Bara en flik i taget läser Gmail. Flikarna delar uppgift om faktisk förbrukning, så nästa flik väntar bara om kvoten i den rullande minuten är slut. Se [omgång 3](KORRIGERING-3-0.7.6.md) för begränsningar.

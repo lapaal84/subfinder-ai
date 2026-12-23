@@ -59,3 +59,12 @@ Detta ersätter tidigare beslut om beständig Gmail-analys. Endast bankserier me
 - Olika brevlådor kopplas bara av en stark gemensam referens. Osäkra kopior visas separat och räknas en gång tills användaren bekräftar.
 - Sessionsval och bankminnesval är skilda knappar och skilda listor.
 - Bara en flik i taget läser Gmail. Enklare och säkrare än att dela en räknare mellan flikar.
+
+## 0.7.6 · omgång 3
+
+- Känslig text i ett utkast stoppas och visas maskerad i stället för att maskeras tyst. Användaren ser vad som tas bort. Ersätter tidigare beteende.
+- Avtalsidentitet är typ och värde. Vid motstridiga uppgifter hålls alla kort isär i stället för att ordningen avgör.
+- Styrkta avtal räknas före osäkra. Osäkra belopp redovisas separat och ingår aldrig i summan.
+- Kreditreklam behöver inte kännas igen. I stället krävs belägg för att krediten är den som debiteras.
+- Mejltext som Gmail lagrar separat hämtas inte. Den märks som ej läst.
+- Flikar delar faktisk förbrukning i stället för en fast minut. Konto skickas aldrig mellan flikar.
