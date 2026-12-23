@@ -1,5 +1,7 @@
 # Testguide för iPad och iPhone · 0.7.6-r4
 
+**Ersatt av [guiden för r5](ENHETSTEST-R5-GUIDE.md).** Behålls som underlag till Codex granskning av r4.
+
 Alla uppgifter i paketet är påhittade. Importera inga egna kontoutdrag och anslut inget eget konto i testinstallationen. Rapportera bara provets nummer och "fungerar" eller vad som avvek. Inga prov nedan har körts på en fysisk enhet ännu.
 
 ## Förbered en separat testadress

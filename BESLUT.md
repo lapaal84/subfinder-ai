@@ -75,3 +75,10 @@ Detta ersätter tidigare beslut om beständig Gmail-analys. Endast bankserier me
 - Bara den sida som styrker högst belopp räknas när avtal och bankserier kan gälla samma betalningar. En för låg summa är bättre än dubbelräkning, och användaren kan bekräfta egna avtal.
 - En användares Bekräfta väger lika tungt som ett avtalsnummer i kostnadssumman.
 - Enhetsprov görs på separat adress med en oförändrad app och en märkt mejlsimulering.
+
+## 0.7.6 · omgång 5
+
+- Bekräfta, Samma som och Separat är tre skilda val. Bara Separat, eller underlag som tydligt visar två betalningar, får lägga till en kostnad vid sidan av ett avtal. Ersätter regeln att en bekräftad serie med annat pris alltid räknas.
+- Samma avtalsnummer, konto och prishistorik väger tyngre än en prisskillnad.
+- Senaste bankpris gäller. Ett kvitto går före bara när det är nyare än utdraget.
+- Kopplingen mellan bankserie och mejl gäller bara sessionen, eftersom den bygger på Gmail-data.

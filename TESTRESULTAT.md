@@ -165,3 +165,7 @@ Tidigare och ny projektkvot var båda 1 200 000 enheter/minut. Tidigare använda
 ## 0.7.6 · korrigeringsomgång 4 (r4)
 
 295 av 295 Node-tester på 812883c, varav 34 nya. 19 av de 34 föll mot ffa2565. Samtliga webbläsarsviter i Chromium, uppgradering från tretton äldre byggen, WebKitGTK 2.52.6 och projektkontrollen är godkända. Syntetisk mätning gav oförändrade träffar och kvotåtgång. **Inte kört:** Playwrights WebKit, fysisk iPad och iPhone, verklig Gmail. Detaljer i [KORRIGERING-4-0.7.6.md](KORRIGERING-4-0.7.6.md).
+
+## 0.7.6 · korrigeringsomgång 5 (r5)
+
+313 av 313 Node-tester på b1bbfcd, varav 18 nya. 15 av de 18 föll mot 1c49e22. Samtliga webbläsarsviter i Chromium, uppgradering från fjorton äldre byggen, WebKitGTK 2.52.6 och projektkontrollen är godkända. **Inte kört:** Playwrights WebKit, fysisk iPad och iPhone, verklig Gmail. Detaljer i [KORRIGERING-5-0.7.6.md](KORRIGERING-5-0.7.6.md).

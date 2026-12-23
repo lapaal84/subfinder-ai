@@ -59,9 +59,10 @@
 - P2, öppet. Cirka 1 procent av tiosiffriga kundnummer kan kasseras för att de liknar personnummer.
 - P2, öppet. Gmail-kvoten samordnas inte mellan enheter eller med en flik som redan har stängts.
 
-- P1, B och F verifierade av Codex. A, C, D och E korrigerade på nytt i [omgång 4](KORRIGERING-4-0.7.6.md), ej verifierade.
+- P1, B och F verifierade av Codex. A, C och D korrigerade i [omgång 4](KORRIGERING-4-0.7.6.md) och verifierade. E4, dubbelräkning vid prisändring, korrigerad i [omgång 5](KORRIGERING-5-0.7.6.md), ej verifierad.
 - P2, öppet. Hemligheter utan förklarande ord kan inte kännas igen i egna utkast.
 - P2, öppet. Långa mejltexter som Gmail lagrar separat läses inte, men antalet visas.
 - P2, öppet. Dela, Översätt, skärmbilder och liknande systemfunktioner kan läsa text i utkast utan att appen kan stoppa det.
 - P2, öppet. Har avtal och överlappande bankserier olika priser kan årssumman bli för låg tills användaren bekräftar posterna.
 - P2, öppet. Att Gmails storleksuppgift alltid avser avkodade byte är inte prövat mot verklig Gmail. En avvikelse skulle ge onödiga varningar.
+- P2, öppet. Två avtal med samma pris där bara det ena har höjts: utan uppgift om vilket bankserien gäller används det gamla priset för båda. Koppla serien till rätt kort.

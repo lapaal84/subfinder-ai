@@ -43,7 +43,8 @@ De fyra kvarstående avvikelserna i A, C, D och E är åtgärdade i kod. **De ä
 | Bekräftat, ett dolt eller avslutat | 5 220 | 3 480 | 5 220 |
 | Allt återställt | 5 220 | 5 220 | 5 220 |
 
-- **Begränsning:** När avtal och bankserier har olika priser kan summan bli för låg, aldrig dubbelräknad. Bekräfta då de poster som är egna avtal.
+- **Begränsning:** När avtal och bankserier har olika priser kan summan bli för låg. Bekräfta då de poster som är egna avtal.
+- **Rättelse:** Här stod tidigare att dubbelräkning aldrig kunde inträffa. Det var fel. Codex fynd E4 visade dubbelräkning vid prisändring. Se [omgång 5](KORRIGERING-5-0.7.6.md).
 
 ## Utanför appens kontroll
 

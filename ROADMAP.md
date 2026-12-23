@@ -10,7 +10,7 @@
 
 ## Versionsplan
 
-- **0.7.6 · korrigerad i omgång 4 (r4), väntar på Codex** Security & Email Hunter. [Läge](CLAUDE-HANDOVER.md).
+- **0.7.6 · korrigerad i omgång 5 (r5), väntar på Codex** Security & Email Hunter. [Läge](CLAUDE-HANDOVER.md).
 - **0.7.7** [Archive Hunter](ARCHIVE-HUNTER-PLAN.md).
 - **0.7.8** Bättre samordning mellan bank, mejl och arkiv.
 - **0.7.9** Stabilisering och sluttestning.
