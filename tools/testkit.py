@@ -119,12 +119,14 @@ window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient(c)
 """
 START=r"""<!doctype html><html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>SubFinder AI · enhetstest</title><style>body{font:17px/1.5 system-ui;max-width:40rem;margin:auto;padding:1rem}a{display:block;padding:.7rem 0}</style>
-<h1>Enhetstest 0.7.6-r4</h1><p><b>Testinstallation med påhittade uppgifter.</b> Importera inga egna kontoutdrag och anslut inget eget konto här. Följ TESTGUIDE.</p>
+<h1>Enhetstest 0.7.6-r5</h1><p><b>Testinstallation med påhittade uppgifter.</b> Importera inga egna kontoutdrag och anslut inget eget konto här. Följ TESTGUIDE. Tryck aldrig på + Gmail i appen under 1, eftersom den kan kontakta Google. Använd simuleringen under 2.</p>
 <a href="./app/">1. Öppna appen (bankprov, installation, offline)</a><a href="./mejl/">2. Öppna mejlsimuleringen (når aldrig Google)</a>
 <a href="./data/bank-syntetisk.csv" download>Bankfil CSV</a><a href="./data/bank-syntetisk.xlsx" download>Bankfil XLSX</a><a href="./data/bank-syntetisk.zip" download>Bankfil ZIP</a>
 <a id="fresh" download="bank-mejlprov.csv" href="#">Bankfil för mejlprovet (skapas med dagens datum)</a>
-<script>const out=['Datum;Text;Belopp'];for(let i=0;i<5;i++)out.push(new Date(Date.now()-i*30*864e5).toISOString().slice(0,10)+';SPOTIFY;-145,00');
-document.getElementById('fresh').href=URL.createObjectURL(new Blob([out.join('\r\n')+'\r\n'],{type:'text/csv'}));</script></html>
+<a id="price" download="bank-prisandring.csv" href="#">Bankfil för prisändring, 145 → 155 kr (skapas med dagens datum)</a>
+<script>function file(id,text,prices){const out=['Datum;Text;Belopp'];prices.forEach((kr,i)=>out.push(new Date(Date.now()-i*30*864e5).toISOString().slice(0,10)+';'+text+';-'+kr+',00'));
+document.getElementById(id).href=URL.createObjectURL(new Blob([out.join('\r\n')+'\r\n'],{type:'text/csv'}))}
+file('fresh','SPOTIFY',[145,145,145,145,145]);file('price','SPOTIFY AVT-1001',[155,145,145,145,145]);</script></html>
 """
 def build(target):
  target=Path(target)
@@ -148,7 +150,7 @@ def build(target):
  (target/'data/bank-syntetisk.xlsx').write_bytes(xlsx(r))
  (target/'data/bank-syntetisk.zip').write_bytes(archive({'bank-syntetisk.csv':text}))
  (target/'index.html').write_text(START)
- guide=root/'ENHETSTEST-R4-GUIDE.md'
+ guide=root/'ENHETSTEST-R5-GUIDE.md'
  if guide.exists():shutil.copyfile(guide,target/'TESTGUIDE.md')
  return target
 if __name__=='__main__':

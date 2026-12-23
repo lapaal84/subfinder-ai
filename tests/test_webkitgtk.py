@@ -142,8 +142,24 @@ self.onmessage=async e=>{if(!e.data.probe)return old(e);let state;
   for kind in ['csv','xlsx','zip']:
    d.get(url4+'app/');wait('#mail-start','redo');d.find_element(By.ID,'file').send_keys(str(kit/'data'/('bank-syntetisk.'+kind)))
    wait('#status','197 utgifter');assert re.sub(r'\s','',text('#yearly'))=='6919,00kr',text('#yearly')
+  # E4 i WebKit: prisändring, bekräftelse med konto och uttryckligt separat val
+  d.get(url4+'mejl/');wait('#mail-start','redo');d.execute_script("document.getElementById('mail-mode').value='full'")
+  main=d.current_window_handle;before=set(d.window_handles);click('#mail-gmail')
+  WebDriverWait(d,10).until(lambda _:set(d.window_handles)-before);d.switch_to.window((set(d.window_handles)-before).pop())
+  WebDriverWait(d,10).until(lambda _:d.find_element(By.ID,'login').is_displayed());d.find_element(By.ID,'login').click()
+  [x for x in d.find_elements(By.TAG_NAME,'button') if x.text=='konto-a'][0].click();time.sleep(.8);d.switch_to.window(main)
+  wait('.mail-account','konto-a');click('.mail-account button','Sök');wait('.mail-account','Komplett',30)
+  upload('pris.csv',('Datum;Text;Belopp\n'+''.join(f'{now-datetime.timedelta(days=i*30)};SPOTIFY AVT-1001;-{155 if i==0 else 145}\n' for i in range(5))).encode())
+  def monthly(kr):
+   WebDriverWait(d,10).until(lambda _:re.search(r'([\d\s]+),00\s*kr/mån\s·',text('#mail-results')));assert re.search(r'([\d\s]+),00\s*kr/mån\s·',text('#mail-results'))[1].strip()==str(kr),text('#mail-results')[:900]
+  wait('.mail-card','Räknas en gång');monthly(155)
+  def choose(kind,account,relation):
+   d.execute_script("""const s=n=>document.querySelector('select[aria-label="'+n+'"]');const set=(n,t)=>{const x=s(n);x.value=[...x.options].find(o=>o.textContent.startsWith(t)).value};
+    set('Klassificering',arguments[0]);set('Konto enligt dig',arguments[1]);set('Hör ihop med mejl',arguments[2]);
+    [...s('Klassificering').closest('details').querySelectorAll('button')].find(b=>b.textContent==='Spara för sessionen').click()""",kind,account,relation);time.sleep(.3)
+  choose('Bekräfta','konto-a','Avgör');monthly(155);choose('Bekräfta','konto-a','Samma som');monthly(155);choose('Bekräfta','Ingen','Separat');monthly(300)
   s4.shutdown()
   print('WebKitGTK',d.capabilities['browserVersion'],'paket, nätspärr, modulfel, bank, minne, tvåsteg, förlängning, återkallelse och kopieringsspärr OK')
-  for what in ['test_app','test_mail','test_upgrade','test_security_center','test_correction_browser','test_round3_browser','test_round4_browser']:print('INTE KÖRT · Playwrights WebKit ·',what)
+  for what in ['test_app','test_mail','test_upgrade','test_security_center','test_correction_browser','test_round3_browser','test_round4_browser','test_round5_browser']:print('INTE KÖRT · Playwrights WebKit ·',what)
  finally:
   d.quit();server.shutdown();server2.shutdown()

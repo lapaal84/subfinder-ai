@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
  for name in names:
   b=getattr(pw,name).launch(**({'executable_path':os.environ['CHROMIUM']} if name=='chromium' and os.getenv('CHROMIUM') else {}))
   ctx=b.new_context(viewport={'width':390,'height':844});ctx.set_default_timeout(12000)
-  outside=[];ctx.on('request',lambda r:None if r.url.startswith((url,'blob:','data:')) else outside.append(r.url))
+  outside=[];ctx.on('request',lambda r:None if r.url.startswith(('http://127.0.0.1:','blob:','data:')) else outside.append(r.url))
   p=ctx.new_page()
   # Facit för bankfilen, samma i alla tre formaten
   direct=sum(price*n for _,price,n,counted in testkit.FACIT if counted);assert direct==6919
@@ -114,7 +114,8 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
   p.goto(url);href=p.locator('#fresh').get_attribute('href');made=p.evaluate("u=>fetch(u).then(r=>r.text())",href)
   assert made.count('SPOTIFY;-145,00')==5
   # Offline från testinstallationen
-  p.goto(url+'app/');expect(p.locator('#diag-cache')).to_contain_text('0.7.6');ctx.set_offline(True);p.reload()
+  # Servern stängs i stället för set_offline, som ger ett internt fel i Playwrights WebKit.
+  lost,lost_url=serve(kit);p.goto(lost_url+'app/');expect(p.locator('#diag-cache')).to_contain_text('0.7.6');lost.shutdown();lost.server_close();p.reload()
   p.locator('#demo').click();expect(p.locator('#monthly')).to_contain_text('419,00')
   ctx.close();b.close();print(name,'bankfacit, 5 220 → 6 960 i två ordningar, reklam, avkortat mejl, urklipp och testpaket OK',flush=True)
  skipped('test_round4_browser');server.shutdown()

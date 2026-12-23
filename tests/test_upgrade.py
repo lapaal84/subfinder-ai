@@ -14,7 +14,7 @@ files = 'index.html sw.js memory.js email.js mail-worker.js mail-queue.js manife
 def deploy(ref=None):
     for name in files:
         dest = site/name
-        if ref and ref not in ('49f0102','115c805','cdd990e','d9d4695','ffa2565') and name=='memory.js' or ref == '79a3ea1' and name == 'mail-queue.js':
+        if ref and ref not in ('49f0102','115c805','cdd990e','d9d4695','ffa2565','812883c') and name=='memory.js' or ref == '79a3ea1' and name == 'mail-queue.js':
             dest.unlink(missing_ok=True)
             continue
         dest.write_bytes(subprocess.check_output(['git','show',ref+':'+name],cwd=root)
@@ -52,7 +52,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
         options = {'executable_path':os.getenv('CHROMIUM')} if engine==pw.chromium else {}
         b = engine.launch(**options)
         if engine==pw.chromium:
-            for ref,version in [('79a3ea1','0.6.1'),('125bd42','0.6.2'),('e7f13d8','0.6.3'),('8e6f5d2','0.7'),('79a09df','0.7.1'),('c5f75cc','0.7.2'),('587813f','0.7.3'),('9010f77','0.7.4'),('49f0102','0.7.5'),('115c805','0.7.5-bank1'),('cdd990e','0.7.6'),('d9d4695','0.7.6-r2'),('ffa2565','0.7.6-r3')]:
+            for ref,version in [('79a3ea1','0.6.1'),('125bd42','0.6.2'),('e7f13d8','0.6.3'),('8e6f5d2','0.7'),('79a09df','0.7.1'),('c5f75cc','0.7.2'),('587813f','0.7.3'),('9010f77','0.7.4'),('49f0102','0.7.5'),('115c805','0.7.5-bank1'),('cdd990e','0.7.6'),('d9d4695','0.7.6-r2'),('ffa2565','0.7.6-r3'),('812883c','0.7.6-r4')]:
                 deploy(ref)
                 p=b.new_page(is_mobile=True,has_touch=True,viewport=dict(width=820,height=1024))
                 p.goto(url)
@@ -66,7 +66,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
                 assert p.evaluate('caches.keys()')==old
                 deploy()
                 assert p.evaluate(update)=='activated'
-                assert p.evaluate('caches.keys()')==['subfinder:'+url+':0.7.6-r4']
+                assert p.evaluate('caches.keys()')==['subfinder:'+url+':0.7.6-r5']
                 p.context.set_offline(True)
                 p.reload()
                 expect(p.locator('#diag-cache')).to_have_text('0.7.6')
@@ -74,7 +74,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
                 p.locator('#mail-gmail').tap()
                 expect(p.locator('#mail-note')).to_contain_text('internet')
                 p.context.close()
-                print(version,ref,'→ 0.7.6-r4 OK',flush=True)
+                print(version,ref,'→ 0.7.6-r5 OK',flush=True)
         else:not_run('webkit','historiska uppgraderingar och skadat paket')
         deploy()
         for width in [390,820]:

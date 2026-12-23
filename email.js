@@ -229,6 +229,15 @@ function startEmail(queue,release){
   let bank=[],series=[],bankIndex;
   // edits och splits gäller sessionen. kept är val som uttryckligen sparas i bankminnet.
   const edits=new Map(),splits=new Map(),kept=new Map();
+  // Mejlkorten från senaste avstämningen. Används bara för att välja koppling.
+  let mailGroups=new Map();
+  // Kopplingar till ett borttaget konto försvinner. Valet Separat bygger inte på mejl och får stå kvar.
+  function forgetLinks(account){
+    for(const m of edits.values()){
+      if(!account||m.account===account)m.account='';
+      if(m.link?.id&&(!account||m.link.accounts.includes(account)))m.link='';
+    }
+  }
   function resetBank(){
     edits.clear();splits.clear();kept.clear();
     for(const a of accounts)if(a.targets)a.targets=[];
@@ -436,7 +445,7 @@ function startEmail(queue,release){
     accounts.delete(a);
     shareQuota();
     if(!preserve){
-      for(const m of edits.values())if(m.account===a.name)m.account='';
+      forgetLinks(a.name);
       drafts.clear();choices.clear();expanded.clear();resetFilters();
     }
     a.row.remove();
@@ -978,20 +987,29 @@ function startEmail(queue,release){
     const status=el('select',''),account=el('select','');
     status.add(new Option('Automatisk',''));
     for(const kind of ['Sannolikt','Möjligt','Okänd','Hushåll','Försäkring','Elavtal','Boende','Lån och krediter','Avbetalning','Engångsköp','Historisk','Avslutat','Dolt'])
-      status.add(new Option(kind==='Sannolikt'?'Bekräfta abonnemang':kind,kind));
+      status.add(new Option(kind==='Sannolikt'?'Bekräfta att det är ett abonnemang':kind,kind));
     account.add(new Option('Ingen kontokoppling',''));
     for(const a of accounts)if(a.ready&&a.provider==='gmail')account.add(new Option(a.name,a.name));
     status.value=c.manual?.kind||'';account.value=c.manual?.account||'';
-    for(const [text,input] of [['Tjänst',name],['Klassificering',status],['Konto enligt dig',account]]){
+    // Tre skilda val: är det ett abonnemang, vilket är det, eller är det ett eget.
+    const relation=el('select',''),targets=[...mailGroups].filter(([,g])=>!g.entries[0].h.blocked&&(g.bank||g.result?.price||g.identity.length))
+      .map(([gid,g])=>({gid,g,near:g.bank?.g===c.g||g.links?.some(e=>e.c.g===c.g)})).sort((x,y)=>!!y.near-!!x.near);
+    relation.add(new Option('Avgör automatiskt',''));relation.add(new Option('Separat abonnemang, räknas för sig','separat'));
+    for(const {gid,g} of targets)relation.add(new Option('Samma som '+g.entries[0].h.service+' · '+(g.identity[1]||'utan avtalsnummer')+' · '+g.accounts.join(', '),gid));
+    const link=c.manual?.link;relation.value=link?.id||link||'';if(relation.selectedIndex<0)relation.value='';
+    for(const [text,input] of [['Tjänst',name],['Klassificering',status],['Konto enligt dig',account],['Hör ihop med mejl',relation]]){
       const label=el('label',text);input.setAttribute('aria-label',text);label.append(input);box.append(label);
     }
+    box.append(el('small','Att bekräfta ett abonnemang lägger inte till ett nytt vid sidan av mejlkortet. Välj Separat abonnemang om betalningarna gäller två olika avtal.'));
     const error=el('small','');
     const save=persist=>{
       const value=name.value.trim();
       if(value!==safeDescription(value)||/[@:/]|[0-9]{5}/.test(value)){
         error.textContent='Ange endast ett tjänstenamn utan nummer eller länkar.';name.value='';return;
       }
-      const choice={name:value,kind:status.value,account:account.value};
+      const target=mailGroups.get(relation.value);
+      if(target&&account.value&&!target.accounts.includes(account.value)){error.textContent='Det valda abonnemanget finns i ett annat konto. Ändra konto eller abonnemang.';return}
+      const choice={name:value,kind:status.value,account:account.value,link:target?{id:relation.value,accounts:target.accounts}:relation.value};
       edits.set(key,choice);
       if(persist){kept.set(key,persistedChoice({...choice,persist:true}));schedule(true)}
       drafts.delete(id);renderMail();
@@ -1001,7 +1019,7 @@ function startEmail(queue,release){
     if(vault&&mem('bank').checked&&!c.parent){
       box.append(button('Spara även i bankminnet',()=>save(true)),
         el('small',kept.has(key)?'Ett namn och en klassificering finns sparade i bankminnet. Ändringar för sessionen påverkar dem inte.':
-          'Sessionsval försvinner vid låsning eller omladdning. Bankminnet sparar bara namn och klassificering, aldrig kontokopplingen.'));
+          'Sessionsval försvinner vid låsning eller omladdning. Bankminnet sparar bara namn och klassificering, aldrig kopplingen till konto eller mejl.'));
     }
     box.append(button('Återställ bankserie',()=>{
       if(kept.delete(key))schedule(true);
@@ -1107,7 +1125,9 @@ function startEmail(queue,release){
         if(c.reliable&&c.rate&&!['Engångsköp','Avbetalning','Lån och krediter'].includes(c.kind)&&!['Engångsköp','Avbetalning','Lån och krediter'].includes(expenseType(c.k)))
           card.append(el('strong',(c.countInOverview?'Medräknad':c.kind==='Historisk'?'Tidigare takt':'Separat uppskattning')+' · '+money(c.annual/12)+'/mån · '+money(c.annual)+'/år'));
         else card.append(el('small','Okänd periodkostnad – otillräckligt underlag.'));
-        if(c.covered)card.append(el('small','Ingår inte separat. Flera avtal med egna nummer i mejlen täcker redan den här betalningen.'));
+        if(c.joined)card.append(el('small','Ingår inte separat. Hör enligt ditt val till ett abonnemang som redan räknas.'));
+        if(c.covered)card.append(el('small','Ingår inte separat. Avtal i mejlen täcker redan den här betalningen. Är det ett eget abonnemang, välj Separat abonnemang.'));
+        if(c.manual?.link==='separat')card.append(el('small',c.countInOverview?'Räknas som separat abonnemang enligt ditt val.':'Vald som separat, men underlaget räcker inte för att räknas.'));
         const original=c.last.original||originalPrice(c.last.n);
         if(original)card.append(el('small','Bank · originalbelopp '+formatFee(original.cents,original.currency)+' · '+movement(c)));
         if(c.next)card.append(el('small','Beräknad nästa efter senaste betalning · '+c.next));
@@ -1147,6 +1167,7 @@ function startEmail(queue,release){
     const rows=[],hidden=[],today=Math.floor(Date.now()/86400000);
     const reviewed=series.flatMap(c=>splits.get(seriesId(c))||[c]).map(c=>applyReview(c,edits.get(seriesId(c)),today));
     const combined=reconcile(items,reviewed,today,choices);
+    mailGroups=combined.groups;
     for(const [id,group] of combined.groups){
       const {entries,identity,result}=group;
       const latest=entries[0].h;
@@ -1235,11 +1256,13 @@ function startEmail(queue,release){
         const previous=c.g.slice(0,-1).reverse().find(x=>x.a!==c.last.a);
         if(movement(c))proof.append(el('small',movement(c)));
         if(previous)proof.append(el('span',(previous.a<c.last.a?'Högre':'Lägre')+' än '+money(previous.a)+' den '+iso(previous.t)));
-        proof.append(el('small',(signal.reference?'Gemensam betalningsreferens':signal.dates?'Datum och belopp stämmer med serien':'Tjänstens namn eller domän stämmer med serien')+
+        proof.append(el('small',(signal.linked?'Kopplad till mejlkortet':signal.reference?'Gemensam betalningsreferens':signal.changed?'Prisändring på samma avtal enligt betalningshistoriken':signal.dates?'Datum och belopp stämmer med serien':'Tjänstens namn eller domän stämmer med serien')+
           '. Kopplingen gäller tjänsten. Kontrollera själv vilket konto som betalar.'));
         const history=panel(id+'series','Visa bankunderlag ('+c.g.length+')');
         for(const x of c.g.slice().reverse())history.append(el('small',iso(x.t)+' · '+money(x.a)+' · '+x.n));
         if(c.manual)proof.append(el('small','Manuell bankuppgift · '+[c.manual.name,c.manual.account,c.manual.kind].filter(Boolean).join(' · ')));
+        proof.append(el('small',costNote(row.group,annual,combined.unmatched)));
+        if(signal.linked)proof.append(el('small','Kopplingen är vald av dig.'));
         card.append(proof,history,manualPanel(c));
         if(bankDraft(c)&&!entries.some(e=>mayDraft(e.h)))card.append(bankHelp(c,'hunt:'+seriesId(c)));
       }else if(row.group.links.length){
@@ -1249,7 +1272,8 @@ function startEmail(queue,release){
             el('small',edge.conflict?'Motstridiga priser eller intervall':edge.ambiguous?'Flera konton eller identiteter':'Ingen entydig matchning med aktiv serie'));
         }
         card.append(possible);
-        if(row.group.overlap)card.append(el('small',(annual?'Räknas som eget avtal. Bankserien räknas inte en gång till.':row.group.uncertainAnnual?'Osäker kostnad ingår inte i summan. Betalningen kan vara samma som bankserien. Välj Bekräfta om det är ett eget avtal.':'Räknas redan via bankserien eller andra avtal.')));
+        const note=costNote(row.group,annual,combined.unmatched);
+        if(note)card.append(el('small',note));
       }
       if(row.group.bank&&row.group.result.evidence?.h.fee?.factor){
         const original=row.group.result.evidence;
@@ -1362,7 +1386,7 @@ function startEmail(queue,release){
   function clear(){
     document.querySelectorAll('dialog').forEach(d=>d.remove());
     choices.clear();expanded.clear();resetFilters();drafts.clear();
-    for(const m of edits.values())m.account='';
+    forgetLinks();
     for(const close of pending)close();
     clearTimeout(refresh);refresh=null;
     for(const a of accounts){halt(a);a.worker.terminate();queue.remove(a);a.hits.clear();a.row.remove()}
@@ -1564,7 +1588,7 @@ function startEmail(queue,release){
       if(!name||!confirm('Radera analyser för '+name+' och återställa gemensamma manuella e-postval?'))return;
       for(const a of accounts)if(a.name===name)remove(a);
       profiles.delete(name);vault.records.delete(name);choices.clear();
-      for(const m of edits.values())if(m.account===name)m.account='';
+      forgetLinks(name);
       compact=changed=true;await flush();if(!failedSave)changes.postMessage('erase');
     };
     for(const id of ['continue','sync'])mem(id).onclick=()=>{
@@ -1957,7 +1981,7 @@ function groupSubscriptions(items){
   for(const entry of items){const key=place.get(entry);if(!ordered.has(key))ordered.set(key,groups.get(key))}
   return ordered;
 }
-// Kostnad per tjänst, valuta och årsbelopp. Först räknas alla styrkta avtal. Därefter bedöms
+// Kostnad per tjänst och valuta. Kort jämförs när de har, eller har haft, samma årsbelopp. Först räknas alla styrkta avtal. Därefter bedöms
 // kort med oklar identitet: de kan vara kopior av ett styrkt avtal eller av varandra.
 // Egna val går före. Ett dolt kort räknas inte och tränger inte undan något annat.
 const inactiveChoice=choice=>!!choice&&!['Aktivt','Sannolikt'].includes(choice);
@@ -1967,7 +1991,7 @@ function settleCosts(groups,choices=new Map()){
     delete group.twin;delete group.uncertainAnnual;
     const e=group.entries[0],price=group.result?.price?.h.fee||group.result?.fee,choice=choices.get(id);
     if(e.h.blocked||!group.result?.annual||!price)continue;
-    const key=JSON.stringify([e.h.service.toLowerCase(),price.currency,group.result.annual]);
+    const key=JSON.stringify([e.h.service.toLowerCase(),price.currency]);
     if(!buckets.has(key))buckets.set(key,[]);
     buckets.get(key).push({id,group,choice,known:!!group.bank||choice==='Aktivt'||!!group.identity.length&&!group.unclear});
   }
@@ -1975,18 +1999,21 @@ function settleCosts(groups,choices=new Map()){
     bucket.sort((a,b)=>a.id<b.id?-1:1);
     const off=x=>{x.group.result={...x.group.result,annual:0}};
     const doubt=(x,other)=>{x.group.twin=other.group.entries[0].account;x.group.uncertainAnnual=x.group.result.annual;off(x)};
+    const prices=x=>x.group.prices||new Set([x.group.result.annual]);
+    const alike=x=>y=>[...prices(x)].some(n=>prices(y).has(n));
     const live=bucket.filter(x=>!inactiveChoice(x.choice)),ended=bucket.filter(x=>x.choice==='Avslutat');
     for(const x of bucket)if(inactiveChoice(x.choice))x.group.silent=true;
     // Samma nummer angivet som olika typ i två brevlådor kan vara samma avtal. Räkna ett av dem.
     const strong=[];
     for(const x of live.filter(x=>x.known)){
-      const same=x.choice==='Aktivt'||x.group.bank?null:strong.find(y=>y.group.type&&x.group.type&&y.group.type!==x.group.type&&
+      const same=x.choice==='Aktivt'||x.group.bank?null:strong.find(y=>alike(x)(y)&&y.group.type&&x.group.type&&y.group.type!==x.group.type&&
         !conflicting(x.group.fields,y.group.fields,contractTypes)&&Object.values(x.group.fields).some(v=>Object.values(y.group.fields).includes(v)));
       if(same)doubt(x,same);else strong.push(x);
     }
-    let anchor=strong[0]||ended[0];
+    const anchors=[...strong,...ended];
     for(const x of live.filter(x=>!x.known)){
-      if(anchor)doubt(x,anchor);else anchor=x;
+      const anchor=anchors.find(alike(x));
+      if(anchor)doubt(x,anchor);else anchors.push(x);
     }
     for(const x of bucket)if(x.group.silent){off(x);delete x.group.silent}
   }
@@ -2099,13 +2126,23 @@ function company(value){
   return canon(value).replace(/^(?:kortkop|autogiro|betalning|card purchase) /,'')
     .replace(/ (?:ab|ltd|inc|llc|se|com|net|org|io|invalid)$/,'').replace(/ /g,'');
 }
+// "SPOTIFY AVT-1001" är tjänsten följd av ett nummer. Har kvittot ett annat nummer av samma slag är det
+// ett annat avtal, och då behålls hela texten så att de inte kopplas ihop.
+function withoutNumber(text,fields){
+  const plain=canon(text),tail=plain.match(/ ((?:(?:avt|avtal|ref|referens|kund|order|nr|id|abonnemang|prenumeration) )*\d{4,12})$/)?.[1];
+  if(!tail)return text;
+  const shape=x=>x.replace(/\d/g,'9');
+  const own=[fields.Avtalsnummer,fields.Prenumerationsnummer].filter(Boolean).map(canon);
+  if(own.some(x=>x!==tail&&(' '+shape(tail)).endsWith(' '+shape(x))&&!(' '+tail).endsWith(' '+x)))return text;
+  return plain.slice(0,-tail.length-1);
+}
 function seriesId(c){
   return JSON.stringify([c.k,c.part,c.g.map(x=>[x.t,x.a,x.n])]);
 }
 function seriesEvidence(c,entries){
   const words=c.words||' '+canon(c.k)+' ';
   const dates=new Set(),accounts=new Set(),identities=new Set();
-  let direct=false,via=false,reference=false,conflict=false;
+  let direct=false,via=false,reference=false,conflict=false,changed=false,apart=false,backed=false;
   for(const {h,account} of entries){
     if(h.risk||h.blocked||h.unresolved||h.generic)continue;
     if(h.provider==='apple'&&!h.recurring&&!h.registration)continue;
@@ -2113,7 +2150,7 @@ function seriesEvidence(c,entries){
     const d=c.description||descriptor(c.last.n);
     const mediated=provider&&(d.provider===provider||words.includes(' '+provider+' '));
     if(d.contract&&[h.fields.Prenumerationsnummer,h.fields.Avtalsnummer].some(id=>id&&canon(id)!==canon(d.contract)))conflict=true;
-    const target=company(d.seller||(mediated?words.replace(' '+provider+' ',' '):c.k));
+    const target=company(d.seller||(mediated?words.replace(' '+provider+' ',' '):withoutNumber(c.k,h.fields)));
     const domain=h.domain.replace(/^(?:billing|info|news|mail|noreply|account|notifications)\./,'');
     const exact=[h.service,...(h.processor?[]:[domain])].some(name=>{
       const id=company(name);
@@ -2122,10 +2159,15 @@ function seriesEvidence(c,entries){
     const refs=['Avtalsnummer','Prenumerationsnummer','Transaktionsnummer','Betalningsreferens','Ordernummer']
       .map(k=>canon(h.fields[k])).filter(x=>x.replace(/ /g,'').length>=5);
     const ref=refs.some(x=>c.g.some(row=>(' '+canon(row.n)+' ').includes(' '+x+' ')));
-    if(!exact&&!mediated&&!ref)continue;
-    direct||=exact;
+    // Användarens eget tjänstenamn identifierar betalningen på samma sätt som banktexten.
+    const named=!!c.manual?.name&&company(c.manual.name)===company(h.service);
+    if(!exact&&!named&&!mediated&&!ref)continue;
+    direct||=exact||named;
     via||=!!mediated;
     reference||=ref;
+    // Ett gemensamt nummer räcker när serien också nämner tjänsten eller har haft kvittots pris.
+    const label=canon(h.service);
+    if(ref&&(label.length>=4&&words.includes(' '+label+' ')||h.fee?.currency==='SEK'&&h.fee.factor===c.rate&&c.g.some(x=>x.a===h.fee.cents)))backed=true;
     accounts.add(account);
     const identity=h.fields['Registrerad e-post']||h.fields.Användarnamn;
     if(identity)identities.add(identity.toLowerCase());
@@ -2142,22 +2184,48 @@ function seriesEvidence(c,entries){
       if(h.fee.currency==='SEK'&&near.length){
         const row=near.find(x=>x.a===h.fee.cents);
         if(row)dates.add(row.t);
-        else if(h.paid)conflict=true;
+        else if(h.paid){
+          // Samma dag men annat belopp. Var kvittots pris det närmast före eller efter i serien är det en
+          // prisändring på samma avtal. Annars är det två olika betalningar tills en referens visar motsatsen.
+          if(near.some(x=>{const i=c.g.indexOf(x);return [c.g[i-1],c.g[i+1]].some(y=>y?.a===h.fee.cents)}))changed=true;
+          else apart=true;
+        }
       }
     }
   }
   if(!direct&&!via&&!reference)return null;
+  if(apart&&!reference)conflict=true;
   const ambiguous=identities.size>1||accounts.size>1&&!entries.every(e=>e.contract&&e.contract===entries[0].contract);
-  const score=reference&&(direct||via||dates.size)?4:dates.size>=2?3:direct&&dates.size?2:direct?1:0;
-  return {score:conflict||ambiguous?0:score,reference,ambiguous,conflict,direct,dates:dates.size};
+  const score=reference&&(direct||via||dates.size||backed)?4:dates.size>=2?3:direct&&dates.size?2:direct?1:0;
+  return {score:conflict||ambiguous?0:score,reference,ambiguous,conflict,direct,changed,apart,dates:dates.size};
 }
 function recentSeries(c,today){
   const age=today-c.last.t;
   return age>=-1&&age<=({52:12,12:55,4:155,1:410}[c.rate]||0);
 }
+// Användarens val för en bankserie: 'separat', ett befintligt mejlkort eller inget.
+function linkOf(c,groups){
+  const link=c.manual?.link;
+  return link==='separat'?link:link?.id&&groups.get(link.id)||null;
+}
+// Hur kortets kostnad har räknats. Texten bygger på utfallet, inte på vad som var tänkt.
+function costNote(group,annual,unmatched){
+  const kr=cents=>new Intl.NumberFormat('sv-SE',{style:'currency',currency:'SEK'}).format(cents/100).replace(/\s/g,' ');
+  if(group.bank){
+    if(!annual)return 'Ingår inte i summan. Bankserien hör till det här kortet och räknas inte heller.';
+    return 'Räknas en gång · '+kr(group.result.fee.cents)+' per '+seriesPeriods[group.bank.rate]+' enligt '+
+      (group.newer?'nyare kvitto än bankutdraget.':'senaste bankbetalningen.');
+  }
+  if(!group.overlap)return '';
+  const other=unmatched.some(c=>c.countInOverview&&group.links.some(edge=>edge.c.g===c.g&&edge.c.part===c.part));
+  if(annual)return other?'Räknas som eget avtal. En bankserie med annat pris räknas också, som ett separat abonnemang.':
+    'Räknas som eget avtal. Bankserien räknas inte en gång till.';
+  if(group.uncertainAnnual)return 'Osäker kostnad ingår inte i summan. Betalningen kan vara samma som bankserien. Välj Bekräfta om det är ett eget avtal.';
+  return other?'Räknas redan via bankserien. Är betalningarna två olika abonnemang, välj Separat abonnemang på bankserien.':'Ingår inte i summan.';
+}
 function reconcile(items,series,today,choices){
   const groups=groupSubscriptions(items);
-  const options=new Map(),claimed=new Set();
+  const options=new Map(),claimed=new Set(),joined=new Set();
   const candidates=[...new Map(series.map(c=>[seriesId(c),c])).values()];
   for(const group of groups.values()){
     const {entries}=group;
@@ -2166,9 +2234,20 @@ function reconcile(items,series,today,choices){
     group.links=[];
     if(entries[0].h.blocked)continue;
     for(const c of candidates){
+      const link=linkOf(c,groups);
+      if(link==='separat'){
+        // Användaren har sagt att betalningen är ett eget abonnemang. Då är den inget stöd för mejlkortet.
+        if(entries.some(e=>e.match&&c.g.some(x=>x.t===e.match.t&&x.a===e.match.a&&x.n===e.match.n)))
+          group.result=assess(entries.map(e=>({...e,match:null})),today);
+        continue;
+      }
+      const linked=link&&link===group;
       const signal=seriesEvidence(c,entries);
-      if(!signal)continue;
-      const edge={c,group,...signal};
+      if(!signal&&!linked)continue;
+      const edge={c,group,...signal,linked};
+      if(linked)edge.score=9;
+      // Ett uttryckligt val av abonnemang eller konto går före appens egen rangordning.
+      else if(link||c.manual?.account&&!group.entries.some(e=>e.account===c.manual.account))edge.score=0;
       group.links.push(edge);
       if(!options.has(c))options.set(c,[]);
       options.get(c).push(edge);
@@ -2182,7 +2261,8 @@ function reconcile(items,series,today,choices){
   // Ett entydigt bästa alternativ krävs i båda riktningarna. Vid lika
   // underlag lämnas kostnaden på banksidan, utan koppling till användarnamn.
   function best(edges){
-    const sorted=edges.slice().sort((a,b)=>b.score-a.score);
+    const sorted=edges.slice().sort((a,b)=>b.score-a.score||b.c.last.t-a.c.last.t);
+    if(sorted[0]?.linked)return sorted[0];
     return sorted[0]?.score&&sorted[0].score!==sorted[1]?.score?sorted[0]:null;
   }
   for(const group of groups.values()){
@@ -2192,19 +2272,28 @@ function reconcile(items,series,today,choices){
     const {result}=group;
     if(!canJoin(c,group.entries,today)||!c.reliable||c.old||!recentSeries(c,today)||c.state==='ended'||c.state==='hidden'||c.g.length<2||
        ['Avslutat','Provperiod'].includes(result.status))continue;
-    if(!c.initial&&!c.include&&!edge.reference&&edge.dates<2&&!(edge.direct&&result.evidence?.h.proof))continue;
+    if(!c.initial&&!c.include&&!edge.linked&&!edge.reference&&edge.dates<2&&!(edge.direct&&result.evidence?.h.proof))continue;
     if(c.initial&&!c.include)continue;
     claimed.add(c);
     group.bank=c;
     group.signal=edge;
+    // Andra delserier som användaren har kopplat till samma abonnemang ingår i det.
+    for(const other of group.links)if(other.linked&&other.c!==c)joined.add(other.c);
     group.links=[];
-    const fee={currency:'SEK',cents:c.last.a,factor:c.rate,label:seriesPeriods[c.rate]};
-    group.result={...result,fee,annual:c.last.a*c.rate,status:edge.reference||edge.dates?'Aktivt':'Sannolikt',
+    // Senaste styrkta pris. Banken avgör, utom när ett betalt kvitto är nyare än vad utdraget täcker.
+    const stated=result.price?.h,newer=!!stated?.paid&&!stated.fee.future&&stated.fee.currency==='SEK'&&
+      stated.fee.factor===c.rate&&stated.day-4>(c.coverage??c.last.t);
+    group.newer=newer;
+    const cents=newer?stated.fee.cents:c.last.a;
+    // Alla priser som avtalet har haft. En osäker kopia med ett äldre pris får inte räknas en gång till.
+    group.prices=new Set([result.annual,...c.g.map(x=>x.a*c.rate)]);
+    const fee={currency:'SEK',cents,factor:c.rate,label:seriesPeriods[c.rate]};
+    group.result={...result,fee,annual:cents*c.rate,status:edge.linked||edge.reference||edge.dates||edge.changed?'Aktivt':'Sannolikt',
       level:'Bankserie · '+c.g.length+' betalningar'};
   }
   for(const group of groups.values()){
     if(!group.links.length)continue;
-    const overlap=group.links.some(edge=>edge.direct||edge.reference||edge.dates);
+    const overlap=group.links.some(edge=>edge.linked||edge.direct||edge.reference||edge.dates||edge.changed);
     if(overlap){
       group.overlap=true;
       // En tidigare enradsträff får inte övertrumfa motstridiga serieuppgifter.
@@ -2230,8 +2319,14 @@ function reconcile(items,series,today,choices){
     const overlapping=[...groups].filter(([id,g])=>part.has(g)&&g.overlap&&g.mailAnnual&&!inactiveChoice(choices?.get(id)));
     const known=overlapping.filter(own);
     for(const row of overlapping)if(!own(row))uncertain.push(row[1]);
-    // En serie som användaren själv har bekräftat och vars pris inget avtal har är en egen betalning.
-    const separate=c=>c.manual?.kind==='Sannolikt'&&!known.some(([,g])=>g.mailAnnual===c.annual);
+    // Att bekräfta en serie säger att den är ett abonnemang, inte att den är ett till. Den räknas bara vid
+    // sidan av avtalen om underlaget visar två betalningar: samma dag, tydligt olika pris och ingen
+    // gemensam prishistorik eller referens. I övriga fall krävs valet Separat abonnemang.
+    const separate=c=>c.manual?.kind==='Sannolikt'&&known.every(([,g])=>{
+      const edge=g.links.find(x=>x.c===c);
+      return !edge||edge.apart&&!edge.reference&&!edge.linked&&!c.g.some(x=>x.a*c.rate===g.mailAnnual)&&
+        Math.abs(c.annual/g.mailAnnual-1)>=.25;
+    });
     const counted=[...rows].filter(c=>!claimed.has(c)&&c.state!=='hidden'&&c.state!=='ended'&&countable(c)&&!separate(c));
     // Avtalen och serierna kan avse samma betalningar. Räkna därför bara den ena sidan, den som styrker
     // mest. Vid lika går banken före. Med olika valuta jämförs antalet.
@@ -2244,7 +2339,7 @@ function reconcile(items,series,today,choices){
   settleCosts(groups,choices);
   for(const g of uncertain)if(!g.result.annual)g.uncertainAnnual=g.mailAnnual;
   const unmatched=candidates.filter(c=>!claimed.has(c)&&c.state!=='hidden'&&c.state!=='ended')
-    .map(c=>covered.has(c)?{...c,countInOverview:false,covered:true}:{...c,countInOverview:countable(c)});
+    .map(c=>joined.has(c)?{...c,countInOverview:false,joined:true}:covered.has(c)?{...c,countInOverview:false,covered:true}:{...c,countInOverview:countable(c)});
   return {groups,unmatched};
 }
 
@@ -2349,7 +2444,7 @@ function bankDraft(c){
 function applyReview(c,manual,today){
   const item={...c,manual,description:descriptor(c.last.n),words:' '+canon(c.k)+' '};
   const automatic=bankKind(c,today);
-  const kind=manual?.kind||automatic;
+  const kind=manual?.kind||(manual?.link?'Sannolikt':automatic);
   const eligible=!expenseType(c.k)&&c.topic!=='Försäkringar'&&!c.old&&timeline(c,today)==='Aktuell'&&c.reliable&&recentSeries(c,today);
   item.kind=kind;
   item.eligible=eligible;
@@ -2360,7 +2455,9 @@ function canJoin(c,entries,today){
   if(c.coverage==null)return true;
   if(!c.eligible||!['Sannolikt','Möjligt','Okänd'].includes(c.kind))return false;
   const m=c.manual;
-  if(m?.account&&entries.some(e=>e.account!==m.account))return false;
+  // En uttrycklig koppling till just det här abonnemanget behöver inget stöd av konto eller namn.
+  if(m?.link&&m.link!=='separat'&&m.link.accounts?.some(x=>entries.some(e=>e.account===x)))return timeline(c,today)==='Aktuell';
+  if(m?.account&&!entries.some(e=>e.account===m.account))return false;
   if(m?.name&&entries.every(e=>company(e.h.service)!==company(m.name)))return false;
   return timeline(c,today)==='Aktuell';
 }

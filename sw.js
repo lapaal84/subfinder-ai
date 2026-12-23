@@ -3,10 +3,10 @@ const version='0.7.6';
 const scope=self.registration.scope;
 const prefix='subfinder:'+scope+':';
 // Ny byggbeteckning när innehållet ändras under samma versionsnummer.
-const cacheName=prefix+version+'-r4';
+const cacheName=prefix+version+'-r5';
 const hashes={
-  'index.html':'I7wW2g0EKZyTohejLOm0WweXiPZXbE2CQxs+/NVBjUc=',
-  'email.js':'m6T1P4AFAAzjQUC7gBISKpEpGLEnfNDglBRQSaEtws8=',
+  'index.html':'iSi+Dfmrdq7wIssvK/HkATqzuzrEyUx3tE5kFiYZDRE=',
+  'email.js':'Im8kx3RtJ9Hs4ezFN9/Aq0DDDOaaoI4LkE3jqF6A5sQ=',
   'memory.js':'oXuvOd04l0jRZc/+KRdz6i3GunGbtwYZ1iCipcPuzdI=',
   'mail-queue.js':'AW62bGAdROb6/Hb7u0bXpFt/1A54WVNNMQiauOAgXTY=',
   'mail-worker.js':'anC0nn4xenGJwwuXAYvA2rb1tGkUPsoa47cMMmdWe/g=',
