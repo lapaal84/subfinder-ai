@@ -3,13 +3,13 @@ const version='0.7.6';
 const scope=self.registration.scope;
 const prefix='subfinder:'+scope+':';
 // Ny byggbeteckning när innehållet ändras under samma versionsnummer.
-const cacheName=prefix+version+'-r3';
+const cacheName=prefix+version+'-r4';
 const hashes={
-  'index.html':'AqBulFyuy+LF6i5A+WRFg7i5SzpBrS1q697DrW9PUwo=',
-  'email.js':'SFsbw3FYkOsmj5g11431iP81RGzH0y7MWmSsOueuWq0=',
+  'index.html':'I7wW2g0EKZyTohejLOm0WweXiPZXbE2CQxs+/NVBjUc=',
+  'email.js':'m6T1P4AFAAzjQUC7gBISKpEpGLEnfNDglBRQSaEtws8=',
   'memory.js':'oXuvOd04l0jRZc/+KRdz6i3GunGbtwYZ1iCipcPuzdI=',
   'mail-queue.js':'AW62bGAdROb6/Hb7u0bXpFt/1A54WVNNMQiauOAgXTY=',
-  'mail-worker.js':'VDw+AS92UImMybh66wtsL3gCsHruFJJG1wvtJxsAE44=',
+  'mail-worker.js':'anC0nn4xenGJwwuXAYvA2rb1tGkUPsoa47cMMmdWe/g=',
   'manifest.webmanifest':'129LeaDlBU9gLKvkxiptpJt0gZX3Ej3b1uMK9yceT90=',
   'icon-192.png':'e40ucFQDWgu7ZEmRHtMKiVw8ZDeB823FwZQGfIpJVcM=',
   'icon-512.png':'dvCab4CUkgxbn+J/Dbh/xrCZRvUWSFAutVnN4Z6SRyc=',

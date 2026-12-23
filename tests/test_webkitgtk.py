@@ -120,11 +120,30 @@ self.onmessage=async e=>{if(!e.data.probe)return old(e);let state;
   d.execute_script(js,bad[0]);wait('#prov .draft-preview','har inte kopierats');assert d.execute_script('return window.copied')is None
   assert d.execute_script("const e=new Event('copy',{cancelable:true});document.querySelector('#prov textarea').dispatchEvent(e);return e.defaultPrevented")
   d.execute_script(js,'Kundnummer: C-129');time.sleep(.3);assert d.execute_script('return window.copied')=='Kundnummer: C-129'
+  # Slutverifiering r3 i WebKit: riktiga tangentkommandon på lösenord som börjar med ett vanligt ord
+  from selenium.webdriver.common.keys import Keys
+  # Rutan kan ligga utanför den synliga ytan. Då vägrar drivrutinen att skriva i den.
+  d.execute_script("for(let e=document.querySelector('#prov textarea');e;e=e.parentElement)if(e.tagName==='DETAILS')e.open=true;document.querySelector('#prov textarea').scrollIntoView({block:'center'})")
+  area=d.find_element(By.CSS_SELECTOR,'#prov textarea')
+  for secret in ['Lösenord: Nu!2345','Password: Lost!2345','Lösen = inte-77']:
+   for key in ['c','x']:
+    d.execute_script("arguments[0].value=arguments[1];arguments[0].dispatchEvent(new Event('input'));arguments[0].focus()",area,secret)
+    area.send_keys(Keys.CONTROL,'a',Keys.NULL);area.send_keys(Keys.CONTROL,key,Keys.NULL)
+    wait('#prov .draft-preview','har inte kopierats');assert area.get_property('value')==secret,(key,secret)
   # Fynd F i WebKit: avbruten sökning lämnar inget lås
   assert d.execute_async_script("const f=arguments[0];navigator.locks.query().then(q=>f([q.held.length,q.pending.length]))")==[0,0]
   click('#sec-delete');d.switch_to.alert.accept();wait('#sec-memory','Avaktiverat')
   assert d.execute_script('return localStorage.length+sessionStorage.length')==0
+  # Enhetstestpaketet: bankfacit i tre filformat
+  import sys
+  sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'));sys.dont_write_bytecode=True
+  import testkit
+  kit=testkit.build(Path(tmp)/'kit');s4,url4=serve(kit)
+  for kind in ['csv','xlsx','zip']:
+   d.get(url4+'app/');wait('#mail-start','redo');d.find_element(By.ID,'file').send_keys(str(kit/'data'/('bank-syntetisk.'+kind)))
+   wait('#status','197 utgifter');assert re.sub(r'\s','',text('#yearly'))=='6919,00kr',text('#yearly')
+  s4.shutdown()
   print('WebKitGTK',d.capabilities['browserVersion'],'paket, nätspärr, modulfel, bank, minne, tvåsteg, förlängning, återkallelse och kopieringsspärr OK')
-  for what in ['test_app','test_mail','test_upgrade','test_security_center','test_correction_browser','test_round3_browser']:print('INTE KÖRT · Playwrights WebKit ·',what)
+  for what in ['test_app','test_mail','test_upgrade','test_security_center','test_correction_browser','test_round3_browser','test_round4_browser']:print('INTE KÖRT · Playwrights WebKit ·',what)
  finally:
   d.quit();server.shutdown();server2.shutdown()

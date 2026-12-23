@@ -118,7 +118,7 @@ var Shield=(()=>{
   // Ett faktiskt värde efter ordet gör hela mejlet till ett säkerhetsmeddelande.
   const given=new RegExp([
     START+'(?:'+passWords+')[^\\n:=]{0,20}[:=]\\s{0,4}(?!https?:)\\S',
-    '(?:lösenord|lösenordet|lösenfras|password|passcode|passphrase)\\s(?:är|blir|is|was)\\s{0,2}:?\\s{0,2}(?!(?:inte|nu|ej|personligt|ändrat|uppdaterat|återställt|giltigt|minst|skyddat|viktigt|not|now|required|changed|updated|reset|protected|personal|important)(?![\\p{L}]))\\S',
+    '(?:lösenord|lösenordet|lösenfras|password|passcode|passphrase)\\s(?:är|blir|is|was)\\s{0,2}:?\\s{0,2}(?!(?:inte|nu|ej|personligt|ändrat|uppdaterat|återställt|giltigt|minst|skyddat|viktigt|not|now|required|changed|updated|reset|protected|personal|important)(?=[.,;!?]?(?:\\s|$)))\\S',
     START+'(?:'+codeWords+')[^\\n\\d]{0,30}\\d[\\d -]{3,9}(?!\\d)',
     START+'(?:'+codeWords+')\\s{0,3}[:=]?\\s{0,2}\\n\\s{0,3}\\d[\\d -]{3,8}(?:\\n|$)',
     START+'(?:'+codeWords+')\\s{0,2}[:=]\\s{0,4}(?=[A-Z-]{0,11}\\d)[A-Z0-9-]{4,12}(?![\\p{L}])',
@@ -152,16 +152,41 @@ var Shield=(()=>{
   const END='(?![\\p{L}\\d])';
   const secretName='(?:lösenord(?:et)?|lösenfras(?:en)?|lösen|kodord(?:et)?|password|passwd|pwd|passcode|passphrase|pass|api[- ]?(?:nyckel(?:n)?|key)|hemlig nyckel|(?:client |access |refresh |auth )?(?:secret|token))'+END;
   const codeName='(?:(?:'+codeWords+')(?:en)?|kod(?:en)?|code|pass[- ]?kod(?:en)?|bankid[- ]?kod(?:en)?)'+END;
-  // Vanliga fortsättningar som beskriver ett problem i stället för att ange ett värde.
-  const plainWord='(?:inte|nu|ej|inget|personligt|ändrat|uppdaterat|återställt|giltigt|ogiltigt|minst|skyddat|viktigt|borttappat|bortglömt|glömt|fel|felaktigt|spärrat|låst|gammalt|för|saknas|okänt|har|jag|kan|vill|behöver|måste|hur|not|now|no|required|changed|updated|reset|protected|personal|important|lost|forgotten|forgot|wrong|invalid|expired|locked|unknown|missing|too|i|how)'+END;
+  // Undantag prövas mot hela värdet, aldrig mot dess första ord. Allt annat räknas som ett lösenord.
+  const STOP='(?=[.,;!?]?(?:\\s|$))';
+  // Hela påståenden som kan stå i ett uttryckligt fält.
+  const statement=/^(?:(?:jag )?har glömt(?: det| mitt| bort det)?|glömt(?: bort)?|bortglömt|borttappat|saknas|okänt|i (?:have )?forg[oe]t(?:ten)?(?: it)?|forgotten|forgot|missing|unknown)[.!?]?$/iu;
+  const question=/^(?:hur|vad|när|varför|var|vem|kan|how|what|when|why|where|can)(?: \p{L}+,?){2,20}\?$/iu;
+  // Beskrivning av lösenordets tillstånd i löpande text: "är borttappat", "är inte giltigt längre".
+  const condition=new RegExp('^(?:(?:nu|now|redan|already|fortfarande|still|också) )?(?:(?:inte|ej|not|no longer|aldrig|för|too|väldigt|very) \\p{L}+|personligt|privat|hemligt|ogiltigt|giltigt|skyddat|viktigt|borttappat|bortglömt|glömt|fel|felaktigt|spärrat|blockerat|låst|gammalt|ändrat|bytt|uppdaterat|återställt|okänt|minst|lost|forgotten|wrong|invalid|expired|locked|blocked|unknown|missing|changed|updated|reset|protected|personal|private|important|required)'+STOP,'iu');
+  // "ändrat till X" anger det nya värdet.
+  const newValue=/^\S+(?: \S+)? (?:till|to) \S/iu;
+  const link=/^https?:\/\/(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.){1,8}[a-z]{2,24}(?:[/?][\w\-./?=&%~+]{0,2048})?$/i;
   // "Lösenord för kontot: …" men inte "glömt lösenord, ordernummer: …".
   const target='(?: (?:för|till|på|hos|for|to|on) [^\\n:=.,;]{1,30}?)?';
-  const value='\\S(?:[^\\n]{0,200})';
+  const field=[
+    new RegExp(START+secretName+target+'\\s{0,3}(?:[:=]|->|=>)\\s{0,4}(?=\\S)','giu'),
+    new RegExp(START+secretName+' {1,3}\\p{Pd} {1,3}(?=\\S)','giu')
+  ];
+  const clause=new RegExp(START+secretName+target+'\\s{1,3}(?:(?:har |has been |was )?(?:ändrats|bytts|changed) (?:till|to)|är|blir|blev|var|is|was|became)\\s{0,3}:?\\s{0,3}(?=\\S)','giu');
+  // Går vidare direkt efter etiketten, så att ett ofarligt första påstående inte döljer nästa.
+  function dropValues(text,pattern,harmlessValue){
+    let out='',at=0,m;
+    pattern.lastIndex=0;
+    while((m=pattern.exec(text))){
+      const from=m.index+m[0].length;
+      let end=text.indexOf('\n',from);
+      if(end<0)end=text.length;
+      const value=text.slice(from,end).trim();
+      if(value===removed||harmlessValue(value)){pattern.lastIndex=from;continue}
+      out+=text.slice(at,from)+removed;at=pattern.lastIndex=end;
+    }
+    return out+text.slice(at);
+  }
+  const removed='[borttaget]';
+  const fieldValue=v=>statement.test(v)||question.test(v)||link.test(v);
+  const clauseValue=v=>fieldValue(v)||condition.test(v)&&!newValue.test(v);
   const rules=[
-    // Lösenord: värde, Lösenord = värde, lösenordet är värde, även på nästa rad.
-    [new RegExp('('+START+secretName+target+'\\s{0,3}(?:[:=]|->|=>)\\s{0,4})(?!https?:|'+plainWord+')'+value,'giu'),0],
-    [new RegExp('('+START+secretName+' {1,3}[-] {1,3})(?!'+plainWord+')'+value,'giu'),0],
-    [new RegExp('('+START+secretName+target+'\\s{1,3}(?:är|blir|var|is|was)\\s{0,3}:?\\s{0,3})(?!https?:|'+plainWord+')'+value,'giu'),0],
     // Utan skiljetecken krävs att värdet ser ut som ett lösenord.
     [new RegExp('('+START+secretName+'\\s{1,3})(?=["“”\'«][^\\s]|\\S{0,40}[\\d!@#$%&*_+])(?!https?:)\\S{3,80}','giu'),0],
     // Engångskoder, PIN och kortens säkerhetskod.
@@ -170,13 +195,14 @@ var Shield=(()=>{
   ];
   // Koder med bara versaler. Utan skiftlägesokänslighet, annars träffas vanliga ord.
   const capitals=new RegExp('((?:^|[^\\p{L}\\d])[\\p{L} -]{0,24}(?:[Kk]od(?:en)?|KOD|[Cc]ode|CODE|OTP|TOTP|PIN)\\s{0,3}[:=]\\s{0,4})[A-Z]{3,12}(?:-[A-Z]{3,12}){0,5}(?![\\p{L}\\d])','gu');
-  const removed='[borttaget]';
   // En ensam rabatt-, kampanj- eller postkod är ingen hemlighet.
   const harmless=/(?:rabatt|kampanj|erbjudande|värde|post|lands|valuta|promo|discount|zip|country|voucher)[- ]?(?:kod|code)/iu;
   const spread=/\d(?:[^\p{L}\d]{0,3}\d){8,60}/gu;
   function check(input){
     const base=plainDigits(tidy(String(input)));
     let text=base;
+    for(const pattern of field)text=dropValues(text,pattern,fieldValue);
+    text=dropValues(text,clause,clauseValue);
     for(const [pattern] of rules)text=text.replace(pattern,(all,before)=>harmless.test(before)||all.includes(removed)?all:before+removed);
     text=text.replace(capitals,(all,before)=>harmless.test(before)?all:before+removed);
     text=text.split('\n').map(line=>{
@@ -191,7 +217,7 @@ var Shield=(()=>{
   function healthy(){
     try{
       return mask('4111 1111 1111 1111')==='…'&&describe('A SE45 5000 0000 0583 9825 7466')==='A …'&&
-        unsafe('DEMO-8112289874')&&check('Lösenord:\u00a0EXEMPEL').found&&check('Ref 4111\u00a01111\u00a01111\u00a01111').found&&!unsafe('C-129')&&describe('Studio 99')==='Studio 99'&&mail('A','Din engångskod är 123456')===null;
+        unsafe('DEMO-8112289874')&&check('Lösenord:\u00a0Nu!2345').found&&!check('Lösenord: glömt').found&&check('Ref 4111\u00a01111\u00a01111\u00a01111').found&&!unsafe('C-129')&&describe('Studio 99')==='Studio 99'&&mail('A','Din engångskod är 123456')===null;
     }catch{return false}
   }
   return Object.freeze({mask,strict,check,mail,tidy,unsafe,describe,healthy});
@@ -375,7 +401,7 @@ function gmailBody(part,depth=0,flags={}){
       const texts=[],seen={};
       for(const p of plainFirst){
         const own={left:flags.left},body=gmailBody(p,depth+1,own);
-        flags.left=own.left;flags.links||=own.links;
+        flags.left=own.left;flags.links||=own.links;flags.unsupported||=own.unsupported;
         if(body.trim().length>=160&&!own.limited)return cap(body);
         seen.limited||=own.limited;seen.missing||=own.missing;
         texts.push(body);
@@ -386,7 +412,11 @@ function gmailBody(part,depth=0,flags={}){
     }
     return cap(parts.map(p=>gmailBody(p,depth+1,flags)).join('\n'));
   }
-  if(!readable(part.mimeType))return '';
+  if(!readable(part.mimeType)){
+    // Andra textformat, till exempel kalenderinbjudningar, tolkas inte. Märk skillnaden mot ett tomt mejl.
+    if(/^text\//i.test(part.mimeType||'')&&(Number(part.body?.size)>0||part.body?.data))flags.unsupported=true;
+    return '';
+  }
   const size=Number(part.body?.size)||0;
   if(!part.body?.data||part.body.attachmentId){
     // Hämta inte texten separat. Markera i stället att den inte är läst.
@@ -398,16 +428,19 @@ function gmailBody(part,depth=0,flags={}){
   flags.left-=data.length;
   const binary=atob(data),bytes=new Uint8Array(binary.length);
   for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i);
-  if(size>bytes.length+2)flags.limited=true;
+  // Gmail anger den avkodade delens storlek i byte. Varje saknad byte betyder att något inte är läst.
+  // Större innehåll än angivet är inget tecken på förlust.
+  if(size>bytes.length)flags.limited=true;
   const raw=decodeText(bytes,part.headers);
   if(part.mimeType==='text/html'&&/<a\b/i.test(raw))flags.links=true;
   return part.mimeType==='text/html'?plain(raw):raw;
 }
+const unreadStates=['förhandsvisning','otillgänglig','format stöds inte'];
 // Vad analysen faktiskt bygger på. Bara fulltext och ett tomt mejl är fullständigt granskade.
 function contentState(body,snippet,flags){
   if(body.trim())return flags.limited?'avkortad':'fulltext';
   if(snippet.trim())return 'förhandsvisning';
-  return flags.limited||flags.incomplete?'otillgänglig':'tom';
+  return flags.limited||flags.incomplete?'otillgänglig':flags.unsupported?'format stöds inte':'tom';
 }
 
 const labels={INBOX:'Inkorg',SPAM:'Skräppost',TRASH:'Papperskorg',SENT:'Skickat',
@@ -491,7 +524,7 @@ async function readFull(a,job,id,signal,visit,progress){
   if(!job.force&&summaries.has(id)){
     const hit=summaries.get(id);
     if(hit&&hit.time>=job.from)postMessage({type:'hit',hit,cached:true});
-    if(!hit||hit.time>=job.from){job.count++;job.reused++;if(hit?.limited){job.limited++;if(['förhandsvisning','otillgänglig'].includes(hit.content))job.unread++}}
+    if(!hit||hit.time>=job.from){job.count++;job.reused++;if(hit?.limited){job.limited++;if(unreadStates.includes(hit.content))job.unread++}}
     job.seen.add(id);
     if(job.reused%100===0){
       progress();
@@ -866,7 +899,7 @@ function analyse(m){
   const recurring=!!period||/abonnemang|prenumeration|medlemskap|subscription|membership|recurring|autogiro/i.test(text);
   const receipt=['Kvitto','Faktura'].includes(event);
   const registration=detected.includes('Registrering');
-  if(once.test(text)&&(!planEvidence(context)||context.usable.some(supports.Engångsköp)))return;
+  if(once.test(text)&&(!planEvidence(context)||supported(context,'Engångsköp').size))return;
   if(receipt&&!brand&&!recurring&&!provider)return;
   if(event==='Registrering'&&!brand&&!recurring&&!seller)return;
   const price=detected.includes('Prishöjning')&&text.match(/(?:\btill\b|\bto\b|nytt pris|new price)\s*:?\s*((?:SEK\s*)?\d[\d .,]{0,12}(?:kr|SEK)?)/i);
@@ -983,10 +1016,10 @@ async function search(data,signal){
     const part=!!m.limited||tooLong(m);
     const hit=cleanHit(reviewMessage(m));
     if(hit&&part){hit.limited=true;hit.content=m.content&&m.content!=='fulltext'?m.content:'avkortad'}
-    if(part){job.limited++;if(['förhandsvisning','otillgänglig'].includes(m.content))job.unread++}
+    if(part){job.limited++;if(unreadStates.includes(m.content))job.unread++}
     if(m.gmailId){
       if(hit)hit.gmailId=m.gmailId;
-      if(!m.incomplete&&!hit&&part)limited.set(m.gmailId,['förhandsvisning','otillgänglig'].includes(m.content));
+      if(!m.incomplete&&!hit&&part)limited.set(m.gmailId,unreadStates.includes(m.content));
       else if(!m.incomplete)summaries.set(m.gmailId,hit||null);
       else{
         summaries.delete(m.gmailId);
@@ -1064,14 +1097,15 @@ const advert=/limited offer|erbjuds|kampanjpris|upp till \d|bjuder på|skaffa nu
 const conditional=/\b(?:om du|om ditt|om din|skulle|kan du|kan komma|inte|ej|inget|ingen|if you|if your|could|might|not|never|unless|would|no active)\b/i;
 const personal=/din[a]? (?:pågående )?(?:provperiod|prenumeration|årsavgift|månadsavgift)|ditt .{0,22}(?:abonnemang|medlemskap)|your .{0,20}(?:subscription|membership|trial)|subscription (?:is )?(?:active|confirmed|started|renewed)|(?:abonnemang|prenumeration).{0,20}(?:förnyats|bekräftat|startat)|trial (?:has )?started|provperiod.{0,12}startat|debiterat|charged|payment received|betalning mottagen|tack för din betalning|uppsägningsbekräftelse|cancellation confirm|har sagts upp|prenumerationsbekräftelse|abonnemangsbekräftelse/i;
 function contextOf(raw,folder){
-  const parts=raw.replace(/[ \t]+/g,' ').split(/[\n\r!?;]+|[.]\s+|\s+(?:men|but)\s+/i).map(s=>s.trim()).filter(Boolean);
+  const lines=raw.replace(/[ \t]+/g,' ').split(/[\n\r]+/).map(line=>line.split(/[!?;]+|[.]\s+|\s+(?:men|but)\s+/i).map(s=>s.trim()).filter(Boolean)).filter(line=>line.length);
+  const parts=lines.flat();
   const promo=parts.some(s=>advert.test(s));
   const usable=parts.filter(s=>!conditional.test(s)&&!advert.test(s));
   const proof=usable.some(s=>personal.test(s));
   const category=folder.includes('Kampanjer');
   const transactional=usable.some(s=>/kvitto|receipt|payment|faktura|invoice|bekräftelse|confirmation|förnyats|renewed/i.test(s));
   const marketing=(promo&&!proof&&!transactional)||(category&&!proof&&!transactional&&/gratis|premium|free trial|prova|offer/i.test(raw));
-  return {marketing,proof,category,transactional,usable,promo,conditional:parts.some(s=>conditional.test(s))};
+  return {lines,marketing,proof,category,transactional,usable,promo,conditional:parts.some(s=>conditional.test(s))};
 }
 
 const instalment=/delbetal|avbetal|pay in \d|instal+ment|köp nu.{0,12}betala sen/i;
@@ -1084,16 +1118,48 @@ const freeText=/gratis (?:medlemskap|medlem)|kostnadsfritt medlemskap|free membe
 const chargedVerb=/debiter(?:at|ats|ad|as)\b|dragits|dras\b|har betalats|du har betalat|betalning(?:en)? (?:är |har )?mottagen|\bcharged\b|\bpaid\b|payment received|was collected/i;
 const planWord=/abonnemang|prenumeration|medlemskap|subscription|membership/i;
 const loanWord=/(?:^|[^\p{L}])(?:\p{L}{0,12}lån(?:et|en)?|låne\p{L}{1,20}|kredit(?!kort)\p{L}{0,14}|kreditkorts(?:faktura|avgift|räkning|skuld)\p{L}{0,3}|amortering(?:en|ar)?|loan|mortgage|credit card (?:bill|statement|fee|debt))(?!\p{L})/iu;
-const ownDebt=/(?:^|[^\p{L}])(?:din|ditt|er|aktuell|kvarvarande|återstående|utestående|total|your|current|remaining|outstanding|total)\s(?:\p{L}{2,14}\s)?(?:kreditgräns|kreditutrymme|kreditbelopp|kreditlimit|skuld|skuldsaldo|restskuld|låneskuld|credit limit|credit balance|loan balance|balance|debt)\s?(?::|är|is)?\s?(?:SEK|EUR|USD|GBP|kr|[€£$])?\s?\d/iu;
+// Ett belopp måste ha valuta. "12 reward points" är varken en skuld eller en betalning.
+const money='(?:(?:SEK|EUR|USD|GBP|kr|[€£$])\\s?(?=\\d*[1-9])\\d[\\d ,.]{0,14}|(?=[\\d ,.]*[1-9])\\d[\\d ,.]{0,14}\\s?(?:kr|sek|eur|usd|gbp|€|£|\\$)(?!\\p{L}))';
+// Ordet balance eller saldo räcker inte. Det används även för poäng, presentkort och tillgodohavanden.
+const ownDebt=new RegExp('(?:^|[^\\p{L}])(?:(?:din|ditt|er|aktuell|kvarvarande|återstående|utestående|total|your|current|remaining|outstanding)\\s(?:\\p{L}{2,14}\\s)?(?:kreditgräns|kreditutrymme|kreditbelopp|kreditlimit|skuld|skuldsaldo|restskuld|låneskuld|credit limit|credit balance|loan balance|debt)|outstanding balance|balance (?:due|owed))\\s?(?::|är|is)?\\s?'+money,'iu');
 const partWord=/(?:del|av)betalning(?:en|splan)?|instal+ments?|installment payment/i;
 const partCount=/(?:del|av)betalning(?:en)?\s(?:nr\s?|nummer\s)?\d{1,3}\s?(?:av|\/)\s?\d{1,3}|instal+ment\s\d{1,3}\s?(?:of|\/)\s?\d{1,3}/i;
-const partAmount=/(?:^|[^\p{L}])(?:(?:din|månadens|nästa|your|monthly|next)\s)?(?:(?:del|av)betalning(?:en)?|instal+ment(?: payment)?)\s?(?::|är|på|of|is)?\s?(?:SEK|EUR|USD|GBP|kr|[€£$])?\s?\d{1,7}(?:[.,]\d\d)?\s?(?:kr|sek|eur|usd|gbp|€|£|$)/iu;
+const partLabel='(?:(?:del|av)betalning(?:en)?|instal+ment(?: payment)?)\\s?(?::|är|på|of|is)?\\s?'+money;
+const partAmount=new RegExp('(?:^|[^\\p{L}])'+partLabel,'iu');
+const ownPart=new RegExp('(?:^|[^\\p{L}])(?:din|er|månadens|your|this month\'s)\\s'+partLabel,'iu');
 const thisOnce=/(?:detta|det här|köpet|betalningen|this|payment)\s(?:är|var|is|was)\s(?:ett |en |a )?(?:engångsköp|engångsbetalning|one[- ]time (?:purchase|payment))|non[- ]recurring|ej återkommande|(?:^|[^\p{L}])(?:kvitto(?: för| på)?|receipt(?: for)?)\s(?:ett |en |a )?(?:engångsköp|engångsbetalning|one[- ]time (?:purchase|payment))/iu;
-const supports={
-  Avbetalning:s=>partCount.test(s)||partAmount.test(s)||partWord.test(s)&&chargedVerb.test(s)&&!planWord.test(s),
-  Kredit:s=>ownDebt.test(s)||loanWord.test(s)&&chargedVerb.test(s)&&!planWord.test(s),
-  Engångsköp:s=>thisOnce.test(s)||once.test(s)&&chargedVerb.test(s)&&!planWord.test(s)
-};
+// Genomförd debitering. "kan debiteras" och "can be paid" beskriver något som inte har hänt.
+const possible=/(?:^|[^\p{L}])(?:kan|kunna|kommer|ska|skulle|blir|can|could|may|will|would)(?!\p{L})/iu;
+const completed=s=>chargedVerb.test(s)&&!possible.test(s);
+// Mening om ett framtida eller valfritt köp.
+const prospect=/(?:^|[^\p{L}])(?:nästa (?:köp|beställning|telefon|resa)|(?:på|vid|för) (?:din|ditt|er|ett|dina)? ?(?:nästa|nytt|framtida|kommande)|framtida|kommande köp|när du (?:handlar|köper)|vid köp|dela upp|ansök\p{L}*|om du|next (?:purchase|order)|future|when you (?:shop|buy)|split (?:your|the)|apply|eligible|pre-?approved)(?!\p{L})/iu;
+// Bedöm varje mening tillsammans med sin rad och en eventuell rubrik omedelbart före.
+// Resultatet är de meningar som visar att kategorin gäller en verklig betalning eller skuld.
+function supported(ctx,name){
+  ctx.support??={};
+  if(ctx.support[name])return ctx.support[name];
+  // En mening som själv anger abonnemangets genomförda debitering och belopp.
+  const direct=ctx.usable.some(s=>completed(s)&&figures(s).some(f=>f.cents>0)&&!loanWord.test(s)&&!partWord.test(s)&&!once.test(s));
+  const found=new Set();
+  let before='';
+  for(const line of ctx.lines){
+    const ahead=line.some(s=>prospect.test(s))||prospect.test(before)&&!planWord.test(before);
+    for(const s of line){
+      if(!ctx.usable.includes(s))continue;
+      const past=completed(s)&&!planWord.test(s);
+      const match={
+        // Bara etikett och belopp är svagt. Det räcker inte bredvid abonnemangets egen debitering.
+        Avbetalning:()=>partWord.test(s)&&past||!ahead&&(partCount.test(s)||ownPart.test(s)||!direct&&partAmount.test(s)),
+        Kredit:()=>ownDebt.test(s)&&!line.some(x=>prospect.test(x)||possible.test(x)&&ownDebt.test(x))||loanWord.test(s)&&past,
+        Engångsköp:()=>thisOnce.test(s)&&!ahead||once.test(s)&&past
+      }[name];
+      if(match())found.add(s);
+    }
+    before=line.at(-1)||before;
+  }
+  return ctx.support[name]=found;
+}
+const supportsAny=(ctx,s)=>['Avbetalning','Kredit','Engångsköp'].some(name=>supported(ctx,name).has(s));
 // Personlig betalning eller bekräftelse av ett abonnemang i mejlet.
 const planEvidence=ctx=>{
   const clean=ctx.usable.join('\n');
@@ -1157,7 +1223,7 @@ function reviewMessage(m){
   const settled=planEvidence(ctx);
   // Ett belopp större än noll i betalningsmeningen utesluter gratis medlemskap och ren klubbinformation.
   const billed=settled&&ctx.usable.some(s=>(chargedVerb.test(s)||billingPeriod(s)&&planWord.test(s)||/förnyats|renewed/i.test(s))&&figures(s).some(f=>f.cents>0));
-  const is=(name,pattern)=>settled?ctx.usable.some(supports[name]):pattern.test(raw);
+  const is=(name,pattern)=>settled?supported(ctx,name).size>0:pattern.test(raw);
   h.settled=settled;
   let kind,reason;
   if(is('Avbetalning',instalment)) [kind,reason]=['Avbetalning','Delbetalning eller avbetalningsplan'];
@@ -1226,13 +1292,13 @@ function pricing(ctx,h){
   const charges=[],other=[];
   // Finns en mening som både beskriver debiteringen och anger ett belopp styr den priset.
   // Meningar utan debitering eller abonnemangsord kan då varken ändra eller upphäva det.
-  const direct=h.settled&&ctx.usable.some(s=>chargedVerb.test(s)&&!Object.values(supports).some(test=>test(s))&&figures(s).length===1);
+  const direct=h.settled&&ctx.usable.some(s=>completed(s)&&!supportsAny(ctx,s)&&figures(s).length===1);
   for(const part of ctx.usable){
-    if(direct&&!chargedVerb.test(part)&&!planWord.test(part))continue;
+    if(direct&&!completed(part)&&!planWord.test(part))continue;
     // Belopp i meningar om kredit, delbetalning eller engångsköp hör inte till abonnemanget.
     // Undantag: samma mening beskriver debiteringen och krediten bara är betalsättet.
     if(h.settled&&(credit.test(part)||/kreditkort|credit card/i.test(part)||loanWord.test(part)||partWord.test(part)||once.test(part))&&
-       (!chargedVerb.test(part)||Object.values(supports).some(test=>test(part))))continue;
+       (!completed(part)||supportsAny(ctx,part)))continue;
     if(/faktura(?:belopp|total)|totalt|total due|balance|skuld|avgift för uppsägning|uppsägningsavgift|cancellation fee|ordinarie|regular price|sparar|discount|rabatt|från endast|up to|upp till|frakt|moms|tax\b/i.test(part))continue;
     const change=/prishöjning|priset höjs|nytt pris|price (?:increase|change)|new price/i.test(part);
     const line=change?part.split(/\s(?:till|to)\s/i).at(-1):part;
